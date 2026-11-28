@@ -369,8 +369,13 @@ class AIEditorApp : Application(), Configuration.Provider {
             containerImageCatalog.refreshFromNetworkIfStale()
         }
         // 启动即加载持久化等级，并随设置页改动实时生效（唯一同步点）。
+        // FileLogger 与 AILogger 必须同步：AILogger 仅在 DEBUG/VERBOSE 落盘完整请求/响应，
+        // 漏同步会导致等级切到 INFO 后 AI 通信日志仍持续写盘。
         appScope.launch {
-            logSettings.levelFlow.collectLatest { FileLogger.setMinLevel(it) }
+            logSettings.levelFlow.collectLatest {
+                FileLogger.setMinLevel(it)
+                AILogger.setMinLevel(it)
+            }
         }
         // 启动即同步从 DataStore 读首帧执行模式缓存到 ExecutionModeHolder，供 DI @Provides 同步读取。
         // 异步读首帧模式写入 ExecutionModeHolder。委托层（DelegatingCommandEngine/DelegatingFileAccess）
