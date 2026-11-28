@@ -50,6 +50,8 @@ object AILogger {
     private const val MAX_FILE_BYTES = 20 * 1024 * 1024 // 单会话文件上限 20MB（每轮重发完整历史，增长快）
     /** 单个会话滚动归档保留的份数（不含当前文件）；超出即丢弃最旧一份。 */
     private const val MAX_ARCHIVE_FILES = 3
+    /** 全部会话日志（含归档）总容量上限 300MB；超限按最旧优先淘汰，防止长期使用持续膨胀。 */
+    private const val MAX_TOTAL_BYTES = 300L * 1024 * 1024
     /** 原始 SSE 分批落盘的缓冲阈值（字符）：累积到该量即落盘，避免整段响应驻留内存。 */
     private const val SSE_FLUSH_CHARS = 64 * 1024
     /** 字段名提示为 base64 承载时，值超过该长度即视为媒体数据。 */
@@ -353,6 +355,7 @@ object AILogger {
                     block(w)
                     w.flush()
                 }
+                enforceTotalCap(dir)
             }.onFailure { Log.e(TAG, "写入 AI 会话日志失败", it) }
         }
     }
@@ -376,6 +379,23 @@ object AILogger {
         val cutoff = System.currentTimeMillis() - MAX_AGE_DAYS * 24L * 60 * 60 * 1000
         dir.listFiles { f -> f.isFile && f.name.startsWith("session-") }?.forEach { file ->
             if (file.lastModified() < cutoff) runCatching { file.delete() }
+        }
+        enforceTotalCap(dir)
+    }
+
+    /**
+     * 总容量兜底：所有会话日志与归档合计超过 [MAX_TOTAL_BYTES] 时，按最后修改时间最旧优先淘汰，
+     * 直到总量回落到上限内。在写入线程上执行，与追加写 / 轮转同线程，无并发。
+     */
+    private fun enforceTotalCap(dir: File) {
+        val files = dir.listFiles { f -> f.isFile && f.name.startsWith("session-") } ?: return
+        var total = files.sumOf { it.length() }
+        if (total <= MAX_TOTAL_BYTES) return
+        val oldest = files.sortedWith(compareBy({ it.lastModified() }, { it.name }))
+        for (file in oldest) {
+            if (total <= MAX_TOTAL_BYTES) break
+            val size = file.length()
+            if (file.delete()) total -= size
         }
     }
 
