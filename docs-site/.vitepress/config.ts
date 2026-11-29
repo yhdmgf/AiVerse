@@ -931,7 +931,7 @@ export default defineConfig({
   description: siteData.description,
   cleanUrls: true,
   lastUpdated: true,
-  sitemap: { hostname: 'https://aivapp.cn' },
+  sitemap: { hostname: 'https://www.aivapp.cn' },
   head: [
     ['link', { rel: 'icon', href: '/logo.png', type: 'image/png' }],
     ['link', { rel: 'stylesheet', href: '/custom.css?v=9' }],

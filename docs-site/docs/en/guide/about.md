@@ -50,8 +50,8 @@ The "Download mirror source" setting on the settings page is only for configurin
 -   **GitHub repository**: opens the source repository in the system browser.
 -   **Feedback**: jumps to GitHub to create a new issue, making it easy to report bugs or suggest features.
 -   **Open source license**: this project uses GPL-3.0; tap to open the full LICENSE file.
--   **Terms of Service**: opens the [Terms of Service](https://aivapp.cn/md/terms.md) in the system browser to learn about usage rules, AI and operation risks, third-party fees, and open source rights.
--   **Privacy Policy**: opens the [Privacy Policy](https://aivapp.cn/md/privacy.md) in the system browser to learn how data storage, network transmission, logs, and backups are handled.
+-   **Terms of Service**: opens the [Terms of Service](https://www.aivapp.cn/md/terms.md) in the system browser to learn about usage rules, AI and operation risks, third-party fees, and open source rights.
+-   **Privacy Policy**: opens the [Privacy Policy](https://www.aivapp.cn/md/privacy.md) in the system browser to learn how data storage, network transmission, logs, and backups are handled.
 
 ## Contributors
 

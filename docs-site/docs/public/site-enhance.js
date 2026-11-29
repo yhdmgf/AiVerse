@@ -20,7 +20,7 @@
   var EN_NAV = [
     { text: 'Guide', link: '/en/guide/quick-start', activeMatch: '/en/guide/' },
     { text: 'Advanced', link: '/en/advanced/build-android-app', activeMatch: '/en/advanced/' },
-    { text: 'Download', link: 'https://aivapp.cn/en/download' },
+    { text: 'Download', link: 'https://www.aivapp.cn/en/download' },
     { text: 'User Agreement', link: '/en/terms' },
     { text: 'Privacy', link: '/en/privacy' }
   ];

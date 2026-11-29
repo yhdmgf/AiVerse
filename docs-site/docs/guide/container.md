@@ -2,7 +2,7 @@
 
 AiVerse 中 AI 执行命令的环境称为「容器」，入口在「设置 → 容器与镜像」。列表为单选，选中的容器即 AI 命令执行、文件读写与终端所在的环境。
 
-后端分两类，二者必选其一：**本地容器**（在手机上运行 Linux 系统）与**远程 SSH**（在远程服务器上运行，见[远程 SSH 模式](https://aivapp.cn/md/guide/remote-ssh.md)）。
+后端分两类，二者必选其一：**本地容器**（在手机上运行 Linux 系统）与**远程 SSH**（在远程服务器上运行，见[远程 SSH 模式](https://www.aivapp.cn/md/guide/remote-ssh.md)）。
 
 ## 容器列表
 

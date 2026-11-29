@@ -1173,9 +1173,9 @@
     <string name="agreement_notice_suffix">，了解使用规则与数据处理方式。\n\n点击“同意并继续”表示你已阅读并同意上述两份文件。</string>
     <string name="agreement_accept">同意并继续</string>
     <string name="agreement_decline">不同意</string>
-    <string name="agreement_terms_url">https://aivapp.cn/terms</string>
-    <string name="agreement_privacy_url">https://aivapp.cn/privacy</string>
-    <string name="agreement_test_download_url">https://aivapp.cn/download</string>
+    <string name="agreement_terms_url">https://www.aivapp.cn/terms</string>
+    <string name="agreement_privacy_url">https://www.aivapp.cn/privacy</string>
+    <string name="agreement_test_download_url">https://www.aivapp.cn/download</string>
 
     <!-- Ask User Question -->
     <string name="ask_confirm_title">AI 需要你的确认</string>
@@ -3022,7 +3022,7 @@
     <string name="sig_invalid_title">签名校验失败</string>
     <string name="sig_invalid_message">签名不对，请在正规平台下载</string>
     <string name="sig_invalid_button">前往官网</string>
-    <string name="sig_invalid_repo_url">https://aivapp.cn</string>
+    <string name="sig_invalid_repo_url">https://www.aivapp.cn</string>
     <string name="sig_invalid_github_url">https://github.com/yhdmgf/AiVerse</string>
     <string name="sig_invalid_github_button">GitHub 仓库</string>
     <string name="sig_invalid_exit">退出应用</string>
