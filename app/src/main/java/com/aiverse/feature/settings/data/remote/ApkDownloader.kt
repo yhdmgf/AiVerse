@@ -3,7 +3,6 @@ package com.aiverse.feature.settings.data.remote
 import android.content.Context
 import com.aiverse.R
 import com.aiverse.core.net.AppProxy
-import com.aiverse.feature.settings.data.repository.buildDownloadUrl
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
 import java.io.IOException
@@ -84,7 +83,7 @@ class ApkDownloader @Inject constructor(
         val candidates = buildList {
             buildGitcodeUrl(url)?.let(::add)
             add(url)
-            buildDownloadUrl(url, V6_MIRROR).takeIf { it != url }?.let(::add)
+            (V6_MIRROR + url).takeIf { it != url }?.let(::add)
         }
 
         var lastError = ""
