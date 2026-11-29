@@ -1136,13 +1136,6 @@
     <string name="update_channel_latest">Preview</string>
     <string name="update_channel_latest_desc">Also detects pre-releases (RC)</string>
     <string name="about_no_changelog">No changelog available</string>
-    <string name="about_update_mirror">Download mirror</string>
-    <string name="about_update_mirror_desc">Speeds up update downloads; leave empty to use GitHub directly</string>
-    <string name="about_update_mirror_preset_cdn">gh-proxy CDN (default)</string>
-    <string name="about_update_mirror_preset_v6">gh-proxy preferred node</string>
-    <string name="about_update_mirror_preset_direct">GitHub direct</string>
-    <string name="about_update_mirror_invalid">Address must start with http:// or https://</string>
-    <string name="about_update_mirror_default">Restore default</string>
     <string name="about_update_download_install">Download &amp; install</string>
     <string name="about_update_install">Install</string>
     <string name="about_update_browser">Download in browser</string>
