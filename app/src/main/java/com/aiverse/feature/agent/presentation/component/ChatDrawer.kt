@@ -1879,15 +1879,18 @@ private fun FileBrowserTab(
                                 }
                             )
                             // 发送至聊天：把选中项按 @引用 追加进当前会话输入框，随后收起侧栏由上层处理。
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.file_browser_send_to_chat)) },
-                                leadingIcon = { Icon(FeatherIcons.Send, contentDescription = null, modifier = Modifier.size(18.dp)) },
-                                onClick = {
-                                    showSelectionMore = false
-                                    onSendSelectionToChat(selectedPaths)
-                                    exitSelection()
-                                }
-                            )
+                            // 本机文件夹无法映射为工作区相对路径，全部选本机条目时隐藏该无效入口（#330）。
+                            if (selectedPaths.any { !WorkspacePathMapper.isLocalFolderContainerPath(it) }) {
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.file_browser_send_to_chat)) },
+                                    leadingIcon = { Icon(FeatherIcons.Send, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                                    onClick = {
+                                        showSelectionMore = false
+                                        onSendSelectionToChat(selectedPaths)
+                                        exitSelection()
+                                    }
+                                )
+                            }
                         }
                     }
                     IconButton(onClick = { selectedPaths = emptySet(); unselectedFromFolders = emptySet(); editMode = false }, modifier = Modifier.size(36.dp)) {
@@ -2093,6 +2096,7 @@ private fun FileBrowserTab(
                 menuNode = null
                 onSendSelectionToChat(setOf(node.path))
             },
+            sendToChatVisible = !isLocalFolderPath,
             onProps = {
                 menuNode = null
                 pendingProps = node
@@ -2300,6 +2304,7 @@ private fun FileTreeActionSheet(
     onShare: () -> Unit,
     onExport: () -> Unit,
     onSendToChat: () -> Unit,
+    sendToChatVisible: Boolean = true,
     onProps: () -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -2383,12 +2388,14 @@ private fun FileTreeActionSheet(
                     tint = MaterialTheme.colorScheme.onSurface,
                     onClick = onExport
                 )
-                SheetActionRow(
-                    icon = FeatherIcons.Send,
-                    label = stringResource(R.string.file_browser_send_to_chat),
-                    tint = MaterialTheme.colorScheme.onSurface,
-                    onClick = onSendToChat
-                )
+                if (sendToChatVisible) {
+                    SheetActionRow(
+                        icon = FeatherIcons.Send,
+                        label = stringResource(R.string.file_browser_send_to_chat),
+                        tint = MaterialTheme.colorScheme.onSurface,
+                        onClick = onSendToChat
+                    )
+                }
                 SheetActionRow(
                     icon = FeatherIcons.Copy,
                     label = stringResource(R.string.common_copy),
