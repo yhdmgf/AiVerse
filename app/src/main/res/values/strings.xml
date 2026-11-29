@@ -1255,6 +1255,7 @@
     <string name="backup_export_failed">导出失败</string>
     <string name="backup_wrong_password">备份口令错误，或加密备份文件已损坏</string>
     <string name="backup_import_failed">导入失败</string>
+    <string name="backup_delivery_failed">交付备份失败，请重试</string>
 
     <!-- 测试版与正式版并存时的数据接授权（issue #97） -->
     <string name="auth_grant_title">AiVerse 测试版请求备份授权</string>
