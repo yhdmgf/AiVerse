@@ -85,15 +85,26 @@ internal fun parseIssueRepo(url: String): Triple<IssuePlatform, String, String>?
     return Triple(platform, owner, repo)
 }
 
-/** 解析当前 remote 与对应平台的 token；非受支持平台或没有 token 时返回 null。 */
+/** remote 取不到 / 不是 git 仓库 / 远程平台不受支持。与「缺令牌」区分，避免误报未配置 token。 */
+internal class IssueRemoteUnresolvedException(message: String) : Exception(message)
+
+/** 平台已识别，但未配置对应平台的访问令牌。 */
+internal class IssueTokenMissingException(message: String) : Exception(message)
+
+/** 解析当前 remote 与对应平台的 token；remote 不可用抛 [IssueRemoteUnresolvedException]，缺令牌抛 [IssueTokenMissingException]。 */
 internal suspend fun resolveIssueTarget(
     gitRepository: GitRepository,
     credentialRepository: CredentialRepository
-): IssueTarget? {
-    val (platform, owner, repo) = parseIssueRepo(gitRepository.getRepoUrl()) ?: return null
+): IssueTarget {
+    val url = gitRepository.getRepoUrl()
+    val parsed = parseIssueRepo(url) ?: throw IssueRemoteUnresolvedException(
+        if (url.isBlank()) "当前目录不是 git 仓库，或未配置远程地址（remote）"
+        else "远程地址不受支持：$url"
+    )
+    val (platform, owner, repo) = parsed
     val token = platform.hosts.firstNotNullOfOrNull { host ->
         credentialRepository.findForHost(host)?.token?.takeIf { it.isNotBlank() }
-    } ?: return null
+    } ?: throw IssueTokenMissingException("未配置 ${platform.label} 访问令牌")
     return IssueTarget(platform, owner, repo, token)
 }
 

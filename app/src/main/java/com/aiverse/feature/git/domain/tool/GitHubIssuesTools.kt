@@ -1,6 +1,8 @@
 package com.aiverse.feature.git.domain.tool
 
 import com.aiverse.feature.git.domain.GitHubIssuesRepository
+import com.aiverse.feature.git.domain.IssueRemoteUnresolvedException
+import com.aiverse.feature.git.domain.IssueTokenMissingException
 import com.aiverse.feature.agent.domain.tool.AgentTool
 import com.aiverse.feature.agent.domain.tool.ParameterType
 import com.aiverse.feature.agent.domain.tool.PendingToolPermission
@@ -32,14 +34,17 @@ private fun stringList(element: kotlinx.serialization.json.JsonElement?): List<S
 private fun failure(e: Exception): ToolResult {
     if (e is CancellationException) throw e
     FileLogger.e(TAG, "issue 工具失败", e)
-    val message = e.message.orEmpty()
-    if (message.contains("token is missing", ignoreCase = true)) {
-        return ToolResult.Error(
+    return when (e) {
+        is IssueTokenMissingException -> ToolResult.Error(
             "未配置访问令牌：请让用户打开 Git 页右上角钥匙 → 凭据 → +，添加对应平台（github.com / gitee.com / gitcode.com）的 token，然后重试。不要读取或猜测 token。",
             "GITHUB_TOKEN_MISSING"
         )
+        is IssueRemoteUnresolvedException -> ToolResult.Error(
+            e.message ?: "当前目录不是 git 仓库，或远程地址不受支持",
+            "GITHUB_REMOTE_UNAVAILABLE"
+        )
+        else -> ToolResult.Error(e.message?.ifBlank { null } ?: "issue 操作失败", "GITHUB_ISSUE_ERROR")
     }
-    return ToolResult.Error(message.ifBlank { "issue 操作失败" }, "GITHUB_ISSUE_ERROR")
 }
 
 /**

@@ -102,7 +102,7 @@ class GitHubIssuesRepository @Inject constructor(
     /** 当前仓库的 issue 列表（已过滤掉 Pull Request 项）。 */
     suspend fun listIssues(state: String = "open"): Result<List<GitHubIssue>> =
         runCatchingIo {
-            val target = resolveTarget() ?: return@runCatchingIo errorResult()
+            val target = resolveTarget()
             val body = execute(target, "/issues?state=$state&per_page=$PER_PAGE&sort=created&direction=desc")
             val array = parseJsonElement(gson, body) as? JsonArray ?: JsonArray()
             Result.success(parseIssues(array, target).filter { !it.isPullRequest })
@@ -111,7 +111,7 @@ class GitHubIssuesRepository @Inject constructor(
     /** 单条 issue 详情。 */
     suspend fun getIssue(number: String): Result<GitHubIssue> =
         runCatchingIo {
-            val target = resolveTarget() ?: return@runCatchingIo errorResult()
+            val target = resolveTarget()
             val body = execute(target, "/issues/$number")
             Result.success(parseIssue(parseJsonElement(gson, body), target))
         }
@@ -119,7 +119,7 @@ class GitHubIssuesRepository @Inject constructor(
     /** 单条 issue 的评论列表。 */
     suspend fun getComments(number: String): Result<List<GitHubComment>> =
         runCatchingIo {
-            val target = resolveTarget() ?: return@runCatchingIo errorResult()
+            val target = resolveTarget()
             val body = execute(target, "/issues/$number/comments?per_page=$PER_PAGE")
             val array = parseJsonElement(gson, body) as? JsonArray ?: JsonArray()
             Result.success(parseComments(array))
@@ -133,7 +133,7 @@ class GitHubIssuesRepository @Inject constructor(
         assignees: List<String>? = null
     ): Result<GitHubIssue> =
         runCatchingIo {
-            val target = resolveTarget() ?: return@runCatchingIo errorResult()
+            val target = resolveTarget()
             val payload = JsonObject().apply {
                 addProperty("title", title)
                 if (!body.isNullOrBlank()) addProperty("body", body)
@@ -160,7 +160,7 @@ class GitHubIssuesRepository @Inject constructor(
         body: String? = null
     ): Result<GitHubIssue> =
         runCatchingIo {
-            val target = resolveTarget() ?: return@runCatchingIo errorResult()
+            val target = resolveTarget()
             val payload = JsonObject().apply {
                 title?.let { addProperty("title", it) }
                 body?.let { addProperty("body", it) }
@@ -172,7 +172,7 @@ class GitHubIssuesRepository @Inject constructor(
     /** 设置 issue 状态："open" / "closed"；stateReason 仅 GitHub 生效。 */
     suspend fun setIssueState(number: String, state: String, stateReason: String? = null): Result<GitHubIssue> =
         runCatchingIo {
-            val target = resolveTarget() ?: return@runCatchingIo errorResult()
+            val target = resolveTarget()
             val payload = JsonObject().apply {
                 addProperty("state", state)
                 if (stateReason != null && target.platform == IssuePlatform.GITHUB) {
@@ -193,7 +193,7 @@ class GitHubIssuesRepository @Inject constructor(
     /** 添加评论，返回创建的评论。 */
     suspend fun addComment(number: String, body: String): Result<GitHubComment> =
         runCatchingIo {
-            val target = resolveTarget() ?: return@runCatchingIo errorResult()
+            val target = resolveTarget()
             val payload = JsonObject().apply { addProperty("body", body) }
             val resp = execute(target, "/issues/$number/comments", method = "POST", jsonBody = gson.toJson(payload))
             Result.success(parseComment(parseJsonElement(gson, resp)))
@@ -202,7 +202,7 @@ class GitHubIssuesRepository @Inject constructor(
     /** 编辑评论，返回更新后的评论。 */
     suspend fun editComment(commentId: Long, body: String): Result<GitHubComment> =
         runCatchingIo {
-            val target = resolveTarget() ?: return@runCatchingIo errorResult()
+            val target = resolveTarget()
             val payload = JsonObject().apply { addProperty("body", body) }
             val resp = execute(target, "/issues/comments/$commentId", method = "PATCH", jsonBody = gson.toJson(payload))
             Result.success(parseComment(parseJsonElement(gson, resp)))
@@ -211,7 +211,7 @@ class GitHubIssuesRepository @Inject constructor(
     /** 删除评论。 */
     suspend fun deleteComment(commentId: Long): Result<Unit> =
         runCatchingIo {
-            val target = resolveTarget() ?: return@runCatchingIo errorResult()
+            val target = resolveTarget()
             execute(target, "/issues/comments/$commentId", method = "DELETE")
             Result.success(Unit)
         }
@@ -219,7 +219,7 @@ class GitHubIssuesRepository @Inject constructor(
     /** 为 issue 追加标签（按名称），返回更新后的 issue。 */
     suspend fun addLabels(number: String, labels: List<String>): Result<GitHubIssue> =
         runCatchingIo {
-            val target = resolveTarget() ?: return@runCatchingIo errorResult()
+            val target = resolveTarget()
             if (target.platform == IssuePlatform.GITHUB) {
                 val resp = execute(
                     target,
@@ -240,7 +240,7 @@ class GitHubIssuesRepository @Inject constructor(
     /** 从 issue 移除单个标签（按名称），返回更新后的 issue。 */
     suspend fun removeLabel(number: String, label: String): Result<GitHubIssue> =
         runCatchingIo {
-            val target = resolveTarget() ?: return@runCatchingIo errorResult()
+            val target = resolveTarget()
             if (target.platform == IssuePlatform.GITHUB) {
                 val encoded = java.net.URLEncoder.encode(label, "UTF-8").replace("+", "%20")
                 val resp = execute(target, "/issues/$number/labels/$encoded", method = "DELETE")
@@ -256,7 +256,7 @@ class GitHubIssuesRepository @Inject constructor(
     /** 仓库贡献者 login 列表，供受理人选择；取不到时返回空列表。 */
     suspend fun getContributors(): Result<List<String>> =
         runCatchingIo {
-            val target = resolveTarget() ?: return@runCatchingIo errorResult()
+            val target = resolveTarget()
             val body = execute(target, "/contributors?per_page=$PER_PAGE")
             val array = parseJsonElement(gson, body) as? JsonArray ?: JsonArray()
             val logins = array.mapNotNull { item ->
@@ -268,7 +268,7 @@ class GitHubIssuesRepository @Inject constructor(
     /** 设置 issue 受理人（空列表表示清空），返回更新后的 issue。 */
     suspend fun setAssignees(number: String, assignees: List<String>): Result<GitHubIssue> =
         runCatchingIo {
-            val target = resolveTarget() ?: return@runCatchingIo errorResult()
+            val target = resolveTarget()
             val payload = JsonObject().apply {
                 if (target.platform == IssuePlatform.GITHUB) {
                     add("assignees", gson.toJsonTree(assignees))
@@ -283,7 +283,7 @@ class GitHubIssuesRepository @Inject constructor(
     /** 仓库里程碑列表（open + closed）。 */
     suspend fun getMilestones(): Result<List<GitHubMilestone>> =
         runCatchingIo {
-            val target = resolveTarget() ?: return@runCatchingIo errorResult()
+            val target = resolveTarget()
             val body = execute(target, "/milestones?state=all&per_page=$PER_PAGE")
             val array = parseJsonElement(gson, body) as? JsonArray ?: JsonArray()
             Result.success(parseMilestones(array))
@@ -292,7 +292,7 @@ class GitHubIssuesRepository @Inject constructor(
     /** 设置 issue 里程碑（null 表示清除）。 */
     suspend fun setMilestone(number: String, milestoneNumber: Long?): Result<GitHubIssue> =
         runCatchingIo {
-            val target = resolveTarget() ?: return@runCatchingIo errorResult()
+            val target = resolveTarget()
             val payload = JsonObject().apply {
                 if (milestoneNumber == null) add("milestone", JsonNull.INSTANCE)
                 else addProperty("milestone", milestoneNumber)
@@ -304,7 +304,7 @@ class GitHubIssuesRepository @Inject constructor(
     /** 锁定/解锁 issue。Gitee / GitCode 没有对应接口，按成功处理，避免打断用户操作。 */
     suspend fun setIssueLock(number: String, locked: Boolean): Result<Unit> =
         runCatchingIo {
-            val target = resolveTarget() ?: return@runCatchingIo errorResult()
+            val target = resolveTarget()
             if (target.platform == IssuePlatform.GITHUB) {
                 execute(target, "/issues/$number/lock", method = if (locked) "PUT" else "DELETE")
             }
@@ -319,11 +319,8 @@ class GitHubIssuesRepository @Inject constructor(
         }
     }
 
-    private suspend fun resolveTarget(): IssueTarget? =
+    private suspend fun resolveTarget(): IssueTarget =
         resolveIssueTarget(gitRepository, credentialRepository)
-
-    private fun errorResult(): Result<Nothing> =
-        Result.failure(GitHubIssuesException("issue unavailable: unsupported platform or token is missing"))
 
     private fun execute(
         target: IssueTarget,
