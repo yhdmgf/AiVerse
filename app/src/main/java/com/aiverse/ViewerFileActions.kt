@@ -178,15 +178,18 @@ internal fun ViewerFileActionSheet(
                         exportLauncher.launch("export_$fileName.zip")
                     }
                 )
-                ViewerSheetActionRow(
-                    icon = FeatherIcons.Send,
-                    label = stringResource(R.string.file_browser_send_to_chat),
-                    tint = MaterialTheme.colorScheme.onSurface,
-                    onClick = {
-                        sheetVisible = false
-                        sendViewerPathToChat(path, agentViewModel)
-                    }
-                )
+                // 本机文件夹无法映射为工作区相对路径，隐藏该无效入口（#330）。
+                if (!WorkspacePathMapper.isLocalFolderContainerPath(path)) {
+                    ViewerSheetActionRow(
+                        icon = FeatherIcons.Send,
+                        label = stringResource(R.string.file_browser_send_to_chat),
+                        tint = MaterialTheme.colorScheme.onSurface,
+                        onClick = {
+                            sheetVisible = false
+                            sendViewerPathToChat(path, agentViewModel)
+                        }
+                    )
+                }
                 ViewerSheetActionRow(
                     icon = FeatherIcons.Copy,
                     label = stringResource(R.string.common_copy),
