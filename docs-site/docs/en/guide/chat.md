@@ -10,9 +10,9 @@ When you start a new blank conversation, the welcome message appears near the to
 
 -   **Menu button** (top left): opens the sidebar to manage the session list and browse files.
 -   **Session title and model name**: the top line is the current session name, and the line below is the model in use. Tap the title to rename the session via a dialog; tap the model name to open the model switcher sheet to pick a model grouped by provider.
--   **Role pill**: an avatar-plus-role-name pill on the title bar; tapping it opens the role drawer to switch the current session's role. See [Roles](https://aivapp.cn/en/guide/roles.md).
--   **Reasoning effort entry** (always shown, top right): a lightning icon that opens the reasoning-effort sheet to adjust the current model's thinking level. See [Reasoning modes](https://aivapp.cn/en/advanced/reasoning-modes.md).
--   **Context usage ring** (always shown, left of "···"): a mini-gauge ring reflecting how much of the model's available input budget is used; tap it to pop a bubble below the ring with a usage breakdown. See [Context usage and compression](#context-usage-and-compression) and [Token stats](https://aivapp.cn/en/guide/token-stats.md).
+-   **Role pill**: an avatar-plus-role-name pill on the title bar; tapping it opens the role drawer to switch the current session's role. See [Roles](https://www.aivapp.cn/en/guide/roles.md).
+-   **Reasoning effort entry** (always shown, top right): a lightning icon that opens the reasoning-effort sheet to adjust the current model's thinking level. See [Reasoning modes](https://www.aivapp.cn/en/advanced/reasoning-modes.md).
+-   **Context usage ring** (always shown, left of "···"): a mini-gauge ring reflecting how much of the model's available input budget is used; tap it to pop a bubble below the ring with a usage breakdown. See [Context usage and compression](#context-usage-and-compression) and [Token stats](https://www.aivapp.cn/en/guide/token-stats.md).
 -   **More button** (**since 1.0.3**): the "···" (horizontal three dots) on the right of the title bar opens the more actions menu, which now holds the following entries:
     -   **New session**: starts a new conversation. If the current workspace still has an empty session with no messages sent, it switches to and reuses it instead of creating a new one.
     -   **Message navigation** (**since 1.0.0**): opens a floating timeline of the current session's messages, listing only the messages you sent and the AI's final answers; tap one to jump to that message. The former top-level "History" entry has been removed.
@@ -39,13 +39,13 @@ A short press switches sessions, and **a long press pops up an actions menu**:
 -   **Batch select**: enter multi-select mode, supporting checking multiple sessions, a one-tap "Select all", and "Batch delete" (with a second confirmation). Tap the × at the top left or press the back key to exit multi-select mode.
 -   **Delete**: shows a confirmation dialog; once confirmed, the session and all its messages are deleted.
 
-For sessions that have spawned subagents, the end of the row shows the subagent count and an expand arrow; after expanding you can view its subagents below (**since 1.0.0**), see [Subagents](https://aivapp.cn/md/guide/subagent.md).
+For sessions that have spawned subagents, the end of the row shows the subagent count and an expand arrow; after expanding you can view its subagents below (**since 1.0.0**), see [Subagents](https://www.aivapp.cn/md/guide/subagent.md).
 
 Below the sidebar tab bar is **chat history search** (**since 1.0.0**): type a keyword to search message content across all sessions of the current workspace, and the list area shows the hits in place (session title plus the matched snippet, with the keyword highlighted). Tapping a result switches to that session and locates the message; tapping the × on the right of the search box or clearing the content returns to the session list. Search only covers the current workspace and only matches the body text between you and the AI, not tool execution output.
 
 ### Files Tab
 
-Browse the files of the current workspace; tapping a file opens the code editing page (**since 1.0.0**), see [File Browsing and Code Editing](https://aivapp.cn/md/guide/files.md).
+Browse the files of the current workspace; tapping a file opens the code editing page (**since 1.0.0**), see [File Browsing and Code Editing](https://www.aivapp.cn/md/guide/files.md).
 
 The bottom of the sidebar has three entries: "Favorites" (**since 1.0.0**), "Browser" (**since 1.0.0**), and "Settings".
 
@@ -55,20 +55,20 @@ Favorites are for saving important message content to review later in one place.
 
 -   The list shows the favorited message content; tap to view details (including the source session).
 -   Each one can be **copied** or **deleted**.
--   Favorites are exported with backups, see [Backup and Restore](https://aivapp.cn/md/guide/backup.md).
+-   Favorites are exported with backups, see [Backup and Restore](https://www.aivapp.cn/md/guide/backup.md).
 
 ## Toolbar Below the Input Box
 
 From left to right:
 
--   **Mode button**: shows the current mode name; tap it to pop the mode menu up and pick from auto, build, plan, and expert. See [The Four Modes](https://aivapp.cn/md/guide/modes.md).
+-   **Mode button**: shows the current mode name; tap it to pop the mode menu up and pick from auto, build, plan, and expert. See [The Four Modes](https://www.aivapp.cn/md/guide/modes.md).
 -   **Model button**: shows the current model; tap to pop up a selection dialog. There's a search box at the top for fuzzy filtering, models are grouped by provider, and tapping a group header collapses or expands it (the collapsed state is remembered and kept when you reopen the dialog or restart; matched groups expand automatically while searching). Each row is labeled with capability tags (`Image`, `Tools`, input/output length); tap to switch.
 -   **Workspace button**: shows the current workspace name; tap to pop up the workspace management panel (see below).
 -   **File button**: upload a file as an attachment that the AI can read the contents of.
 -   **Image button**: upload an image as an attachment. Tapping opens the system gallery directly and supports multi-select. It requires the current model to support image input. What's sent to the model is a downscaled copy (long edge at most 1568 pixels), while the original is still saved in the workspace, so the request size and traffic are much smaller. Large photos taken with the camera can also be uploaded directly (original up to 40 MB). Whether a model supports images is judged first by its capability tag, and **since 1.0.3** it also falls back to judging by model name (to cover relays that don't declare the capability but actually support vision); when an image is skipped it shows "Image omitted: the current model is determined not to support image input; you can enable support in the provider settings".
--   **Web search toggle**: a globe icon; a single tap toggles web search, tinting with the brand primary color when enabled; a long press jumps to "Settings → Search providers". This button is off by default and can be enabled in "Settings → Appearance → Input box quick bar". See [Search providers](https://aivapp.cn/md/guide/browser.md).
+-   **Web search toggle**: a globe icon; a single tap toggles web search, tinting with the brand primary color when enabled; a long press jumps to "Settings → Search providers". This button is off by default and can be enabled in "Settings → Appearance → Input box quick bar". See [Search providers](https://www.aivapp.cn/md/guide/browser.md).
 -   **Upload app button** (**since 1.0.3**): upload an app (APK) already installed on the device as an attachment. Tapping pops up an app selection drawer listing the apps installed on the device, each row showing the icon, app name, package name, and size; there's a search box at the top to filter in real time by app name or package name, showing "No matching apps" when there's no match. After selecting an app, it's exported as an attachment and sent to the AI, going through the same path as file / image attachments, with a preview card shown before sending that can be removed; exporting a larger app shows an "Exporting xxx…" progress indicator. If the app is a split-APK app (with multiple split APKs), it's automatically packed into a single complete `.apks` file before sending, with a note that "This app has splits and has been packed into a .apks full package". A typical use is having the AI analyze the APK of an installed app, for example to troubleshoot issues, inspect permissions, or study an app's composition.
--   **Optimize input button** (**since 1.0.3**): a single tap hands the content already written in the input box to the model to polish and fills it back; tapping does nothing when the input box is empty. Long-pressing enters the "Optimize input dedicated model" setting (following the current chat model by default, see [Default Models](https://aivapp.cn/md/guide/default-models.md)). This button is off by default and can be enabled in "Settings → Appearance → Input box quick bar". Once the polished text is filled back, the button turns into a ↺ restore state in place: each polish stores a version, a single tap steps back to the previous version, and you can keep tapping to go back through earlier versions (down to the text before any polishing); a long press pops up "Restore original / Continue optimizing"; once the message is sent the whole restore history is discarded and the restore state disappears.
+-   **Optimize input button** (**since 1.0.3**): a single tap hands the content already written in the input box to the model to polish and fills it back; tapping does nothing when the input box is empty. Long-pressing enters the "Optimize input dedicated model" setting (following the current chat model by default, see [Default Models](https://www.aivapp.cn/md/guide/default-models.md)). This button is off by default and can be enabled in "Settings → Appearance → Input box quick bar". Once the polished text is filled back, the button turns into a ↺ restore state in place: each polish stores a version, a single tap steps back to the previous version, and you can keep tapping to go back through earlier versions (down to the text before any polishing); a long press pops up "Restore original / Continue optimizing"; once the message is sent the whole restore history is discarded and the restore state disappears.
 -   **Send button**: when the AI is idle it's an ordinary send; while the AI is working, an empty input box shows a stop button, and a non-empty one shows an orange send button (the message gets queued).
 
 Once the content you type grows beyond the input box's height, an **expand button** appears at its top right: tap it to edit this draft in full screen, and tap "Collapse" at the top right or press the system back key to exit full screen. Changes made in full screen sync back to the input box in real time — both sides are the same draft, and after collapsing you can just press send.
@@ -105,7 +105,7 @@ Built-in commands:
 -   `/compress`: manually triggers context compression for the current session.
 -   `/init`: has the AI analyze the current workspace's codebase and generate or improve the project rules file `AGENTS.md` (improving `CLAUDE.md` when the project root already has `CLAUDE.md` but no `AGENTS.md`). You can pass arguments to specify focus areas, e.g. `/init focus on testing and release process`.
 -   `/usage`: view today's and cumulative call counts, token usage, and estimated cost (global statistics, across sessions).
--   `/goal`: set / view / pause / resume / clear the current session's ongoing goal, with the AI autonomously looping toward it until achieved or the budget runs out. See [Session Goals](https://aivapp.cn/md/guide/goal.md).
+-   `/goal`: set / view / pause / resume / clear the current session's ongoing goal, with the AI autonomously looping toward it until achieved or the budget runs out. See [Session Goals](https://www.aivapp.cn/md/guide/goal.md).
 
 Skills:
 
@@ -226,4 +226,4 @@ Below the body of an AI reply there's a line of statistics, **calculated as "thi
 -   **Cache hit rate** (**since 1.0.0**): the percentage next to the database icon, the proportion of this round's total input that hit the server-side cache. The higher the hit rate, the cheaper and faster. It isn't shown when the cache isn't hit or the channel doesn't return cache data. This field has been recorded since 1.0.0 and isn't visible on old messages.
 -   **This round's total duration** (**since 1.0.0**): the time next to the clock icon, attached only below the final reply of a round of task. It counts from when you pressed send to when the AI finished, including the tool executions in between and the time waiting for you to tap authorization. Under a minute it shows as `12s`, and longer as `2:05` (minutes:seconds) or `1:02:05` (hours:minutes:seconds). It isn't shown while the task is still running and only appears once complete.
 
-The cumulative usage and cache hit rate across the whole session and the whole channel can be seen in [Token Usage Statistics](https://aivapp.cn/md/guide/token-stats.md).
+The cumulative usage and cache hit rate across the whole session and the whole channel can be seen in [Token Usage Statistics](https://www.aivapp.cn/md/guide/token-stats.md).

@@ -2,7 +2,7 @@
 
 "Settings → App Permissions" centrally manages the system-level permissions the app needs. Permission status refreshes automatically when the page resumes (including when you return from the system settings page); items that are already granted do nothing when tapped.
 
-The switches for background keep-alive, screen always-on, agent completion notifications, realtime notifications, and authorization approval notifications are on the [Background Running](https://aivapp.cn/md/guide/background-run.md) page.
+The switches for background keep-alive, screen always-on, agent completion notifications, realtime notifications, and authorization approval notifications are on the [Background Running](https://www.aivapp.cn/md/guide/background-run.md) page.
 
 ## Install Unknown Apps
 
@@ -32,7 +32,7 @@ Shizuku lets this app execute system commands and is a prerequisite for the AI's
 -   **Not authorized**: tap to request authorization, then choose "Allow" in the authorization dialog Shizuku shows.
 -   **Ready**: authorization is complete and the AI can call the `Shizuku` tool.
 
-The status refreshes automatically when you return to this page from the Shizuku app. For usage and security notes, see [Shizuku Tool](https://aivapp.cn/md/guide/shizuku.md).
+The status refreshes automatically when you return to this page from the Shizuku app. For usage and security notes, see [Shizuku Tool](https://www.aivapp.cn/md/guide/shizuku.md).
 
 ## Floating Ball
 
@@ -42,4 +42,4 @@ When enabled, an app icon floating ball stays on top of the screen: **tap** to q
 
 ## Phone Control Accessibility
 
-"Phone Control" lets the AI operate your phone for you (reading the screen, tapping, typing, etc.) and requires enabling its accessibility service (able to see the screen and tap for you). This row on the page shows the current status; when not enabled, tapping jumps to the system accessibility settings. For operation rules, the app allowlist, and the floating bar, see the "Phone Control" section of [Shizuku Tool](https://aivapp.cn/md/guide/shizuku.md).
+"Phone Control" lets the AI operate your phone for you (reading the screen, tapping, typing, etc.) and requires enabling its accessibility service (able to see the screen and tap for you). This row on the page shows the current status; when not enabled, tapping jumps to the system accessibility settings. For operation rules, the app allowlist, and the floating bar, see the "Phone Control" section of [Shizuku Tool](https://www.aivapp.cn/md/guide/shizuku.md).

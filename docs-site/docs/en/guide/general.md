@@ -6,7 +6,7 @@
 
 **Automatically remove invalid models after fetching** (enabled by default)
 
-When enabled: on the [provider edit page](https://aivapp.cn/md/guide/providers.md), after you tap "Fetch models", as long as the server successfully returns a model list, the models in the local list that the server no longer returns will be removed automatically, and a toast tells you how many were removed.
+When enabled: on the [provider edit page](https://www.aivapp.cn/md/guide/providers.md), after you tap "Fetch models", as long as the server successfully returns a model list, the models in the local list that the server no longer returns will be removed automatically, and a toast tells you how many were removed.
 
 -   When the request fails or the server returns an empty list, the local list is left untouched, so a network glitch won't wipe out the models you have already added.
 -   Manually added models that happen not to be in the server's response are removed as well. If that bothers you, you can turn the switch off.

@@ -7,7 +7,7 @@ description: AiVerse User Agreement covering consent, AI and operational risks, 
 
 **Last updated: October 23, 2026**
 
-AiVerse ("the App") is an open-source AI coding tool for Android maintained by the Developer. This agreement explains your rights, obligations, and important risks when using the App. Please read it together with the [Privacy Policy](https://aivapp.cn/md/en/privacy.md).
+AiVerse ("the App") is an open-source AI coding tool for Android maintained by the Developer. This agreement explains your rights, obligations, and important risks when using the App. Please read it together with the [Privacy Policy](https://www.aivapp.cn/md/en/privacy.md).
 
 ## 1. Reading and Consent
 
@@ -45,7 +45,7 @@ You choose and configure services, protect accounts and API keys, and check pric
 
 ## 6. Data, Privacy, and Backups
 
-See the [Privacy Policy](https://aivapp.cn/md/en/privacy.md) for data storage, network transfers, logs, permissions, and deletion. AI and remote features may send relevant content to selected services; review their policies before use.
+See the [Privacy Policy](https://www.aivapp.cn/md/en/privacy.md) for data storage, network transfers, logs, permissions, and deletion. AI and remote features may send relevant content to selected services; review their policies before use.
 
 Back up important code, settings, and data regularly, and verify that backups can be restored. Checkpoints, Git history, and synchronization do not replace independent backups. Uninstalling, clearing app data, mistakes, device failures, or remote service problems may make data unrecoverable. Backup encryption is optional; use a strong password for sensitive backups and keep it safe. The Developer cannot recover lost passwords or data that has not been saved on your behalf.
 

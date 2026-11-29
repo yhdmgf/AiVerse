@@ -2,7 +2,7 @@
 
 「设置 → 软件权限」集中管理 App 需要的系统级权限。权限状态在页面恢复时（包括从系统设置页返回）自动刷新，已授权的项点击后不会有反应。
 
-后台保活、屏幕常亮、AI 完成通知、实时通知、授权审批通知这几个开关在[后台运行](https://aivapp.cn/md/guide/background-run.md)页。
+后台保活、屏幕常亮、AI 完成通知、实时通知、授权审批通知这几个开关在[后台运行](https://www.aivapp.cn/md/guide/background-run.md)页。
 
 ## 安装未知应用
 
@@ -32,7 +32,7 @@ Shizuku 让本应用可以执行系统命令，是 AI 的 `Shizuku` 工具的前
 - **未授权**：点击申请授权，在 Shizuku 弹出的授权框里选「允许」。
 - **已就绪**：授权完成，AI 即可调用 `Shizuku` 工具。
 
-从 Shizuku 应用返回本页时状态会自动刷新。用法与安全注意事项见 [Shizuku 工具](https://aivapp.cn/md/guide/shizuku.md)。
+从 Shizuku 应用返回本页时状态会自动刷新。用法与安全注意事项见 [Shizuku 工具](https://www.aivapp.cn/md/guide/shizuku.md)。
 
 ## 悬浮球
 
@@ -42,4 +42,4 @@ Shizuku 让本应用可以执行系统命令，是 AI 的 `Shizuku` 工具的前
 
 ## 手机控制无障碍
 
-「手机控制」让 AI 帮你操作手机（读屏、点击、输入等），需开启其中的无障碍服务（能看屏幕、帮你点击）。本页这一行显示当前状态，未开启时点击会跳转系统无障碍设置。操作规则、应用名单与悬浮条见 [Shizuku 工具](https://aivapp.cn/md/guide/shizuku.md) 的〈手机控制〉。
+「手机控制」让 AI 帮你操作手机（读屏、点击、输入等），需开启其中的无障碍服务（能看屏幕、帮你点击）。本页这一行显示当前状态，未开启时点击会跳转系统无障碍设置。操作规则、应用名单与悬浮条见 [Shizuku 工具](https://www.aivapp.cn/md/guide/shizuku.md) 的〈手机控制〉。

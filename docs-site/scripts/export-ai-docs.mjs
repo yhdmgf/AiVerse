@@ -4,7 +4,7 @@ import { mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'n
 import { dirname, join, posix } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-const SITE_URL = 'https://aivapp.cn'
+const SITE_URL = 'https://www.aivapp.cn'
 const here = dirname(fileURLToPath(import.meta.url))
 const docsDir = join(here, '..', 'docs')
 const distDir = join(here, '..', '.vitepress', 'dist')
