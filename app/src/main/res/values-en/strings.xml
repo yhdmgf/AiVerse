@@ -1255,6 +1255,7 @@
     <string name="backup_export_failed">Export failed</string>
     <string name="backup_wrong_password">Wrong backup password, or the encrypted backup file is corrupted</string>
     <string name="backup_import_failed">Import failed</string>
+    <string name="backup_delivery_failed">Failed to deliver backup, please retry</string>
 
     <!-- Data handoff between the beta and the release build (issue #97) -->
     <string name="auth_grant_title">AiVerse Beta Requests Backup Authorization</string>
