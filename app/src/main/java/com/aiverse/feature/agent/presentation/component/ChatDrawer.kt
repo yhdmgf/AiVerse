@@ -1299,6 +1299,13 @@ private fun FileBrowserTab(
     val inSelectionMode = editMode
     // 导出待处理路径（单条或批量），SAF 回调后用
     var exportPendingPaths by remember { mutableStateOf<Set<String>>(emptySet()) }
+
+    // 批量动作完成后统一退出选择态：清空勾选并回到浏览态，避免复选框残留、点文件变成勾选。
+    fun exitSelection() {
+        selectedPaths = emptySet()
+        unselectedFromFolders = emptySet()
+        editMode = false
+    }
     // 导入目标目录：工作区根
     val workspaceRoot = (state as? FileBrowseState.Success)?.nodes?.firstOrNull()?.path ?: "~/workspace"
     // 根行 ⋯ 菜单可见性
@@ -1368,7 +1375,10 @@ private fun FileBrowserTab(
     val exportLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/zip")
     ) { uri ->
-        if (uri != null && exportPendingPaths.isNotEmpty()) onExportEntries(exportPendingPaths, uri)
+        if (uri != null && exportPendingPaths.isNotEmpty()) {
+            onExportEntries(exportPendingPaths, uri)
+            exitSelection()
+        }
         exportPendingPaths = emptySet()
     }
     var creating by remember { mutableStateOf<CreateTarget?>(null) }
@@ -1491,11 +1501,7 @@ private fun FileBrowserTab(
                 }
                 if (editMode) {
                     TextButton(
-                        onClick = {
-                            editMode = false
-                            selectedPaths = emptySet()
-                            unselectedFromFolders = emptySet()
-                        },
+                        onClick = { exitSelection() },
                         contentPadding = PaddingValues(horizontal = Spacing.sm, vertical = 0.dp),
                         modifier = Modifier.height(32.dp)
                     ) {
@@ -1827,20 +1833,21 @@ private fun FileBrowserTab(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(horizontal = Spacing.xs)
                     )
-                    IconButton(onClick = { onShareEntries(selectedPaths) }, modifier = Modifier.size(36.dp)) {
+                    IconButton(onClick = {
+                        onShareEntries(selectedPaths)
+                        exitSelection()
+                    }, modifier = Modifier.size(36.dp)) {
                         Icon(FeatherIcons.Share2, contentDescription = stringResource(R.string.file_browser_share), tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(18.dp))
                     }
                     IconButton(onClick = {
                         onCopyEntries(selectedPaths)
-                        selectedPaths = emptySet()
-                        unselectedFromFolders = emptySet()
+                        exitSelection()
                     }, modifier = Modifier.size(36.dp)) {
                         Icon(FeatherIcons.Copy, contentDescription = stringResource(R.string.common_copy), tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(18.dp))
                     }
                     IconButton(onClick = {
                         onCutEntries(selectedPaths)
-                        selectedPaths = emptySet()
-                        unselectedFromFolders = emptySet()
+                        exitSelection()
                     }, modifier = Modifier.size(36.dp)) {
                         Icon(FeatherIcons.CornerUpRight, contentDescription = stringResource(R.string.file_browser_move), tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(18.dp))
                     }
@@ -1878,8 +1885,7 @@ private fun FileBrowserTab(
                                 onClick = {
                                     showSelectionMore = false
                                     onSendSelectionToChat(selectedPaths)
-                                    selectedPaths = emptySet()
-                                    unselectedFromFolders = emptySet()
+                                    exitSelection()
                                 }
                             )
                         }
@@ -1936,8 +1942,7 @@ private fun FileBrowserTab(
                             parentTargets.map { it.path }.toSet()
                         } else emptySet()
                         collapseNested(selectedPaths + extra).forEach { onBatchDelete(it) }
-                        selectedPaths = emptySet()
-                        unselectedFromFolders = emptySet()
+                        exitSelection()
                         deleteParentFolders = false
                     }) {
                         Text(
