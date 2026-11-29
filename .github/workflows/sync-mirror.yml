@@ -1,0 +1,163 @@
+name: Sync Mirror
+
+# 正式版「Android Release」构建成功后，自动把 main 代码 + Tag + Release 公告/APK 附件
+# 并行同步到 Gitee 与 GitCode 两个镜像仓库（两个 job 同时跑，互不阻塞）。
+# RC 预发布不同步；也保留手动触发（workflow_dispatch）用于补同步。
+on:
+  workflow_run:
+    workflows: ["Android Release"]
+    branches: [main]
+    types: [completed]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  # ── Gitee 镜像：与 GitCode job 并行。代码/Tag 推送 + Release 公告与附件（幂等，已存在跳过）。 ──
+  sync-gitee:
+    runs-on: ubuntu-latest
+    steps:
+      - name: 仅同步正式版（RC 预发布跳过）
+        id: guard
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TRIGGER_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          if [ "${{ github.event_name }}" != "workflow_run" ]; then
+            echo "手动触发，直接同步"
+            exit 0
+          fi
+          test -n "$TRIGGER_SHA" || { echo "缺少触发提交 SHA"; exit 1; }
+          REL=$(gh release list --repo yhdmgf/AiVerse --limit 30 --json tagName,targetCommitish,isPrerelease \
+            | jq -r --arg sha "$TRIGGER_SHA" '.[] | select(.targetCommitish == $sha) | "\(.tagName) \(.isPrerelease)"' | head -1)
+          if [ -z "$REL" ]; then
+            echo "未在 $TRIGGER_SHA 找到对应 Release，跳过"
+            echo "skip=1" >> "$GITHUB_ENV"
+            exit 0
+          fi
+          PREREL=$(echo "$REL" | awk '{print $2}')
+          if [ "$PREREL" = "true" ]; then
+            echo "本次为预发布 RC，跳过 Gitee 镜像同步"
+            echo "skip=1" >> "$GITHUB_ENV"
+            exit 0
+          fi
+          echo "正式版 Release：$REL"
+
+      - name: Checkout
+        if: env.skip != '1'
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.workflow_run.head_sha || github.ref }}
+
+      - name: 检查哈希并推送代码与 Tag
+        if: env.skip != '1'
+        env:
+          GITEE_TOKEN: d8a5eb5fe4d532f4437d23d58a5774da
+          GITEE_OWNER: aiverse-app
+          GITEE_REPO: aiverse
+          GITEE_USER: aiverse-app   # HTTPS 推送用户名 = Gitee 账号名（非 owner path）
+        run: |
+          GITHUB_SHA=$(git rev-parse HEAD)
+          echo "GitHub main HEAD: $GITHUB_SHA"
+
+          # 用 Bearer header 认证（Gitee 标准方式）
+          GITEE_SHA=$(curl -sf --max-time 15 \
+            -H "Authorization: Bearer ${GITEE_TOKEN}" \
+            "https://gitee.com/api/v5/repos/${GITEE_OWNER}/${GITEE_REPO}/commits?sha=main&per_page=1" \
+            | jq -r '.[0].sha // ""' 2>/dev/null || echo "")
+          echo "Gitee main HEAD: ${GITEE_SHA:-（空，首次推送）}"
+
+          if [ -n "$GITEE_SHA" ] && [ "$GITHUB_SHA" = "$GITEE_SHA" ]; then
+            echo "哈希相同（$GITHUB_SHA），跳过推送"
+          else
+            git remote add gitee https://${GITEE_USER}:${GITEE_TOKEN}@gitee.com/${GITEE_OWNER}/${GITEE_REPO}.git
+            git push gitee main --force --tags 2>&1
+            git remote remove gitee
+            echo "推送完成: $GITHUB_SHA → Gitee"
+          fi
+
+      - name: 同步 Release 公告与附件到 Gitee
+        if: env.skip != '1'
+        env:
+          GITEE_TOKEN: d8a5eb5fe4d532f4437d23d58a5774da
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: yhdmgf/AiVerse
+          GITEE_OWNER: aiverse-app
+          GITEE_REPO: aiverse
+        run: |
+          python3 scripts/sync-gitee-releases.py --all
+
+  # ── GitCode 镜像：与 Gitee job 并行。代码/Tag 推送 + Release 公告与附件（幂等，已存在跳过）。 ──
+  sync-gitcode:
+    runs-on: ubuntu-latest
+    steps:
+      - name: 仅同步正式版（RC 预发布跳过）
+        id: guard
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TRIGGER_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          if [ "${{ github.event_name }}" != "workflow_run" ]; then
+            echo "手动触发，直接同步"
+            exit 0
+          fi
+          test -n "$TRIGGER_SHA" || { echo "缺少触发提交 SHA"; exit 1; }
+          REL=$(gh release list --repo yhdmgf/AiVerse --limit 30 --json tagName,targetCommitish,isPrerelease \
+            | jq -r --arg sha "$TRIGGER_SHA" '.[] | select(.targetCommitish == $sha) | "\(.tagName) \(.isPrerelease)"' | head -1)
+          if [ -z "$REL" ]; then
+            echo "未在 $TRIGGER_SHA 找到对应 Release，跳过"
+            echo "skip=1" >> "$GITHUB_ENV"
+            exit 0
+          fi
+          PREREL=$(echo "$REL" | awk '{print $2}')
+          if [ "$PREREL" = "true" ]; then
+            echo "本次为预发布 RC，跳过 GitCode 镜像同步"
+            echo "skip=1" >> "$GITHUB_ENV"
+            exit 0
+          fi
+          echo "正式版 Release：$REL"
+
+      - name: Checkout
+        if: env.skip != '1'
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.workflow_run.head_sha || github.ref }}
+
+      - name: 检查哈希并推送代码与 Tag
+        if: env.skip != '1'
+        env:
+          GITCODE_TOKEN: ${{ secrets.GITCODE_TOKEN }}
+        run: |
+          GITHUB_SHA=$(git rev-parse HEAD)
+          echo "GitHub main HEAD: $GITHUB_SHA"
+
+          # 用 Bearer header 认证（GitCode 标准方式）
+          GITCODE_SHA=$(curl -sf --max-time 15 \
+            -H "Authorization: Bearer ${GITCODE_TOKEN}" \
+            "https://api.gitcode.com/api/v5/repos/aiverse/aiverse/commits?sha=main&per_page=1" \
+            | jq -r '.[0].sha // ""' 2>/dev/null || echo "")
+          echo "GitCode main HEAD: ${GITCODE_SHA:-（空，首次推送）}"
+
+          if [ -n "$GITCODE_SHA" ] && [ "$GITHUB_SHA" = "$GITCODE_SHA" ]; then
+            echo "哈希相同（$GITHUB_SHA），跳过推送"
+          else
+            # oauth2 用户名是 GitCode 标准认证方式（令牌即密码）
+            git remote add gitcode https://oauth2:${GITCODE_TOKEN}@gitcode.com/aiverse/aiverse.git
+            git push gitcode main --force --tags 2>&1
+            git remote remove gitcode
+            echo "推送完成: $GITHUB_SHA → GitCode"
+          fi
+
+      - name: 同步 Release 公告与附件到 GitCode
+        if: env.skip != '1'
+        env:
+          GITCODE_TOKEN: ${{ secrets.GITCODE_TOKEN }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: yhdmgf/AiVerse
+          GITCODE_OWNER: aiverse
+          GITCODE_REPO: aiverse
+        run: |
+          python3 scripts/sync-gitcode-releases.py --all
