@@ -731,9 +731,6 @@ class SettingsViewModel @Inject constructor(
     private val _updateCheckChannel = MutableStateFlow(updateCheckSettingsRepository.channel)
     val updateCheckChannel: StateFlow<UpdateChannel> = _updateCheckChannel.asStateFlow()
 
-    private val _updateCheckMirror = MutableStateFlow(updateCheckSettingsRepository.downloadMirror)
-    val updateCheckMirror: StateFlow<String> = _updateCheckMirror.asStateFlow()
-
     /** 更新包下载协程；重试前先顶掉上一个，避免两路并发写同一状态。 */
     private var apkDownloadJob: Job? = null
 
@@ -2529,12 +2526,6 @@ class SettingsViewModel @Inject constructor(
     fun setUpdateCheckChannel(channel: UpdateChannel) {
         updateCheckSettingsRepository.channel = channel
         _updateCheckChannel.value = channel
-    }
-
-    /** 更新包下载镜像源；留空表示直连 GitHub。 */
-    fun setUpdateCheckMirror(mirror: String) {
-        updateCheckSettingsRepository.downloadMirror = mirror
-        _updateCheckMirror.value = updateCheckSettingsRepository.downloadMirror
     }
 
     private fun currentVersionName(): String = runCatching {
