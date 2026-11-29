@@ -103,7 +103,7 @@ Prompt Snippets Take Effect Immediately
 
 Custom prompt snippets are re-read on every request, so edits take effect right away without restarting the App. Note: the skill list, memory, and subagent list are only refreshed when you **start a new session**.
 
-There are three ways to edit: modify directly in the terminal with `vi` / `nano`; have the AI write it for you (its file tools can read and write this directory directly); or [access the App's private directory with a file manager](https://aivapp.cn/md/guide/files.md#工作区文件在手机上的位置).
+There are three ways to edit: modify directly in the terminal with `vi` / `nano`; have the AI write it for you (its file tools can read and write this directory directly); or [access the App's private directory with a file manager](https://www.aivapp.cn/md/guide/files.md#工作区文件在手机上的位置).
 
 ## Fully Disabling Built-in Prompts
 
@@ -203,7 +203,7 @@ Communication and reply style
 
 `15-project-rules.md`
 
-Project rules loading convention (AGENTS.md / CLAUDE.md); see [Memory and Project Rules](https://aivapp.cn/md/guide/memory.md) for details
+Project rules loading convention (AGENTS.md / CLAUDE.md); see [Memory and Project Rules](https://www.aivapp.cn/md/guide/memory.md) for details
 
 `20-coding-discipline.md`
 

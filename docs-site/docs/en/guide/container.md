@@ -2,7 +2,7 @@
 
 In AiVerse, the environment where the AI executes commands is called a "container"; the entry point is "Settings → Containers and Images". The list is single-select, and the selected container is the environment where AI command execution, file read/write, and the terminal live.
 
-There are two kinds of backend, and you must choose one of them: a **local container** (running a Linux system on the phone) and **remote SSH** (running on a remote server; see [Remote SSH Mode](https://aivapp.cn/md/guide/remote-ssh.md)).
+There are two kinds of backend, and you must choose one of them: a **local container** (running a Linux system on the phone) and **remote SSH** (running on a remote server; see [Remote SSH Mode](https://www.aivapp.cn/md/guide/remote-ssh.md)).
 
 ## Container List
 

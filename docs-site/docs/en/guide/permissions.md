@@ -15,7 +15,7 @@ When denied by a permission rule, the prompt the AI receives includes the **matc
 
 In addition, the system has a built-in whitelist: a small set of completely harmless, read-only commands that spawn no child processes (`ls`, `pwd`, `cat`, `grep`, `ps`, `top`, `git status`, etc.) are allowed directly without a prompt.
 
-Exceptions: the `Shizuku` tool (operating the host Android system directly) is high-risk — every command pops up for confirmation, "Always allow" is not supported, and the built-in whitelist does not apply; `ShizukuControl` (controlling the phone directly, such as opening apps, taking screenshots, simulating taps) is even higher-risk, forcing confirmation every time, not exempt even by "Disable safety interception", and it requires the overlay permission. See [Shizuku Tools](https://aivapp.cn/md/guide/shizuku.md) for details on both.
+Exceptions: the `Shizuku` tool (operating the host Android system directly) is high-risk — every command pops up for confirmation, "Always allow" is not supported, and the built-in whitelist does not apply; `ShizukuControl` (controlling the phone directly, such as opening apps, taking screenshots, simulating taps) is even higher-risk, forcing confirmation every time, not exempt even by "Disable safety interception", and it requires the overlay permission. See [Shizuku Tools](https://www.aivapp.cn/md/guide/shizuku.md) for details on both.
 
 ## Authorization with Parallel Sessions
 

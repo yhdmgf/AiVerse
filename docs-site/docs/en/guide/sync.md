@@ -4,7 +4,7 @@ Sync the workspace directory on your phone to a remote server. The entry point i
 
 Division of Labor Between This Page and "Containers & Images"
 
-This page only handles the **connection channel and file sync**. If you want the AI to use the remote server directly as the execution environment (commands, files, and terminal all run on the server), that is a separate feature — see [Remote SSH Mode](https://aivapp.cn/md/guide/remote-ssh.md) — which reuses the SFTP channel set up here.
+This page only handles the **connection channel and file sync**. If you want the AI to use the remote server directly as the execution environment (commands, files, and terminal all run on the server), that is a separate feature — see [Remote SSH Mode](https://www.aivapp.cn/md/guide/remote-ssh.md) — which reuses the SFTP channel set up here.
 
 ## Connection Configuration
 

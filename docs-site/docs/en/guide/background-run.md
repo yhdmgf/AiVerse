@@ -44,7 +44,7 @@ Android 13 and above
 
 The first time you enable a switch that needs the notification permission (background keep-alive, agent completion notifications, realtime notifications, authorization approval notifications), it first requests the "Notifications" permission. If the system can't pop the authorization dialog (the permission was turned off or denied before), a dialog prompts you; tap "Go to settings" to jump to the system settings page and enable it manually. The switch has no effect until the permission is granted.
 
-For system permissions (install unknown apps, storage, battery optimization, auto-start, Shizuku), see [App Permissions](https://aivapp.cn/md/guide/app-permissions.md).
+For system permissions (install unknown apps, storage, battery optimization, auto-start, Shizuku), see [App Permissions](https://www.aivapp.cn/md/guide/app-permissions.md).
 
 ## What to Do When the Network Drops After Moving to the Background
 

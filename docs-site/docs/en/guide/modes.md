@@ -6,7 +6,7 @@ The mode button on the left of the input field opens a menu where you can switch
 
 The default mode, with full functionality. The AI can write files, change code, and run build commands, but every operation that needs authorization pops up a prompt.
 
-This is the recommended mode for everyday development. For high-risk commands blocked by the built-in safety guard (such as `rm` on the root directory), the AI can retry with `elevate: true`, handing a one-time authorization to you (see [Tool Authorization](https://aivapp.cn/md/guide/permissions.md)).
+This is the recommended mode for everyday development. For high-risk commands blocked by the built-in safety guard (such as `rm` on the root directory), the AI can retry with `elevate: true`, handing a one-time authorization to you (see [Tool Authorization](https://www.aivapp.cn/md/guide/permissions.md)).
 
 ## PLAN (Plan Mode)
 

@@ -6,7 +6,7 @@
 
 默认模式，功能完整。AI 可以写文件、改代码、执行构建命令，但每次需要授权的操作都会弹窗询问。
 
-日常开发建议使用此模式。被内置安全防护拦下的高危命令（如 `rm` 根目录），AI 可带 `elevate: true` 重试，转由你一次性授权（见[工具授权](https://aivapp.cn/md/guide/permissions.md)）。
+日常开发建议使用此模式。被内置安全防护拦下的高危命令（如 `rm` 根目录），AI 可带 `elevate: true` 重试，转由你一次性授权（见[工具授权](https://www.aivapp.cn/md/guide/permissions.md)）。
 
 ## PLAN（计划模式）
 
