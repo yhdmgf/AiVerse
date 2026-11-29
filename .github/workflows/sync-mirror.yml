@@ -1,9 +1,13 @@
 name: Sync Mirror
 
-# 正式版「Android Release」构建成功后，自动把 main 代码 + Tag + Release 公告/APK 附件
+# 「Android Release」构建成功后，自动把 main 代码 + Tag + Release 公告/APK 附件
 # 并行同步到 Gitee 与 GitCode 两个镜像仓库（两个 job 同时跑，互不阻塞）。
-# RC 预发布不同步；也保留手动触发（workflow_dispatch）用于补同步。
+# 另外每天北京时间 00:00 / 12:00 定时兜底镜像一次；保留手动触发（workflow_dispatch）补同步。
 on:
+  schedule:
+    # 北京时间 00:00 / 12:00（= UTC 前一天 16:00 / 当天 04:00）
+    - cron: '0 16 * * *'
+    - cron: '0 4 * * *'
   workflow_run:
     workflows: ["Android Release"]
     branches: [main]
@@ -18,7 +22,7 @@ jobs:
   sync-gitee:
     runs-on: ubuntu-latest
     steps:
-      - name: 仅同步正式版（RC 预发布跳过）
+      - name: 校验上游构建并准备同步
         id: guard
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -35,20 +39,14 @@ jobs:
             echo "skip=1" >> "$GITHUB_ENV"
             exit 0
           fi
-          REL=$(gh release list --repo yhdmgf/AiVerse --limit 30 --json tagName,targetCommitish,isPrerelease \
-            | jq -r --arg sha "$TRIGGER_SHA" '.[] | select(.targetCommitish == $sha) | "\(.tagName) \(.isPrerelease)"' | head -1)
+          REL=$(gh release list --repo yhdmgf/AiVerse --limit 30 --json tagName,targetCommitish \
+            | jq -r --arg sha "$TRIGGER_SHA" '.[] | select(.targetCommitish == $sha) | .tagName' | head -1)
           if [ -z "$REL" ]; then
             echo "未在 $TRIGGER_SHA 找到对应 Release，跳过"
             echo "skip=1" >> "$GITHUB_ENV"
             exit 0
           fi
-          PREREL=$(echo "$REL" | awk '{print $2}')
-          if [ "$PREREL" = "true" ]; then
-            echo "本次为预发布 RC，跳过 Gitee 镜像同步"
-            echo "skip=1" >> "$GITHUB_ENV"
-            exit 0
-          fi
-          echo "正式版 Release：$REL"
+          echo "Release：$REL"
 
       - name: Checkout
         if: env.skip != '1'
@@ -99,7 +97,7 @@ jobs:
   sync-gitcode:
     runs-on: ubuntu-latest
     steps:
-      - name: 仅同步正式版（RC 预发布跳过）
+      - name: 校验上游构建并准备同步
         id: guard
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -116,20 +114,14 @@ jobs:
             echo "skip=1" >> "$GITHUB_ENV"
             exit 0
           fi
-          REL=$(gh release list --repo yhdmgf/AiVerse --limit 30 --json tagName,targetCommitish,isPrerelease \
-            | jq -r --arg sha "$TRIGGER_SHA" '.[] | select(.targetCommitish == $sha) | "\(.tagName) \(.isPrerelease)"' | head -1)
+          REL=$(gh release list --repo yhdmgf/AiVerse --limit 30 --json tagName,targetCommitish \
+            | jq -r --arg sha "$TRIGGER_SHA" '.[] | select(.targetCommitish == $sha) | .tagName' | head -1)
           if [ -z "$REL" ]; then
             echo "未在 $TRIGGER_SHA 找到对应 Release，跳过"
             echo "skip=1" >> "$GITHUB_ENV"
             exit 0
           fi
-          PREREL=$(echo "$REL" | awk '{print $2}')
-          if [ "$PREREL" = "true" ]; then
-            echo "本次为预发布 RC，跳过 GitCode 镜像同步"
-            echo "skip=1" >> "$GITHUB_ENV"
-            exit 0
-          fi
-          echo "正式版 Release：$REL"
+          echo "Release：$REL"
 
       - name: Checkout
         if: env.skip != '1'
