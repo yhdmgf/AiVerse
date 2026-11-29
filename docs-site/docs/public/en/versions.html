@@ -489,7 +489,9 @@ body{min-height:100dvh;padding:clamp(12px,3vw,36px);background:radial-gradient(e
 (function(){
   var GH_OWNER='yhdmgf', GH_REPO='AiVerse';
   // Signed APK endpoint: backend issues a temporary CDN signed link; the frontend only reads the URL and never touches keys.
-  var SIGN_API='/sign';
+    var SIGN_API='/api/sign';
+  // 给签名接口的所有请求补上前端标记头（服务端会校验）
+  (function(){var _f=window.fetch;window.fetch=function(u,o){o=o||{};try{if(typeof u==='string'&&u.indexOf(SIGN_API)===0){var h=o.headers||{};h['X-AiVerse-Client']='web';o.headers=h;}}catch(e){}return _f(u,o);};})();
   var API='/releases';
 
   var PKGS=[
