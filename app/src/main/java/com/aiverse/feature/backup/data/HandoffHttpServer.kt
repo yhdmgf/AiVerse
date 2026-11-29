@@ -142,6 +142,6 @@ class HandoffHttpServer(
     private companion object {
         private const val TAG = "HandoffHttp"
         private const val REQUEST_TIMEOUT_MS = 30_000L
-        private const val TIMEOUT_MS = 60L
+        private const val TIMEOUT_MS = 60_000L
     }
 }

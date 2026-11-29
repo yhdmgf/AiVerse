@@ -1136,13 +1136,6 @@
     <string name="update_channel_latest">Preview</string>
     <string name="update_channel_latest_desc">Also detects pre-releases (RC)</string>
     <string name="about_no_changelog">No changelog available</string>
-    <string name="about_update_mirror">Download mirror</string>
-    <string name="about_update_mirror_desc">Speeds up update downloads; leave empty to use GitHub directly</string>
-    <string name="about_update_mirror_preset_cdn">gh-proxy CDN (default)</string>
-    <string name="about_update_mirror_preset_v6">gh-proxy preferred node</string>
-    <string name="about_update_mirror_preset_direct">GitHub direct</string>
-    <string name="about_update_mirror_invalid">Address must start with http:// or https://</string>
-    <string name="about_update_mirror_default">Restore default</string>
     <string name="about_update_download_install">Download &amp; install</string>
     <string name="about_update_install">Install</string>
     <string name="about_update_browser">Download in browser</string>
@@ -1255,6 +1248,7 @@
     <string name="backup_export_failed">Export failed</string>
     <string name="backup_wrong_password">Wrong backup password, or the encrypted backup file is corrupted</string>
     <string name="backup_import_failed">Import failed</string>
+    <string name="backup_delivery_failed">Failed to deliver backup, please retry</string>
 
     <!-- Data handoff between the beta and the release build (issue #97) -->
     <string name="auth_grant_title">AiVerse Beta Requests Backup Authorization</string>

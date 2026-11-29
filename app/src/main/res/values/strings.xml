@@ -1136,13 +1136,6 @@
     <string name="update_channel_latest">预览版</string>
     <string name="update_channel_latest_desc">除正式版外，还检测预览版（RC）更新</string>
     <string name="about_no_changelog">暂无更新说明</string>
-    <string name="about_update_mirror">下载镜像源</string>
-    <string name="about_update_mirror_desc">加速更新包下载；留空表示直连 GitHub</string>
-    <string name="about_update_mirror_preset_cdn">gh-proxy CDN（默认）</string>
-    <string name="about_update_mirror_preset_v6">gh-proxy 优选节点</string>
-    <string name="about_update_mirror_preset_direct">直连 GitHub</string>
-    <string name="about_update_mirror_invalid">地址需以 http:// 或 https:// 开头</string>
-    <string name="about_update_mirror_default">恢复默认</string>
     <string name="about_update_download_install">下载并安装</string>
     <string name="about_update_install">安装</string>
     <string name="about_update_browser">浏览器下载</string>
@@ -1255,6 +1248,7 @@
     <string name="backup_export_failed">导出失败</string>
     <string name="backup_wrong_password">备份口令错误，或加密备份文件已损坏</string>
     <string name="backup_import_failed">导入失败</string>
+    <string name="backup_delivery_failed">交付备份失败，请重试</string>
 
     <!-- 测试版与正式版并存时的数据接授权（issue #97） -->
     <string name="auth_grant_title">AiVerse 测试版请求备份授权</string>

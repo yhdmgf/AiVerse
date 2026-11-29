@@ -56,21 +56,15 @@ import com.aiverse.R
 import com.aiverse.core.theme.Spacing
 import com.aiverse.core.theme.LocalUIDensityTokens
 import com.aiverse.core.theme.semanticColors
-import com.aiverse.core.ui.AppTextField
-import com.aiverse.core.ui.dialogTextFieldColors
 import com.aiverse.feature.settings.data.remote.ContributorWallService
 import com.aiverse.feature.settings.domain.model.Contributor
-import com.aiverse.feature.settings.data.repository.ALT_DOWNLOAD_MIRROR
-import com.aiverse.feature.settings.data.repository.DEFAULT_DOWNLOAD_MIRROR
 import com.aiverse.feature.settings.data.repository.UpdateChannel
-import com.aiverse.feature.settings.data.repository.isValidDownloadMirror
 import compose.icons.FeatherIcons
 import compose.icons.feathericons.AlertCircle
 import compose.icons.feathericons.Book
 import compose.icons.feathericons.Check
 import com.aiverse.core.ui.ExpandableChevronIcon
 import com.aiverse.core.ui.ChevronRotationStyle
-import compose.icons.feathericons.Download
 import compose.icons.feathericons.Github
 import compose.icons.feathericons.GitBranch
 import compose.icons.feathericons.Globe
@@ -81,7 +75,7 @@ import compose.icons.feathericons.Users
 
 /**
  * 关于页：顶部应用信息、版本号（点击手动检查更新）、自动检查更新开关、更新通道、
- * 下载镜像源、GitHub 仓库、开源许可证、用户协议与隐私政策。检查更新逻辑与弹窗由全局 [SettingsViewModel]
+ * GitHub 仓库、开源许可证、用户协议与隐私政策。检查更新逻辑与弹窗由全局 [SettingsViewModel]
  * 承载，本页只负责触发与展示设置项。
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -89,18 +83,15 @@ import compose.icons.feathericons.Users
 internal fun AboutSection(
     updateCheckEnabled: Boolean,
     updateCheckChannel: UpdateChannel,
-    updateCheckMirror: String,
     onToggleUpdateCheck: (Boolean) -> Unit,
     onSelectChannel: (UpdateChannel) -> Unit,
-    onSelectMirror: (String) -> Unit,
     onCheckUpdate: () -> Unit,
     isTestPackage: Boolean,
     contributorWallService: ContributorWallService? = null
 ) {
     val context = LocalContext.current
     var showChannelSheet by remember { mutableStateOf(false) }
-    var showMirrorDialog by remember { mutableStateOf(false) }
-    // 更新设置默认收起：关于页首屏只保留版本与入口，自动检查/通道/镜像按需展开。
+    // 更新设置默认收起：关于页首屏只保留版本与入口，自动检查/通道按需展开。
     var showUpdateSettings by remember { mutableStateOf(false) }
 
     // 贡献者墙：先展示 APK 内置快照兜底，仅在用户展开时才经统一拉取器后台刷新；无数据时整个入口不出现。
@@ -226,24 +217,6 @@ internal fun AboutSection(
                             )
                         }
                     )
-                    SettingsDivider()
-                    SettingsRow(
-                        icon = FeatherIcons.Download,
-                        title = stringResource(R.string.about_update_mirror),
-                        onClick = { showMirrorDialog = true },
-                        trailing = {
-                            Text(
-                                text = updateCheckMirror.ifBlank {
-                                    stringResource(R.string.about_update_mirror_preset_direct)
-                                },
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.semanticColors.subtleText,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.widthIn(max = 170.dp)
-                            )
-                        }
-                    )
                 }
                 SettingsDivider()
             }
@@ -343,17 +316,6 @@ internal fun AboutSection(
         ContributorDetailsDialog(
             contributor = selected,
             onDismiss = { selectedContributor = null }
-        )
-    }
-
-    if (showMirrorDialog) {
-        MirrorSourceDialog(
-            current = updateCheckMirror,
-            onConfirm = {
-                onSelectMirror(it)
-                showMirrorDialog = false
-            },
-            onDismiss = { showMirrorDialog = false }
         )
     }
 }
@@ -480,104 +442,6 @@ private fun UpdateChannelSheet(
             }
         }
     }
-}
-
-/** 镜像源快捷项：预置常用节点 + 直连，省得用户手打前缀。 */
-private data class MirrorPreset(val labelRes: Int, val value: String)
-
-private val MIRROR_PRESETS = listOf(
-    MirrorPreset(R.string.about_update_mirror_preset_cdn, DEFAULT_DOWNLOAD_MIRROR),
-    MirrorPreset(R.string.about_update_mirror_preset_v6, ALT_DOWNLOAD_MIRROR),
-    MirrorPreset(R.string.about_update_mirror_preset_direct, "")
-)
-
-/**
- * 下载镜像源编辑弹窗：预置快捷项 + 自定义前缀 + 恢复默认。
- *
- * 约定是「前缀拼接」（`https://镜像/https://github.com/...`），含 `{url}` 占位符时按占位符
- * 替换，所以第三方 gh-proxy 实例与自建节点都能直接填；留空 = 直连 GitHub。
- * 「恢复默认」只把输入框填回默认值，仍需点「保存」才落盘。
- */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun MirrorSourceDialog(
-    current: String,
-    onConfirm: (String) -> Unit,
-    onDismiss: () -> Unit
-) {
-    var text by remember(current) { mutableStateOf(current) }
-    val valid = isValidDownloadMirror(text)
-    val trimmed = text.trim()
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.about_update_mirror)) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                Text(
-                    text = stringResource(R.string.about_update_mirror_desc),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                MIRROR_PRESETS.forEach { preset ->
-                    val selected = trimmed == preset.value
-                    Surface(onClick = { text = preset.value }, color = Color.Transparent) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = Spacing.xs),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = stringResource(preset.labelRes),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = if (selected) {
-                                    MaterialTheme.colorScheme.primary
-                                } else {
-                                    MaterialTheme.colorScheme.onSurface
-                                },
-                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                                modifier = Modifier.weight(1f)
-                            )
-                            if (selected) {
-                                Icon(
-                                    imageVector = FeatherIcons.Check,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(18.dp),
-                                    tint = MaterialTheme.colorScheme.primary
-                                )
-                            }
-                        }
-                    }
-                }
-                AppTextField(
-                    value = text,
-                    onValueChange = { text = it },
-                    placeholder = DEFAULT_DOWNLOAD_MIRROR,
-                    isError = !valid,
-                    supportingText = if (valid) {
-                        null
-                    } else {
-                        { Text(stringResource(R.string.about_update_mirror_invalid)) }
-                    },
-                    colors = dialogTextFieldColors()
-                )
-            }
-        },
-        confirmButton = {
-            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                TextButton(onClick = { text = DEFAULT_DOWNLOAD_MIRROR }) {
-                    Text(stringResource(R.string.about_update_mirror_default))
-                }
-                TextButton(onClick = { onConfirm(trimmed) }, enabled = valid) {
-                    Text(stringResource(R.string.common_save))
-                }
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_cancel)) }
-        }
-    )
 }
 
 /** GitHub tag 形如 v1.7.0 / 1.7.0 / v1.7.0-rc1，提取出纯版本号。 */
