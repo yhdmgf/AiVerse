@@ -105,11 +105,11 @@ Plugins come from third-party developers, so please verify the source is trustwo
 | Item | Description |
 |------|-------------|
 | System requirements | Android 8.0+ (API 26), arm64-v8a / x86_64 |
-| Download | **[Official site](https://aivapp.cn/download)** (recommended, primary): latest stable & archived releases<br>[GitHub Releases](https://github.com/yhdmgf/AiVerse/releases/latest): pick `armsolo` for real devices, `x86solo` for emulators, `universal` for both |
-| Beta builds | ⚠️ **Not recommended for regular users**: built automatically from the latest `main` on a schedule and published to [aiverse-beta Releases](https://github.com/yhdmgf/aiverse-beta/releases) (auto-incrementing versions), intended for developers/testers only — may be unstable or contain high-risk issues, carries a watermark, and is excluded from in-app update checks. **Regular users should stick to the [stable release](https://aivapp.cn/download) or the preview (rc) builds on Releases**. If you still want the latest and a commit hasn't been built yet, use the [beta trigger page](https://aivapp.cn/trigger/) to trigger `Nightly Build` in one click (global rate limit: once per hour), or wait for the next scheduled run (00:00 / 06:00 / 12:00 / 18:00 Beijing time) |
+| Download | **[Official site](https://www.aivapp.cn/download)** (recommended, primary): latest stable & archived releases<br>[GitHub Releases](https://github.com/yhdmgf/AiVerse/releases/latest): pick `armsolo` for real devices, `x86solo` for emulators, `universal` for both |
+| Beta builds | ⚠️ **Not recommended for regular users**: built automatically from the latest `main` on a schedule and published to [aiverse-beta Releases](https://github.com/yhdmgf/aiverse-beta/releases) (auto-incrementing versions), intended for developers/testers only — may be unstable or contain high-risk issues, carries a watermark, and is excluded from in-app update checks. **Regular users should stick to the [stable release](https://www.aivapp.cn/download) or the preview (rc) builds on Releases**. If you still want the latest and a commit hasn't been built yet, use the [beta trigger page](https://www.aivapp.cn/trigger/) to trigger `Nightly Build` in one click (global rate limit: once per hour), or wait for the next scheduled run (00:00 / 06:00 / 12:00 / 18:00 Beijing time) |
 | Quick start | Settings → AI Vendors to add a model → Container & Images to pick local or SSH → new session and chat |
 | Changelog | [Releases](https://github.com/yhdmgf/AiVerse/releases) (all versions & notes) |
-| User guide | [Online docs](https://aivapp.cn): quick start, user manual and advanced guides (same content as the in-app docs) |
+| User guide | [Online docs](https://www.aivapp.cn): quick start, user manual and advanced guides (same content as the in-app docs) |
 
 ## Star
 

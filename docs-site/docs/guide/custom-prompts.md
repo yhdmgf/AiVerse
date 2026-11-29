@@ -101,7 +101,7 @@ App 里的改动与手工放文件完全等价，两种方式可以混用。
 自定义提示词片段每次请求都会重新读取，改完直接生效，不用重启 App。注意：技能清单、记忆、子代理清单仍是**新开会话**才刷新。
 :::
 
-编辑方式有三种：在终端里用 `vi` / `nano` 直接修改；交由 AI 代写（其文件工具能直接读写这个目录）；或[用文件管理器访问 App 私有目录](https://aivapp.cn/md/guide/files.md#工作区文件在手机上的位置)。
+编辑方式有三种：在终端里用 `vi` / `nano` 直接修改；交由 AI 代写（其文件工具能直接读写这个目录）；或[用文件管理器访问 App 私有目录](https://www.aivapp.cn/md/guide/files.md#工作区文件在手机上的位置)。
 
 ## 完全禁用内置提示词
 
@@ -160,7 +160,7 @@ App 里的改动与手工放文件完全等价，两种方式可以混用。
 | --- | --- |
 | `00-identity.md` | AI 身份与角色定义 |
 | `10-communication.md` | 沟通与回复风格 |
-| `15-project-rules.md` | 项目规则加载约定（AGENTS.md / CLAUDE.md），详见 [记忆与项目规则](https://aivapp.cn/md/guide/memory.md) |
+| `15-project-rules.md` | 项目规则加载约定（AGENTS.md / CLAUDE.md），详见 [记忆与项目规则](https://www.aivapp.cn/md/guide/memory.md) |
 | `20-coding-discipline.md` | 编码纪律 |
 | `30-comments.md` | 代码注释规范 |
 | `40-approach.md` | 工作方式与流程 |

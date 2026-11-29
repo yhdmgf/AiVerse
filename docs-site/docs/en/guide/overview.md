@@ -24,7 +24,7 @@ Entries marked with a version (e.g. "since 1.0.0") were introduced in that versi
 
 | Entry | Description |
 | --- | --- |
-| [AI Vendors](https://aivapp.cn/md/en/guide/providers.md) | Connect model services, manage model lists, multi-key mode (since 1.0.0), thinking effort |
+| [AI Vendors](https://www.aivapp.cn/md/en/guide/providers.md) | Connect model services, manage model lists, multi-key mode (since 1.0.0), thinking effort |
 | Default & dedicated models | Default model for new sessions, plus dedicated models for image recognition, image generation and title summarization |
 | MCP servers | Connect external tools, global and project-level configuration |
 | Skills | On-demand specialist extension packs |
@@ -62,10 +62,10 @@ Entries marked with a version (e.g. "since 1.0.0") were introduced in that versi
 | Token stats | Usage, cost estimation, call details |
 | Storage | Per-category usage of chats, containers, workspaces, and cleanup of temporary data |
 | Backup & restore | Encrypted export/import of configuration and workspaces |
-| Session management | Manage sessions in workspace buckets with filtering, bulk move/delete and export → [docs](https://aivapp.cn/md/en/guide/sessions.md) |
+| Session management | Manage sessions in workspace buckets with filtering, bulk move/delete and export → [docs](https://www.aivapp.cn/md/en/guide/sessions.md) |
 | About | Version info and update checks; separate User Agreement and Privacy Policy entries open in the system browser |
-| [User Agreement](https://aivapp.cn/md/en/terms.md) | Usage rules, AI and operational risks, third-party fees, and open-source rights |
-| [Privacy Policy](https://aivapp.cn/md/en/privacy.md) | Data storage, network transfers, logs, backups, and deletion |
+| [User Agreement](https://www.aivapp.cn/md/en/terms.md) | Usage rules, AI and operational risks, third-party fees, and open-source rights |
+| [Privacy Policy](https://www.aivapp.cn/md/en/privacy.md) | Data storage, network transfers, logs, backups, and deletion |
 
 ## Advanced Tutorials
 

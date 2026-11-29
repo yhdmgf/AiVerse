@@ -8,7 +8,7 @@
 
 ## 前置：先建一个 SFTP 通道
 
-远程 SSH 复用「连接与同步」页中 **SFTP** 通道的连接信息（主机、端口、用户名、密码），需先在该页建好一个 SFTP 连接，见[工作区同步](https://aivapp.cn/md/guide/sync.md)。
+远程 SSH 复用「连接与同步」页中 **SFTP** 通道的连接信息（主机、端口、用户名、密码），需先在该页建好一个 SFTP 连接，见[工作区同步](https://www.aivapp.cn/md/guide/sync.md)。
 
 FTP 通道不支持执行命令，不会出现在可选列表中。
 

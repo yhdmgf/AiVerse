@@ -25,7 +25,7 @@ txt
 
 No root is required; you can open it with the phone's built-in file manager.
 
-Workspace project files and AI configuration are stored in the app's private directory, which ordinary file managers cannot see; for how to access them see [File Browsing and Code Editing](https://aivapp.cn/md/guide/files.md#工作区文件在手机上的位置).
+Workspace project files and AI configuration are stored in the app's private directory, which ordinary file managers cannot see; for how to access them see [File Browsing and Code Editing](https://www.aivapp.cn/md/guide/files.md#工作区文件在手机上的位置).
 
 ## Filter by MCP Name
 
@@ -45,4 +45,4 @@ Besides the uncaught exceptions above, exits that never reach the error page —
 
 ## When Long Tasks Are Interrupted in the Background
 
-If the AI is running a long task (such as compiling or a deep code review) or the terminal is running a time-consuming command and it keeps getting killed when moved to the background, go to "Settings → App permissions" and enable **Keep alive in background**, **Ignore battery optimization**, and **Auto-start management**. See [App Permissions](https://aivapp.cn/md/guide/app-permissions.md) for details.
+If the AI is running a long task (such as compiling or a deep code review) or the terminal is running a time-consuming command and it keeps getting killed when moved to the background, go to "Settings → App permissions" and enable **Keep alive in background**, **Ignore battery optimization**, and **Auto-start management**. See [App Permissions](https://www.aivapp.cn/md/guide/app-permissions.md) for details.

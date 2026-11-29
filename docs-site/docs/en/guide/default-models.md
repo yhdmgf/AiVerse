@@ -85,4 +85,4 @@ When the context approaches the threshold and triggers automatic compression, it
 -   **Follow the current chat model** (default): compression just uses the model selected for the current session.
 -   **Assign a dedicated model**: the compression round is temporarily switched to that dedicated model to send the summary request, then restored to the chat model afterward, without affecting the model selected for the current session; it is a good fit for picking a cheap or long-window model to do the compression.
 
-When the compression model's window is small it processes in chunks, which may increase waiting time and call cost; see [Context Usage and Compression](https://aivapp.cn/en/guide/chat.md).
+When the compression model's window is small it processes in chunks, which may increase waiting time and call cost; see [Context Usage and Compression](https://www.aivapp.cn/en/guide/chat.md).

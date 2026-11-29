@@ -8,7 +8,7 @@ When you switch back to the local container, the remote terminal tabs are closed
 
 ## Prerequisite: Set Up an SFTP Channel First
 
-Remote SSH reuses the connection details (host, port, username, password) of an **SFTP** channel on the "Connection & Sync" page, so you need to set up an SFTP connection on that page first — see [Workspace Sync](https://aivapp.cn/md/guide/sync.md).
+Remote SSH reuses the connection details (host, port, username, password) of an **SFTP** channel on the "Connection & Sync" page, so you need to set up an SFTP connection on that page first — see [Workspace Sync](https://www.aivapp.cn/md/guide/sync.md).
 
 The FTP channel does not support command execution and will not appear in the selectable list.
 

@@ -63,4 +63,4 @@ description: 项目代码规范与命名约定
 
 ### 自定义加载约定
 
-项目规则的加载约定对应提示词片段 `15-project-rules.md`，可通过 `~/.aiverse/prompts.custom/15-project-rules.md` 覆盖，见[自定义提示词](https://aivapp.cn/md/guide/custom-prompts.md)。
+项目规则的加载约定对应提示词片段 `15-project-rules.md`，可通过 `~/.aiverse/prompts.custom/15-project-rules.md` 覆盖，见[自定义提示词](https://www.aivapp.cn/md/guide/custom-prompts.md)。

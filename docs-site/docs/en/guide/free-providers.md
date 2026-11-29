@@ -54,7 +54,7 @@ Text, image and video model APIs are all free, with basic rate limits and fair-u
 
 ## Connecting in AiVerse
 
-Once you have a platform's API Key and Base URL, follow [AI Vendors & Models](https://aivapp.cn/md/en/guide/providers.md) to configure it:
+Once you have a platform's API Key and Base URL, follow [AI Vendors & Models](https://www.aivapp.cn/md/en/guide/providers.md) to configure it:
 
 1. Open "Settings → AI Vendors" and tap + at the top-right.
 2. Fill in the upstream format, API Key and Base URL (the address should not include `/v1`).
