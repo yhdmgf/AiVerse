@@ -29,6 +29,12 @@ jobs:
             exit 0
           fi
           test -n "$TRIGGER_SHA" || { echo "缺少触发提交 SHA"; exit 1; }
+          CONCLUSION="${{ github.event.workflow_run.conclusion }}"
+          if [ "$CONCLUSION" != "success" ]; then
+            echo "上游构建结论为 $CONCLUSION，跳过镜像同步"
+            echo "skip=1" >> "$GITHUB_ENV"
+            exit 0
+          fi
           REL=$(gh release list --repo yhdmgf/AiVerse --limit 30 --json tagName,targetCommitish,isPrerelease \
             | jq -r --arg sha "$TRIGGER_SHA" '.[] | select(.targetCommitish == $sha) | "\(.tagName) \(.isPrerelease)"' | head -1)
           if [ -z "$REL" ]; then
@@ -104,6 +110,12 @@ jobs:
             exit 0
           fi
           test -n "$TRIGGER_SHA" || { echo "缺少触发提交 SHA"; exit 1; }
+          CONCLUSION="${{ github.event.workflow_run.conclusion }}"
+          if [ "$CONCLUSION" != "success" ]; then
+            echo "上游构建结论为 $CONCLUSION，跳过镜像同步"
+            echo "skip=1" >> "$GITHUB_ENV"
+            exit 0
+          fi
           REL=$(gh release list --repo yhdmgf/AiVerse --limit 30 --json tagName,targetCommitish,isPrerelease \
             | jq -r --arg sha "$TRIGGER_SHA" '.[] | select(.targetCommitish == $sha) | "\(.tagName) \(.isPrerelease)"' | head -1)
           if [ -z "$REL" ]; then
