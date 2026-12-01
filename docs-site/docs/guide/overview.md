@@ -42,7 +42,8 @@
 | 默认与专用模型 | 新会话默认模型，以及识图、生图、标题总结的专用模型 → [文档](https://www.aivapp.cn/guide/default-models) |
 | MCP 服务器 | 接入外部工具，全局与项目两级配置 → [文档](https://www.aivapp.cn/guide/mcp) |
 | 技能 | 按需加载的专项能力扩展包 → [文档](https://www.aivapp.cn/guide/skills) |
-| 插件 | 安装第三方插件给 AI 扩展工具、技能、子代理、供应商与界面入口，含插件商店与应用内登录 → [文档](https://www.aivapp.cn/guide/scripts) |
+| 插件 | 安装第三方插件给 AI 扩展工具、技能、子代理、供应商与界面入口；插件设置含启停、配置页、权限与更新，含插件商店与应用内登录 → [文档](https://www.aivapp.cn/guide/scripts) |
+| 插件开发 | 按 `plugin.json` 清单 + JSON-RPC 进程协议 + 页面桥自己写插件：包结构、贡献类型、宿主 API、页面样式与开发目录、线上插件仓库与压缩包模仿流程 → [文档](https://www.aivapp.cn/advanced/plugin-dev) |
 | 会话管理 | 按工作区分桶管理会话，支持筛选、批量移动 / 删除与导出 → [文档](https://www.aivapp.cn/guide/sessions) |
 | 语音朗读 | 系统 TTS（离线免费）或在线 TTS 把 AI 回复读出来 → [文档](https://www.aivapp.cn/guide/tts) |
 | 子代理 | 派生独立会话并行执行任务，可在设置内新建、编辑与启停，支持自定义模型与工具集（1.0.0 起）→ [文档](https://www.aivapp.cn/guide/subagent) |
@@ -91,6 +92,7 @@
 
 | 主题 | 说明 |
 | --- | --- |
+| 插件开发指南 | 把工具、技能、子代理与界面入口打包成可安装插件，含完整字段表、宿主方法表与示例 → [文档](https://www.aivapp.cn/advanced/plugin-dev) |
 | 在容器中编译 Android 应用 | 搭 JDK 与 Android SDK，从源码出 APK → [文档](https://www.aivapp.cn/advanced/build-android-app) |
 | 在容器中编译 Flutter 应用 | 装 JDK、Android SDK 与 Flutter SDK，构建 Flutter debug APK → [文档](https://www.aivapp.cn/advanced/build-flutter-app) |
 | 在容器中构建 Flutter release APK | 用 qemu 转译补齐 AOT 编译器，本地构建 Flutter release 包 → [文档](https://www.aivapp.cn/advanced/build-flutter-release) |

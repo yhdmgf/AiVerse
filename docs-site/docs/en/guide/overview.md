@@ -40,7 +40,8 @@ Entries marked with a version (e.g. "since 1.0.0") were introduced in that versi
 | [Text to speech](https://www.aivapp.cn/en/guide/tts) | Read AI replies aloud with system TTS (offline, free) or an online TTS service |
 | [Custom prompts](https://www.aivapp.cn/en/guide/custom-prompts) | Override and customize AI system prompt fragments |
 | [Memory & project rules](https://www.aivapp.cn/en/guide/memory) | Cross-session long-term memory, plus AGENTS.md / CLAUDE.md project rules |
-| [Plugins](https://www.aivapp.cn/en/guide/scripts) | Install third-party plugins to extend AI tools, skills, subagents, vendors and UI entries; includes a plugin store and in-app login (since 1.0.0) |
+| [Plugins](https://www.aivapp.cn/en/guide/scripts) | Install third-party plugins to extend AI tools, skills, subagents, vendors and UI entries; plugin settings cover enable/disable, config pages, permissions and updates; includes a plugin store and in-app login (since 1.0.0) |
+| [Plugin development](https://www.aivapp.cn/en/advanced/plugin-dev) | Write your own plugin with the `plugin.json` manifest, JSON-RPC runtime protocol and page bridge: package layout, contribution types, host API, page styling and dev directory, online plugin repository and zip template workflow |
 
 ### Runtime
 
