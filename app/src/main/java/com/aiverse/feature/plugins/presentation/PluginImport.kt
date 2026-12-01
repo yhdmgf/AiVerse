@@ -34,7 +34,6 @@ import com.aiverse.feature.plugins.domain.PluginError
 import com.aiverse.feature.plugins.domain.PluginErrorCode
 import com.aiverse.feature.settings.presentation.component.SettingsGroup
 import com.aiverse.feature.settings.presentation.component.SettingsGroupHeader
-import java.util.Locale
 
 /** 单次最多逐条列出的导入问题数，其余折叠成「还有 N 个问题」。 */
 private const val MAX_LISTED_ERRORS = 5
@@ -43,8 +42,7 @@ private const val MAX_LISTED_ERRORS = 5
  * 导入流程的全部弹层：读取中、失败列表、预览与授权确认。放在设置页底部与其他对话框并列。
  *
  * [PluginsViewModel] / [PluginImportState] 由同包 PluginsViewModel.kt 提供
- * （`importState` / `confirmInstall` / `dismissImport`）；语言标签以 AiVerse 基线
- * `Locale.getDefault().toLanguageTag()` 内联替代原 AiCode 的 `currentLanguageTag()`。
+ * （`importState` / `confirmInstall` / `dismissImport`）；语言标签走 `currentLanguageTag()`。
  */
 @Composable
 internal fun PluginImportHost(viewModel: PluginsViewModel) {
@@ -100,7 +98,7 @@ private fun ImportFailedDialog(errors: List<PluginError>, onDismiss: () -> Unit)
  * 预览与授权确认底部弹层：展示清单内容、允许手输源码仓库（非官方在线安装）、确认安装。
  *
  * `installSourceChanged` 由同包 PluginsViewModel.kt 提供；[PluginContentRows] 由同包
- * PluginsSection.kt 提供；语言标签以 AiVerse 基线 `Locale.getDefault().toLanguageTag()` 取。
+ * PluginsSection.kt 提供；语言标签走 `currentLanguageTag()`。
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -112,7 +110,7 @@ private fun PluginPreviewSheet(
     val t = LocalUIDensityTokens.current
     val preview = state.preview
     val manifest = preview.manifest
-    val languageTag = Locale.getDefault().toLanguageTag()
+    val languageTag = currentLanguageTag()
 
     AdaptiveModalBottomSheet(
         onDismissRequest = onDismiss,
