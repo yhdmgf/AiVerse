@@ -1,22 +1,22 @@
 # App Permissions
 
-"Settings → App Permissions" centrally manages the system-level permissions the app needs. Permission status refreshes automatically when the page resumes (including when you return from the system settings page); items that are already granted do nothing when tapped.
+"Settings → App Permissions" centrally manages the system-level permissions the app needs. Permission status refreshes automatically when the page resumes (including when you return from the system settings page); every row can be tapped to open the matching system page to review or revoke the permission, even if it is already granted.
 
 The switches for background keep-alive, screen always-on, agent completion notifications, realtime notifications, and authorization approval notifications are on the [Background Running](https://www.aivapp.cn/en/guide/background-run) page.
 
 ## Install Unknown Apps
 
-Shows whether it's currently allowed. When not allowed, tapping this row jumps to the "Install unknown apps" switch page for this app in system settings; the switch must be on before you can install APKs.
+Shows whether it's currently allowed. Tapping this row jumps to the "Install unknown apps" switch page for this app in system settings, where you can review or revoke it; the switch must be on before you can install APKs.
 
 ## Access Storage
 
-Shows whether it's currently granted. When not granted, tapping pops the system permission request dialog, used for reading and writing workspace files and container images.
+Shows whether it's currently granted. When not granted, tapping pops the system permission request dialog, used for reading and writing workspace files and container images; once granted, tapping opens the app detail page to review or revoke it.
 
 If the permission has been permanently denied (the system no longer shows the dialog), a dialog prompts you and you can tap "Go to settings" to enable it manually.
 
 ## Ignore Battery Optimizations
 
-Shows whether it's currently exempted. When not allowed, tapping jumps to the system's battery optimization request page to exempt this app from power-saving policies, reducing the chance that the background process gets killed.
+Shows whether it's currently exempted. Tapping enters the battery exemption flow, trying the system exemption request page, the battery optimization list, and falling back to the app detail page when nothing matches; exemption reduces the chance that the background process gets killed.
 
 ## Auto-Start Management
 
@@ -30,13 +30,13 @@ Shizuku lets this app execute system commands and is a prerequisite for the AI's
 
 -   **Not installed / service not running**: tap to open the Shizuku app and follow its guidance to install or start the service.
 -   **Not authorized**: tap to request authorization, then choose "Allow" in the authorization dialog Shizuku shows.
--   **Ready**: authorization is complete and the AI can call the `Shizuku` tool.
+-   **Ready**: authorization is complete and the AI can call the `Shizuku` tool; tapping opens the app detail page to review or revoke it.
 
 The status refreshes automatically when you return to this page from the Shizuku app. For usage and security notes, see [Shizuku Tool](https://www.aivapp.cn/en/guide/shizuku).
 
 ## Floating Ball
 
-When enabled, an app icon floating ball stays on top of the screen: **tap** to quickly switch back to the current app, and **long-press** to pop up a control panel beside it where you can adjust the **size** and the **hide transparency**. Enabling requires the "Display over other apps" overlay permission; when not granted, tapping jumps to system settings to enable it.
+When enabled, an app icon floating ball stays on top of the screen: **tap** to quickly switch back to the current app, and **long-press** to pop up a control panel beside it where you can adjust the **size** and the **hide transparency**. Enabling requires the "Display over other apps" overlay permission; tapping opens the system overlay management page to review or revoke it.
 
 **Dragging** (**since 1.0.3**): press and hold to drag it to any position on the screen; on release it smoothly snaps to the nearest left / right edge (about a 250ms animation, leaving an 8dp gap from the edge after snapping so it stays fully visible and easy to drag again), and it won't stop in the middle of the screen; the gesture snapping also happens if the gesture is interrupted.
 

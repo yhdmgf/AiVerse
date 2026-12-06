@@ -34,11 +34,12 @@ The top card shows the current branch name, how many commits it is ahead of or b
 
 **Commit** is a full-width primary button. You must stage changes and set up signing before it can be tapped; after tapping, you fill in the commit message.
 
-A secondary row has four buttons:
+A secondary row has five buttons:
 
 -   **Stage all**: add all changes to the staging area.
 -   **Stash** (**since 1.0.0**): open the stash box; see the "Stash" section below.
 -   **Pull / Push**: requires a configured remote. When the current branch has no upstream, pushing establishes the association automatically.
+-   **Fetch**: only retrieves the latest remote state to refresh ahead/behind counts and the branch list; it does not merge changes or touch the working tree.
 
 To the right of the group titles there are also:
 
