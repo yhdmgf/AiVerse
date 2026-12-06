@@ -640,6 +640,11 @@ internal fun ChatInputBar(
             }
 
             val hyperOS = LocalHyperOSStyle.current
+            // 卡片顶部只留 2dp（非 HyperOS 0）：正文上方已有 TextField 自带的 16dp 上内距，
+            // 外层再叠 6dp 只会让光标离上边框更远。底部内距不动，保住图标与下边框的距离。
+            val inputTopInset = if (hyperOS) Spacing.xs / 2 else 0.dp
+            // 展开键随整行上移，这里补回同样的量，维持它与上边框的原有距离。
+            val expandButtonTopOffset = if (hyperOS) Spacing.xs else Spacing.xs / 2
             // 插件覆盖：声明了 chatInput.cornerRadius / chatInput.shadow 时以插件值为准，
             // 否则回退现状（HyperOS 阴影档走 elevationMd，圆角走密度令牌 fieldCorner）。
             val inputCorner = chatInputOverride?.cornerRadius?.let(densityTokens::scale)
@@ -676,7 +681,7 @@ internal fun ChatInputBar(
                         PaddingValues(
                             start = Spacing.sm,
                             end = Spacing.lg,
-                            top = if (hyperOS) 6.dp else Spacing.xs / 2,
+                            top = inputTopInset,
                             bottom = if (hyperOS) 6.dp else Spacing.xs / 2
                         )
                     )
@@ -748,7 +753,9 @@ internal fun ChatInputBar(
                     ) {
                         IconButton(
                             onClick = { showFullScreenInput = true },
-                            modifier = Modifier.size(densityTokens.scale(32))
+                            modifier = Modifier
+                                .padding(top = expandButtonTopOffset)
+                                .size(densityTokens.scale(32))
                         ) {
                             Icon(
                                 FeatherIcons.Maximize,
@@ -763,7 +770,8 @@ internal fun ChatInputBar(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(vertical = Spacing.xs),
+                        // 顶部不再叠 4dp：正文与按钮行之间已有 TextField 自带的 16dp 下内距兜底。
+                        .padding(top = 0.dp, bottom = Spacing.xs),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Row(
