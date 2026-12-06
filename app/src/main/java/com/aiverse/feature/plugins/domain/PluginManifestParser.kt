@@ -54,7 +54,7 @@ object PluginManifestParser {
     private val CONTRIBUTION_KEYS = setOf("id", "file")
     private val TOOL_KEYS = setOf("id", "title", "description", "inputSchema", "handler")
     private val HOOK_KEYS = setOf("id", "event", "handler", "mode")
-    private val UI_ENTRY_KEYS = setOf("id", "slot", "title", "page", "handler", "confirm", "icon")
+    private val UI_ENTRY_KEYS = setOf("id", "slot", "title", "page", "handler", "confirm", "icon", "picker")
     private val WORKSPACE_TOOL_KEYS = setOf("id", "title", "description", "icon", "category", "pageFile")
     private val PROVIDER_KEYS = setOf("id", "name", "description", "format", "baseUrl")
     private val SESSION_SOURCE_KEYS = setOf("id", "title", "handlers")
@@ -90,6 +90,7 @@ object PluginManifestParser {
     private const val MAX_REPOSITORY = 300
     private const val MAX_LOCALES = 16
     private const val MAX_IDS_PER_TYPE = 64
+    private const val MAX_PICKER_OPTIONS = 20
     private const val MAX_PROVIDER_URL = 2048
     private const val MAX_SHIZUKU_PURPOSE = 200
     private const val MAX_SSH_PURPOSE = 200
@@ -1185,6 +1186,7 @@ object PluginManifestParser {
                 val confirmRaw = item["confirm"]
                 val confirm = if (confirmRaw != null) (confirmRaw as? JsonPrimitive)?.booleanOrNull else false
                 val icon = item["icon"]?.stringOrNull()?.trim() ?: "book"
+                val picker = readPickerOptions(item["picker"], "$itemPath.picker")
                 if (id == null) { invalid("$itemPath.id"); ok = false }
                 if (title == null) { invalid("$itemPath.title"); ok = false }
                 if (slot == null) { invalid("$itemPath.slot"); ok = false }
@@ -1237,12 +1239,36 @@ object PluginManifestParser {
                             page = page,
                             handler = handler,
                             confirm = confirm == true,
-                            icon = icon
+                            icon = icon,
+                            picker = picker
                         )
                     }
                 }
             }
             return if (ok) result else null
+        }
+
+        /** 解析入口静态选择器选项 `picker.items`；非法项跳过并记错误。 */
+        private fun readPickerOptions(raw: JsonElement?, path: String): List<PluginPickerOptionRef> {
+            if (raw == null) return emptyList()
+            val obj = raw as? JsonObject ?: run { invalid(path); return emptyList() }
+            val items = obj["items"] as? JsonArray ?: run { invalid("$path.items"); return emptyList() }
+            if (items.size > MAX_PICKER_OPTIONS) { invalid("$path.items"); return emptyList() }
+            val result = mutableListOf<PluginPickerOptionRef>()
+            val seen = mutableSetOf<String>()
+            items.forEachIndexed { i, element ->
+                val itemPath = "$path.items[$i]"
+                val item = element as? JsonObject
+                if (item == null) { invalid(itemPath); return@forEachIndexed }
+                val id = item["id"]?.stringOrNull()?.trim().orEmpty()
+                val label = item["label"]?.stringOrNull()?.trim().orEmpty()
+                val description = item["description"]?.stringOrNull()?.trim().orEmpty()
+                val valid = id.isNotEmpty() && id.length <= 100 && label.isNotEmpty() &&
+                    label.length <= 200 && description.length <= 500 && seen.add(id)
+                if (!valid) { invalid(itemPath); return@forEachIndexed }
+                result += PluginPickerOptionRef(id, label, description)
+            }
+            return result
         }
 
         /** 缺省视为空列表；存在但格式不合法返回 null。 */

@@ -24,6 +24,9 @@ import com.aiverse.feature.agent.domain.tool.question.AskUserQuestionManager
 import com.aiverse.feature.agent.domain.tool.question.PendingUserQuestion
 import com.aiverse.feature.agent.domain.tool.question.SingleAnswer
 import com.aiverse.feature.agent.domain.tool.question.UserQuestionAnswer
+import com.aiverse.feature.agent.domain.tool.picker.AskPickerManager
+import com.aiverse.feature.agent.domain.tool.picker.PendingPicker
+import com.aiverse.feature.agent.domain.tool.picker.PickerOption
 import com.aiverse.feature.agent.presentation.AgentAttachment
 import com.aiverse.feature.plugins.domain.PluginHostException
 import com.aiverse.feature.plugins.domain.PluginHostPaths
@@ -32,6 +35,7 @@ import com.aiverse.feature.settings.data.repository.DefaultModelSettingsReposito
 import com.aiverse.feature.settings.data.repository.ModelReasoningEffortRepository
 import com.aiverse.feature.workspace.data.repository.WorkspaceRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
+import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.serialization.decodeFromString
@@ -68,7 +72,8 @@ class PluginChatService @Inject constructor(
     private val runStateStore: AgentRunStateStore,
     private val toolPermissionManager: ToolPermissionManager,
     private val askUserQuestionManager: AskUserQuestionManager,
-    private val planApprovalManager: PlanApprovalManager
+    private val planApprovalManager: PlanApprovalManager,
+    private val askPickerManager: AskPickerManager
 ) {
 
     suspend fun listSessions(pluginId: String, params: JsonObject): JsonElement {
@@ -179,6 +184,50 @@ class PluginChatService @Inject constructor(
         return buildJsonObject {
             sessionId?.let { put("sessionId", it) }
             put("accepted", true)
+        }
+    }
+
+    /**
+     * 宿主单选选择器（`askUser.pick`，issue #483）：插件给出标题与选项，宿主渲染单选面板，
+     * 选中后回传选项 id；取消 / 未决场景回 `canceled: true`，不向插件抛 reject。
+     */
+    suspend fun askPick(pluginId: String, params: JsonObject): JsonElement {
+        ensureActive(pluginId)
+        val workspace = requireWorkspace()
+        val sessionId = PluginHostPaths.requireString(params, "sessionId").trim()
+        val session = requireSession(sessionId, workspace)
+        val requestedVersion = (params["version"] as? JsonPrimitive)?.longOrNull ?: 1L
+        if (requestedVersion > PICK_PROTOCOL_VERSION) {
+            return buildJsonObject { put("status", "UNSUPPORTED") }
+        }
+        val title = optionalString(params, "title")?.trim().orEmpty().ifBlank { "Select" }
+        if (title.length > MAX_PICK_TITLE) throw paramInvalid("title too long")
+        val rawOptions = params["options"] as? JsonArray
+            ?: throw paramInvalid("options must be an array")
+        if (rawOptions.isEmpty()) throw paramInvalid("options must not be empty")
+        if (rawOptions.size > MAX_PICK_OPTIONS) throw paramInvalid("too many options")
+        val options = rawOptions.map { element ->
+            val obj = element as? JsonObject ?: throw paramInvalid("option must be an object")
+            val id = PluginHostPaths.requireString(obj, "id").trim()
+            if (id.isEmpty() || id.length > 100) throw paramInvalid("option id invalid")
+            val label = PluginHostPaths.requireString(obj, "label").trim()
+            if (label.isEmpty() || label.length > 200) throw paramInvalid("option label invalid")
+            val description = (obj["description"] as? JsonPrimitive)?.contentOrNull?.trim().orEmpty()
+            if (description.length > 500) throw paramInvalid("option description too long")
+            PickerOption(id, label, description)
+        }
+        if (options.map { it.id }.distinct().size != options.size) {
+            throw paramInvalid("duplicate option id")
+        }
+        val requestId = "plugin-pick-${UUID.randomUUID()}"
+        val request = PendingPicker(requestId, title, options, sessionId = session.id, pluginId = pluginId)
+        val answer = askPickerManager.awaitPick(request)
+        return buildJsonObject {
+            if (answer.canceled) {
+                put("canceled", true)
+            } else {
+                answer.selected?.let { put("selected", it) }
+            }
         }
     }
 
@@ -579,6 +628,9 @@ class PluginChatService @Inject constructor(
         const val MAX_ATTACHMENTS = 20
         const val MAX_APPROVAL_DETAIL_CHARS = 4_000
         const val MAX_CUSTOM_ANSWER_CHARS = 2_000
+        const val PICK_PROTOCOL_VERSION = 1L
+        const val MAX_PICK_OPTIONS = 20
+        const val MAX_PICK_TITLE = 200
         const val DEFAULT_WAIT_TIMEOUT_MS = 120_000L
         const val MIN_WAIT_TIMEOUT_MS = 1_000L
         const val MAX_WAIT_TIMEOUT_MS = 600_000L

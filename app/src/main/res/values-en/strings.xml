@@ -1223,6 +1223,8 @@
     <string name="ask_confirm">Confirm</string>
     <string name="ask_custom_answer">Enter a custom answer</string>
     <string name="ask_input_hint">Please enter…</string>
+    <string name="picker_default_title">Select</string>
+    <string name="picker_cancel">Cancel</string>
 
     <!-- Backup -->
     <string name="backup_exported">Backup exported</string>

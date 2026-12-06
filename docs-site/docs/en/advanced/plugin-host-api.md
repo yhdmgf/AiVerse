@@ -252,6 +252,7 @@ Messages from an overlay page come back to the process as the `overlay.message` 
 | --- | --- | --- |
 | `host.permissions.request` | `title` (≤ 200), `operation` (object, ≤ 8000 chars; `kind` labels the card), `timeoutMs` (1 s – 10 min, default 2 min) | `{ decision }`: `allow` / `deny` / `cancel`; on timeout `reason: "timeout"` |
 | `host.permissions.cancel` | `requestId` | cancels |
+| `host.askUser.pick` | `sessionId`, `title?`, `options: [{ id, label, description? }]`, `version?` | host-rendered single-select picker; returns `{ selected }` (option id) or `{ canceled: true }`; `{ status: "UNSUPPORTED" }` when the protocol version is unsupported |
 
 The app renders the card with the plugin's name on it; it is valid once, creates no permanent grant and cannot override DENY / PLAN for host tools; it is cancelled on workspace switch, session removal or plugin disable.
 

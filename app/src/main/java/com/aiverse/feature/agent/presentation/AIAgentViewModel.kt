@@ -86,6 +86,9 @@ import com.aiverse.feature.agent.domain.tool.ToolPermissionManager
 import com.aiverse.feature.agent.domain.tool.ToolRegistry
 import com.aiverse.feature.agent.domain.tool.mode.PlanApprovalManager
 import com.aiverse.feature.agent.domain.tool.question.AskUserQuestionManager
+import com.aiverse.feature.agent.domain.tool.picker.AskPickerManager
+import com.aiverse.feature.agent.domain.tool.picker.PendingPicker
+import com.aiverse.feature.agent.domain.tool.picker.PickerAnswer
 import com.aiverse.feature.agent.domain.session.AgentChatRequestBus
 import com.aiverse.feature.agent.domain.session.AgentRunStateStore
 import com.aiverse.feature.agent.domain.session.SessionUseCase
@@ -251,6 +254,7 @@ class AIAgentViewModel @Inject constructor(
     private val modelMetadataService: ModelMetadataService,
     private val toolPermissionManager: ToolPermissionManager,
     private val askUserQuestionManager: AskUserQuestionManager,
+    private val askPickerManager: AskPickerManager,
     private val containerEngine: LinuxContainerEngine,
     private val sessionUseCase: SessionUseCase,
     private val sessionSelectionStore: SessionSelectionStore,
@@ -1677,15 +1681,25 @@ class AIAgentViewModel @Inject constructor(
         approval?.takeIf { it.sessionId == id }
     }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
-    /** 当前正阻塞等待用户审批的会话 id 集合（工具授权 / 提问 / 退出计划审批）。 */
+    /** 宿主单选选择器：按当前会话过滤（与 pendingUserQuestion 同款）。 */
+    val pendingPicker: StateFlow<PendingPicker?> = combine(
+        _currentSessionId,
+        askPickerManager.pendingPicker
+    ) { id, picker ->
+        picker?.takeIf { it.sessionId == id }
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    /** 当前正阻塞等待用户审批的会话 id 集合（工具授权 / 提问 / 选择器 / 计划审批）。 */
     val approvalSessionIds: StateFlow<Set<String>> = combine(
         awaitingPermissionSessionIds,
         askUserQuestionManager.pendingQuestion,
+        askPickerManager.pendingPicker,
         planApprovalManager.pendingApproval
-    ) { awaiting, question, plan ->
+    ) { awaiting, question, picker, plan ->
         buildSet {
             addAll(awaiting)
             question?.sessionId?.takeIf { it.isNotBlank() }?.let { add(it) }
+            picker?.sessionId?.takeIf { it.isNotBlank() }?.let { add(it) }
             plan?.sessionId?.takeIf { it.isNotBlank() }?.let { add(it) }
         }
     }.stateIn(viewModelScope, SharingStarted.Eagerly, emptySet())
@@ -2978,6 +2992,11 @@ class AIAgentViewModel @Inject constructor(
 
     fun resolveUserQuestion(id: String, answer: UserQuestionAnswer) {
         askUserQuestionManager.resolve(id, answer)
+    }
+
+    /** 用户在宿主选择器中选定某项，或取消（[answer] 为 canceled）。 */
+    fun resolvePicker(id: String, answer: PickerAnswer) {
+        askPickerManager.resolve(id, answer)
     }
 
     /** 停止当前工作区所有正在运行的 AI 会话并关闭所有终端标签（切换工作区前调用）。 */

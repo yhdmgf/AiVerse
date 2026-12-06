@@ -347,6 +347,7 @@ class PluginRuntimeManager @Inject constructor(
             "host.providers.setApiKey" -> hostCall { providerService.setApiKey(pluginId, params) }
             "host.permissions.request" -> hostCall { permissionService.request(pluginId, params) }
             "host.permissions.cancel" -> hostCall { permissionService.cancel(pluginId, params) }
+            "host.askUser.pick" -> hostCall { chatService.askPick(pluginId, params) }
             "host.clipboard.read" -> hostCall { systemService.clipboardRead(pluginId) }
             "host.clipboard.write" -> hostCall {
                 systemService.clipboardWrite(pluginId, PluginHostPaths.requireString(params, "text"))

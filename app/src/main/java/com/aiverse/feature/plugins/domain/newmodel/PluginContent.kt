@@ -1,6 +1,7 @@
 package com.aiverse.feature.plugins.domain.newmodel
 
 import com.aiverse.feature.agent.domain.mcp.McpConfigParser
+import com.aiverse.feature.agent.domain.tool.picker.PickerOption
 import com.aiverse.feature.agent.domain.mcp.McpServerConfig
 import com.aiverse.feature.agent.domain.skill.Skill
 import com.aiverse.feature.agent.domain.skill.SkillParser
@@ -82,7 +83,8 @@ data class PluginUiEntry(
     val icon: String,
     val page: PluginPage? = null,
     val handler: String? = null,
-    val confirm: Boolean = false
+    val confirm: Boolean = false,
+    val picker: List<PickerOption> = emptyList()
 ) {
     val key: String get() = pluginContributionName(pluginId, localId)
 
@@ -584,7 +586,8 @@ object PluginContentLoader {
             icon = ref.icon,
             page = page,
             handler = ref.handler,
-            confirm = ref.confirm
+            confirm = ref.confirm,
+            picker = ref.picker.map { PickerOption(it.id, it.label, it.description) }
         )
     }
 

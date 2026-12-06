@@ -147,6 +147,7 @@ import com.aiverse.core.ui.rememberViewerDecodeSpec
 import com.aiverse.feature.agent.domain.permission.ToolPermissionPolicyEngine
 import com.aiverse.feature.agent.domain.tool.question.QuestionResolution
 import com.aiverse.feature.agent.domain.tool.question.UserQuestionAnswer
+import com.aiverse.feature.agent.domain.tool.picker.PickerAnswer
 import com.aiverse.feature.agent.domain.container.ContainerProfile
 import com.aiverse.feature.agent.domain.container.RootfsSource
 import com.aiverse.feature.agent.presentation.AgentUIMessage
@@ -955,6 +956,7 @@ fun AIChatPanel(
     val pendingPermission = allPendingPermission
     val pendingPermissionSessionTitle by viewModel.pendingToolPermissionSessionTitle.collectAsStateWithLifecycle()
     val pendingQuestion by viewModel.pendingUserQuestion.collectAsStateWithLifecycle()
+    val pendingPicker by viewModel.pendingPicker.collectAsStateWithLifecycle()
     val pendingQuestionSessionTitle by viewModel.pendingUserQuestionSessionTitle.collectAsStateWithLifecycle()
     val planApproval by viewModel.pendingPlanApproval.collectAsStateWithLifecycle()
     val currentTodoItems by viewModel.currentSessionTodoItems.collectAsStateWithLifecycle()
@@ -2494,6 +2496,37 @@ fun AIChatPanel(
                                             }
                                         },
                                         sessionTitle = pendingQuestionSessionTitle,
+                                        forceCollapse = dashboardCollapseActive
+                                    )
+                                }
+                            }
+                        }
+                        item(key = "__picker__", contentType = "blockingPanel") {
+                            val pickerForPanel = rememberLastNonNull(pendingPicker)
+                            androidx.compose.animation.AnimatedVisibility(
+                                visible = pendingPicker != null,
+                                enter = expandEnter(),
+                                exit = expandExit()
+                            ) {
+                                pickerForPanel?.let { picker ->
+                                    AskPickerPanel(
+                                        request = picker,
+                                        onConfirm = { selected ->
+                                            if (pendingPicker?.id == picker.id) {
+                                                viewModel.resolvePicker(
+                                                    picker.id,
+                                                    PickerAnswer(selected = selected)
+                                                )
+                                            }
+                                        },
+                                        onCancel = {
+                                            if (pendingPicker?.id == picker.id) {
+                                                viewModel.resolvePicker(
+                                                    picker.id,
+                                                    PickerAnswer(canceled = true)
+                                                )
+                                            }
+                                        },
                                         forceCollapse = dashboardCollapseActive
                                     )
                                 }

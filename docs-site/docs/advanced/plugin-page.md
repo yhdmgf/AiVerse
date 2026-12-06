@@ -117,6 +117,7 @@ main {
 | `aicode.share` | `text(text, options)`、`image(path, options)`、`file(path, options)` |
 | `aicode.secrets` | `get`、`set`、`delete`、`list` |
 | `aicode.permissions` | `request(options)`、`cancel(requestId)` |
+| `aicode.askUser` | `pick(options)`：宿主渲染单选选择器，返回 `{ selected }` 或 `{ canceled: true }`；`options` 为 `{ sessionId, title?, options: [{ id, label, description? }], version? }` |
 | `aicode.overlay` | `create`、`update`、`close`、`postMessage`，另有浮层页面专属 `self()`、`moveBy(dx, dy)`、`resize(width, height, options)`、`setDragRegion(rect)`、`setVisibilityPolicy(policy)`、`onMessage(handler)` |
 | `aicode.tip(options)` | 聊天内提示条 |
 | `aicode.call` | `call('webview.login', options)`；SDK 没有 `aicode.webview` 封装，应用内登录只能走通用 `call` |
@@ -151,5 +152,7 @@ main {
 | `backup.data` | 备份页「选择导出数据」 | 只接受数据选项（仅 `id` / `title` / `icon`） | 1 |
 
 12 个界面槽位已全部接入宿主 UI；入口只在插件启用时出现，排序由宿主决定。`files.tree.menu` 与 `editor.selection.menu` 的动作会带上下文：前者 `path` / `isDirectory`，后者 `selection` / `language` / `lineStart` / `lineEnd`。
+
+动作入口可在清单里带 `picker: { "items": [{ "id", "label", "description?" }] }`：点击入口先弹宿主单选选择器，选中后把 `selected`（选中项 id）作为 handler 参数传入；取消则不执行。清单 `items` 只是出厂静态兜底，运行时也可经 `aicode.askUser.pick` / `host.askUser.pick` 现生成选项。
 
 `backup.data` 是数据槽：清单解析与安装校验都支持，但宿主目前没有可挂载的导出项，声明后不会显示在备份页。声明它还有两个前置条件：同时声明 `contributes.backup`，且 hooks 里有 `backup.export.before`。

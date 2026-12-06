@@ -543,6 +543,7 @@ class PluginWebBridge(
         "sessionSource.pushEvent" -> sessionSourceService.pushEvent(page.pluginId, params)
         "permissions.request" -> permissionService.request(page.pluginId, params)
         "permissions.cancel" -> permissionService.cancel(page.pluginId, params)
+        "askUser.pick" -> chatService.askPick(page.pluginId, params)
         else -> throw PluginHostException("METHOD_UNKNOWN", "unknown method: $method")
         }
     }

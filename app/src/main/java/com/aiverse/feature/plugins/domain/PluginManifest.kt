@@ -62,6 +62,12 @@ enum class PluginUiEntryKind { PAGE, ACTION, DATA }
  * `contributes.uiEntries` 声明的一个槽位入口。`page` 与 `handler` 必须且只能出现一个；
  * `page` 是包内 HTML 相对路径，`handler` 走插件 runtime 的 `ui.invoke`。
  */
+data class PluginPickerOptionRef(
+    val id: String,
+    val label: String,
+    val description: String = ""
+)
+
 data class PluginUiEntryRef(
     val id: String,
     val slot: String,
@@ -70,7 +76,9 @@ data class PluginUiEntryRef(
     val handler: String? = null,
     /** 仅动作入口：执行前让宿主弹确认框。 */
     val confirm: Boolean = false,
-    val icon: String = "book"
+    val icon: String = "book",
+    /** 静态兜底选项：入口点击后先弹宿主单选选择器，选中再把 selected 交给 handler。 */
+    val picker: List<PluginPickerOptionRef> = emptyList()
 ) {
     val kind: PluginUiEntryKind
         get() = when {

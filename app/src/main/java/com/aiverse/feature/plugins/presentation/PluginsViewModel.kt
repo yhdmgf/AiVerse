@@ -10,6 +10,8 @@ import com.aiverse.core.watch.FileChangeHub
 import com.aiverse.core.watch.WatchFilter
 import com.aiverse.feature.agent.domain.container.CommandEngine
 import com.aiverse.feature.agent.domain.session.AgentRunStateStore
+import com.aiverse.feature.agent.domain.tool.picker.AskPickerManager
+import com.aiverse.feature.agent.domain.tool.picker.PendingPicker
 import com.aiverse.feature.agent.domain.shizuku.ShizukuManager
 import com.aiverse.feature.agent.domain.shizuku.ShizukuState
 // TODO(P2): 以下 data 层 permission/开发者/商店仓库由 AiCode 的 feature.plugin.data 提供；
@@ -71,6 +73,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
 import java.io.IOException
+import java.util.UUID
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 import javax.inject.Inject
@@ -225,7 +228,8 @@ class PluginsViewModel @Inject constructor(
     private val memoryToggleRepository: MemoryToggleRepository,
     private val ttsToggleRepository: TtsToggleRepository,
     private val schedulerToggleRepository: SchedulerToggleRepository,
-    private val builtinToggleHolder: BuiltinToggleHolder
+    private val builtinToggleHolder: BuiltinToggleHolder,
+    private val askPickerManager: AskPickerManager
 ) : ViewModel() {
 
     /**
@@ -908,6 +912,22 @@ class PluginsViewModel @Inject constructor(
                     ?: throw IllegalStateException(context.getString(R.string.plugin_tool_not_authorized))
                 val runtime = plugin.content?.runtime
                     ?: throw IllegalStateException(context.getString(R.string.plugin_runtime_failed))
+                // 清单声明了静态选项时：先弹宿主单选选择器，选中后把 selected 交给 handler；取消则不执行。
+                val selected: String? = if (entry.picker.isNotEmpty()) {
+                    val request = PendingPicker(
+                        id = "plugin-ui-pick-${UUID.randomUUID()}",
+                        title = entry.title.resolve(entryContext.language ?: ""),
+                        options = entry.picker,
+                        sessionId = entryContext.sessionId ?: "",
+                        pluginId = entry.pluginId
+                    )
+                    val answer = askPickerManager.awaitPick(request)
+                    if (answer.canceled) {
+                        onMessage(null)
+                        return@launch
+                    }
+                    answer.selected
+                } else null
                 val result = withContext(Dispatchers.IO) {
                     pluginRuntimeManager.invoke(
                         pluginId = plugin.id,
@@ -917,6 +937,7 @@ class PluginsViewModel @Inject constructor(
                         args = buildJsonObject {
                             put("entryId", entry.localId)
                             put("slot", entry.slot)
+                            selected?.let { put("selected", it) }
                             entryContext.sessionId?.let { put("sessionId", it) }
                             entryContext.path?.let { put("path", it) }
                             entryContext.isDirectory?.let { put("isDirectory", it) }

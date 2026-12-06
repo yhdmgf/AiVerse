@@ -117,6 +117,7 @@ Page namespaces map one-to-one to process methods with the same params, returns 
 | `aicode.share` | `text(text, options)`, `image(path, options)`, `file(path, options)` |
 | `aicode.secrets` | `get`, `set`, `delete`, `list` |
 | `aicode.permissions` | `request(options)`, `cancel(requestId)` |
+| `aicode.askUser` | `pick(options)`: host-rendered single-select picker, returns `{ selected }` or `{ canceled: true }`; `options` is `{ sessionId, title?, options: [{ id, label, description? }], version? }` |
 | `aicode.overlay` | `create`, `update`, `close`, `postMessage`, plus overlay-page-only `self()`, `moveBy(dx, dy)`, `resize(width, height, options)`, `setDragRegion(rect)`, `setVisibilityPolicy(policy)`, `onMessage(handler)` |
 | `tip(options)` | in-chat tip banner |
 | `aicode.call` | `call('webview.login', options)`; the SDK has no `aicode.webview` wrapper, so in-app login goes through the generic `call` |
@@ -151,5 +152,7 @@ Events pushed by the process via the SDK `emit(name, payload)` (the `plugin.even
 | `backup.data` | "Choose data to export" on the backup page | data option only (`id` / `title` / `icon`) | 1 |
 
 All 12 UI slots are wired into the host UI; entries appear only while the plugin is enabled, and ordering is decided by the host. Actions in `files.tree.menu` and `editor.selection.menu` receive context: the former `path` / `isDirectory`, the latter `selection` / `language` / `lineStart` / `lineEnd`.
+
+An action entry may declare `picker: { "items": [{ "id", "label", "description?" }] }` in the manifest: tapping the entry first opens the host single-select picker; after a choice, `selected` (the chosen option id) is passed to the handler, and canceling skips execution. Manifest `items` are only the built-in static fallback; options can also be generated at runtime via `aicode.askUser.pick` / `host.askUser.pick`.
 
 `backup.data` is a data slot: manifest parsing and install validation support it, but the host currently has no export item to mount, so declaring it does not show anything on the backup page. Declaring it has two prerequisites: `contributes.backup` must be declared and the hooks must include `backup.export.before`.
