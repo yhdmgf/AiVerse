@@ -41,8 +41,9 @@ Tapping any channel or model row quickly applies it as a filter that drives the 
 
 ## Recent Usage and Request Health
 
-The lower half of the **Overview** tab holds two auxiliary views:
+The lower half of the **Overview** tab holds three auxiliary views:
 
+- **Usage calendar**: a contribution-graph style heatmap of the past year — one column per week, one row per day, shaded in five levels by that day's total tokens. The header shows the yearly total and daily average; when the columns overflow the screen, swipe sideways (it opens on the most recent week).
 - **Recent usage**: usage per time slot shown as color intensity (Less / More), so you can spot at a glance when calls were dense.
 - **Request health timeline**: one dot per request, colored by success / error / cancelled, with the success / error / cancelled counts below, to see whether errors cluster in a period.
 

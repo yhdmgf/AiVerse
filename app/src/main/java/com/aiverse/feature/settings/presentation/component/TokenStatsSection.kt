@@ -1,6 +1,7 @@
 package com.aiverse.feature.settings.presentation.component
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Arrangement
@@ -17,6 +18,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.FilterChip
@@ -34,6 +36,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -298,6 +301,9 @@ internal fun TokenStatsSection(
         }
 
         if (selectedTab == TokenStatsTab.OVERVIEW) {
+            item(key = "year_calendar") {
+                YearActivityCalendar(state.yearActivity)
+            }
             item(key = "recent_activity") {
                 RecentActivityHeatmap(state.trend, state.period)
             }
@@ -840,6 +846,169 @@ private fun trendLine(color: Color): LineCartesianLayer.Line = LineCartesianLaye
 
 private fun tzOffsetNow(): Long =
     java.util.TimeZone.getDefault().getOffset(System.currentTimeMillis()).toLong()
+
+/**
+ * 年度用量日历（GitHub 贡献图样式）：一列一周、一行一天，按当天的 token 总量深浅上色。
+ *
+ * 独立于顶部的周期切换，固定展示最近 53 周；列数超出屏宽时横向滚动并自动停在最右侧（最近的一周）。
+ */
+@Composable
+private fun YearActivityCalendar(points: List<DayCallStats>) {
+    val today = java.time.LocalDate.now()
+    val start = today.minusDays(364)
+    // 起始周对齐到周一：dayOfWeek 里周一是 1，往前退到本周一
+    val firstMonday = start.minusDays(((start.dayOfWeek.value - 1).toLong()))
+    val weekCount = (java.time.temporal.ChronoUnit.DAYS.between(firstMonday, today).toInt() / 7) + 1
+    val tokensByDay = remember(points) {
+        points.associate { it.day to (it.inputTokens + it.outputTokens) }
+    }
+    val total = points.sumOf { it.inputTokens + it.outputTokens }
+    val activeDays = points.count { it.inputTokens + it.outputTokens > 0 }
+    val busiest = points.maxOfOrNull { it.inputTokens + it.outputTokens } ?: 0L
+    val maxTokens = busiest.coerceAtLeast(1L)
+    val emptyColor = MaterialTheme.semanticColors.subtleBorder
+
+    SettingsGroupHeader(text = stringResource(R.string.settings_token_stats_year_calendar))
+    SettingsGroup {
+        Column(Modifier.fillMaxWidth().padding(horizontal = Spacing.lg, vertical = Spacing.md)) {
+            Text(
+                text = if (total > 0) stringResource(
+                    R.string.settings_token_stats_year_total,
+                    formatTokenCount(total)
+                ) else "-",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Text(
+                text = if (total > 0) stringResource(
+                    R.string.settings_token_stats_year_days,
+                    activeDays,
+                    formatTokenCount((total / activeDays.coerceAtLeast(1)))
+                ) else stringResource(R.string.settings_token_stats_no_data),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+
+        val cell = 10.dp
+        val gap = 3.dp
+        val labelWidth = 18.dp
+        val scroll = rememberScrollState()
+        // 停靠最右侧：默认看到最近几周（与 GitHub 移动端一致）。maxValue 要等布局完才有值，
+        // 直接 scrollTo 会拿到 0，所以跟着它变化走。
+        LaunchedEffect(weekCount, total) {
+            snapshotFlow { scroll.maxValue }.collect { max -> if (max > 0) scroll.scrollTo(max) }
+        }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(scroll)
+                .padding(horizontal = Spacing.lg),
+            horizontalArrangement = Arrangement.spacedBy(gap)
+        ) {
+            // 星期标签只标一 / 三 / 五，和 GitHub 一样保持留白
+            Column(
+                modifier = Modifier.width(labelWidth),
+                verticalArrangement = Arrangement.spacedBy(gap)
+            ) {
+                Spacer(Modifier.height(cell))
+                listOf("一", "", "三", "", "五", "", "").forEach { label ->
+                    Box(Modifier.height(cell), contentAlignment = Alignment.CenterStart) {
+                        Text(
+                            text = label,
+                            fontSize = 8.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(gap)) {
+                // 月份标签：月份发生变化的列上方显示一次
+                Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
+                    repeat(weekCount) { week ->
+                        val weekStart = firstMonday.plusWeeks(week.toLong())
+                        val prev = if (week == 0) null else firstMonday.plusWeeks(week - 1L)
+                        val label = if (prev == null || prev.month != weekStart.month) {
+                            weekStart.month.getDisplayName(java.time.format.TextStyle.SHORT, Locale.getDefault())
+                        } else ""
+                        Box(Modifier.width(cell)) {
+                            Text(
+                                text = label,
+                                fontSize = 8.sp,
+                                maxLines = 1,
+                                softWrap = false,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
+                    repeat(weekCount) { week ->
+                        val weekStart = firstMonday.plusWeeks(week.toLong())
+                        Column(verticalArrangement = Arrangement.spacedBy(gap)) {
+                            repeat(7) { offset ->
+                                val date = weekStart.plusDays(offset.toLong())
+                                val future = date.isAfter(today)
+                                val tokens = if (future) 0L else tokensByDay[date.toEpochDay()] ?: 0L
+                                Box(
+                                    modifier = Modifier
+                                        .size(cell)
+                                        .clip(RoundedCornerShape(2.dp))
+                                        .background(
+                                            if (future) Color.Transparent
+                                            else activityLevelColor(tokens, maxTokens, emptyColor)
+                                        )
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.lg, vertical = Spacing.md),
+            horizontalArrangement = Arrangement.End,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                stringResource(R.string.settings_token_stats_activity_empty),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(Modifier.width(Spacing.xs))
+            listOf(0f, 0.25f, 0.45f, 0.7f, 1f).forEach { fraction ->
+                Box(
+                    Modifier
+                        .padding(horizontal = 1.dp)
+                        .size(9.dp)
+                        .clip(RoundedCornerShape(2.dp))
+                        .background(lerp(MaterialTheme.semanticColors.subtleBorder, INPUT_COLOR, fraction))
+                )
+            }
+            Spacer(Modifier.width(Spacing.xs))
+            Text(
+                stringResource(R.string.settings_token_stats_activity_busy),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
+/** 当天用量对应的色阶：开方压一下长尾，避免某一天的巨额用量把其余天全压成最浅一档。 */
+private fun activityLevelColor(tokens: Long, maxTokens: Long, empty: Color): Color {
+    if (tokens <= 0L) return empty
+    val ratio = kotlin.math.sqrt(tokens.toDouble() / maxTokens.toDouble())
+    val fraction = when {
+        ratio <= 0.3 -> 0.25f
+        ratio <= 0.55 -> 0.45f
+        ratio <= 0.78 -> 0.7f
+        else -> 1f
+    }
+    return lerp(empty, INPUT_COLOR, fraction)
+}
 
 @Composable
 private fun RecentActivityHeatmap(trend: List<DayCallStats>, period: TokenStatsPeriod) {

@@ -3582,6 +3582,9 @@ AI 将自主循环推进（工具自动放行、PLAN 停用），直到达成、
 <string name="settings_token_stats_source_estimated">本地估算</string>
 <string name="settings_token_stats_source_none">无用量</string>
 <string name="settings_token_stats_recent_activity">近期用量</string>
+<string name="settings_token_stats_year_calendar">用量日历</string>
+<string name="settings_token_stats_year_total">过去一年消耗 %1$s</string>
+<string name="settings_token_stats_year_days">%1$d 天有调用 · 日均 %2$s</string>
 <string name="settings_token_stats_activity_breakdown">输入 %1$s · 输出 %2$s</string>
 <string name="settings_token_stats_health_counts">成功 %1$d · 失败 %2$d · 取消 %3$d</string>
 <string name="settings_token_stats_activity_empty">较少</string>

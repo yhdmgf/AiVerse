@@ -3583,6 +3583,9 @@ Use `/goal pause`, `/goal resume`, or `/goal clear` anytime.</string>
 <string name="settings_token_stats_source_estimated">Local estimate</string>
 <string name="settings_token_stats_source_none">No usage</string>
 <string name="settings_token_stats_recent_activity">Recent usage</string>
+<string name="settings_token_stats_year_calendar">Usage calendar</string>
+<string name="settings_token_stats_year_total">%1$s in the past year</string>
+<string name="settings_token_stats_year_days">Active on %1$d days · %2$s per day</string>
 <string name="settings_token_stats_activity_breakdown">Input %1$s · Output %2$s</string>
 <string name="settings_token_stats_health_counts">Success %1$d · errors %2$d · cancelled %3$d</string>
 <string name="settings_token_stats_activity_empty">Less</string>
