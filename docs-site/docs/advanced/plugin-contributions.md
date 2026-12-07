@@ -107,7 +107,7 @@
 | `presentation` | 否 | 仅 `page` 入口：`fullscreen`（缺省，全屏）或 `sheet`（原生底部抽屉） |
 | `sheet` | 否 | 配 `presentation: "sheet"`：`{ "height": { "mode": "content" \| "fixed", "initial", "max" } }`，`initial` / `max` 为相对屏幕高度 0..1 比例 |
 
-规则：`page` 与 `handler` 必须且只能出现一个；**每个槽位最多 2 条**，数组总长 ≤ 64。动作入口以 `ui.invoke` 调用，`args` 固定带 `entryId`、`slot`，以及当前上下文里存在的 `sessionId`、`path`、`isDirectory`、`selection`、`language`、`lineStart`、`lineEnd`；返回 `{ "message": "..." }` 时宿主展示该文案。
+规则：`page` 与 `handler` 必须且只能出现一个；**每个槽位最多 2 条**，数组总长 ≤ 64。动作入口以 `ui.invoke` 调用，`args` 固定带 `entryId`、`slot`，以及当前上下文里存在的 `sessionId`、`path`、`isDirectory`、`selection`、`language`、`lineStart`、`lineEnd`；返回 `{ "message": "..." }` 时宿主展示该文案。单次调用超时 120 秒，与插件工具调用一致；handler 可以等用户交互（例如 `host.askUser.pick` 弹单选面板）。
 
 ### 6. hooks —— 生命周期 hook
 

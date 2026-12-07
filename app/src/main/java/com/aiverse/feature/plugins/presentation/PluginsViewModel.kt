@@ -51,6 +51,7 @@ import com.aiverse.feature.plugins.runtime.PluginChatService
 import com.aiverse.feature.plugins.runtime.PluginHttpService
 import com.aiverse.feature.plugins.runtime.PluginIntrospectionService
 import com.aiverse.feature.plugins.runtime.PluginModelService
+import com.aiverse.feature.plugins.runtime.PluginProcessException
 import com.aiverse.feature.plugins.runtime.PluginSecretStore
 import com.aiverse.feature.plugins.runtime.PluginSystemService
 import com.aiverse.feature.plugins.runtime.PluginEventBus
@@ -973,6 +974,11 @@ class PluginsViewModel @Inject constructor(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
+                // 预算耗尽后插件侧已经收不到结果，本次 pick 一定悬空，必须把面板收回，
+                // 否则会有一条永远等不到人的单选面板留在界面上。
+                if (e is PluginProcessException && e.code == "PLUGIN_TIMEOUT") {
+                    askPickerManager.cancelForPlugin(entry.pluginId)
+                }
                 FileLogger.w(TAG, "插件槽位动作失败: ${entry.pluginId}/${entry.localId}", e)
                 e.message ?: context.getString(R.string.plugin_runtime_failed)
             }
@@ -1033,7 +1039,14 @@ class PluginsViewModel @Inject constructor(
         const val TAG = "PluginsViewModel"
         const val DEV_RELOAD_DEBOUNCE_MS = 500L
         const val SETTINGS_SAVE_DEBOUNCE_MS = 500L
-        const val ACTION_TIMEOUT_MS = 10_000L
+
+        /**
+         * 槽位动作的调用预算，与插件工具调用的 120 秒一致。
+         *
+         * handler 里可以等用户交互（`host.askUser.pick` 弹单选面板），10 秒会把正常操作掐断；
+         * 内置 `ask_user_question` 工具没有超时，插件这一侧至少不能比工具调用更紧。
+         */
+        const val ACTION_TIMEOUT_MS = 120_000L
 
         /** 构建产物类目录不参与开发目录监听，避免一次编译触发整批重扫。 */
         val DEV_IGNORED_NAMES = setOf(".git", "node_modules", ".venv", "__pycache__", ".idea")

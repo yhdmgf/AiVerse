@@ -107,7 +107,7 @@ Effect: appears in the project tools drawer on the right, grouped by `category`;
 | `presentation` | no | Page entries only: `fullscreen` (default, full screen) or `sheet` (native bottom drawer) |
 | `sheet` | no | With `presentation: "sheet"`: `{ "height": { "mode": "content" \| "fixed", "initial", "max" } }`; `initial` / `max` are 0..1 fractions of screen height |
 
-Rules: exactly one of `page` / `handler`; **at most 2 entries per slot**, array length ≤ 64. Action entries are invoked with `ui.invoke`; `args` always contains `entryId` and `slot`, plus whichever of `sessionId`, `path`, `isDirectory`, `selection`, `language`, `lineStart`, `lineEnd` exist in the current context. Returning `{ "message": "..." }` shows that text in the host.
+Rules: exactly one of `page` / `handler`; **at most 2 entries per slot**, array length ≤ 64. Action entries are invoked with `ui.invoke`; `args` always contains `entryId` and `slot`, plus whichever of `sessionId`, `path`, `isDirectory`, `selection`, `language`, `lineStart`, `lineEnd` exist in the current context. Returning `{ "message": "..." }` shows that text in the host. Each call times out after 120 seconds, matching plugin tool calls; a handler may wait for user interaction (for example `host.askUser.pick`).
 
 ### 6. hooks — lifecycle hooks
 
