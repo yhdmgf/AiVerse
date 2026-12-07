@@ -507,8 +507,6 @@ class SettingsViewModel @Inject constructor(
         const val RELEASE_APPLICATION_ID = "com.aiverse"
         const val CALLS_PAGE_SIZE = 10
         const val STATS_PAGE_SIZE = 5
-        /** 「用量日历」固定窗口：最近 365 天（53 周）。 */
-        const val YEAR_ACTIVITY_DAYS = 365
         /** 背景透明度停止拖动后的落盘延迟。 */
         const val BACKGROUND_ALPHA_WRITE_DEBOUNCE_MS = 80L
 
@@ -1637,13 +1635,14 @@ class SettingsViewModel @Inject constructor(
                 }
             }
 
-            // 年度用量日历：固定看最近 365 天，与顶部周期切换无关；随渠道 / 模型筛选联动。
+            // 年度用量日历：取全量按天聚合，由 UI 决定起点（第一笔记录）与一年后的滚动窗口；
+            // 与顶部周期切换无关，随渠道 / 模型筛选联动。
             launch {
                 combine(_filterProviderId, _filterModel) { providerId, model -> providerId to model }
                     .flatMapLatest { (providerId, model) ->
                         val tz = java.util.TimeZone.getDefault().getOffset(System.currentTimeMillis()).toLong()
                         llmCallRecordDao.getDayStats(
-                            System.currentTimeMillis() - YEAR_ACTIVITY_DAYS * 86_400_000L,
+                            0L,
                             tz,
                             providerId,
                             model

@@ -43,7 +43,7 @@ Tapping any channel or model row quickly applies it as a filter that drives the 
 
 The lower half of the **Overview** tab holds three auxiliary views:
 
-- **Usage calendar**: a contribution-graph style heatmap of the past year — one column per week, one row per day, shaded in five levels by that day's total tokens. The header shows the yearly total and daily average; when the columns overflow the screen, swipe sideways (it opens on the most recent week).
+- **Usage calendar**: a contribution-graph style heatmap — one column per week, one row per day. Cells start growing from the day of the **first recorded usage** and turn into a rolling one-year window once a full year is filled (older cells drop off); nothing is drawn before the start day. Shading is relative to the daily average of active days (0.5x / 1x / 2x) in four levels, so a single day of data never lands on the darkest shade. The header shows the total and daily average inside the window; when the columns overflow the screen, swipe sideways (it opens on the most recent week).
 - **Recent usage**: usage per time slot shown as color intensity (Less / More), so you can spot at a glance when calls were dense.
 - **Request health timeline**: one dot per request, colored by success / error / cancelled, with the success / error / cancelled counts below, to see whether errors cluster in a period.
 

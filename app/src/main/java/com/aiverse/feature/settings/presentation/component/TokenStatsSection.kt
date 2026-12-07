@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
@@ -847,25 +848,42 @@ private fun trendLine(color: Color): LineCartesianLayer.Line = LineCartesianLaye
 private fun tzOffsetNow(): Long =
     java.util.TimeZone.getDefault().getOffset(System.currentTimeMillis()).toLong()
 
+/** 日历窗口上限：满一年后变成滚动窗口，更早的格子掉出。 */
+private const val YEAR_ACTIVITY_DAYS = 365
+
 /**
  * 年度用量日历（GitHub 贡献图样式）：一列一周、一行一天，按当天的 token 总量深浅上色。
  *
- * 独立于顶部的周期切换，固定展示最近 53 周；列数超出屏宽时横向滚动并自动停在最右侧（最近的一周）。
+ * 起点是第一笔用量记录当天，之后逐日向右生长；满 [YEAR_ACTIVITY_DAYS] 天后变成滚动窗口，
+ * 最左边的旧格子自然掉出。起点之前不铺空白格子，新用户不会一进来就是一整年的灰块。
+ * 列数超出屏宽时横向滚动并自动停在最右侧（最近的一周）。
  */
 @Composable
 private fun YearActivityCalendar(points: List<DayCallStats>) {
     val today = java.time.LocalDate.now()
-    val start = today.minusDays(364)
-    // 起始周对齐到周一：dayOfWeek 里周一是 1，往前退到本周一
-    val firstMonday = start.minusDays(((start.dayOfWeek.value - 1).toLong()))
-    val weekCount = (java.time.temporal.ChronoUnit.DAYS.between(firstMonday, today).toInt() / 7) + 1
-    val tokensByDay = remember(points) {
-        points.associate { it.day to (it.inputTokens + it.outputTokens) }
+    val todayEpoch = today.toEpochDay()
+    // points 按 day 升序返回，第一条有消耗的记录就是日历起点。
+    val firstEpoch = points.firstOrNull { it.inputTokens + it.outputTokens > 0 }?.day
+    val windowStartEpoch = when {
+        firstEpoch == null -> todayEpoch - 6
+        firstEpoch < todayEpoch - YEAR_ACTIVITY_DAYS + 1 -> todayEpoch - YEAR_ACTIVITY_DAYS + 1
+        else -> firstEpoch
     }
-    val total = points.sumOf { it.inputTokens + it.outputTokens }
-    val activeDays = points.count { it.inputTokens + it.outputTokens > 0 }
-    val busiest = points.maxOfOrNull { it.inputTokens + it.outputTokens } ?: 0L
-    val maxTokens = busiest.coerceAtLeast(1L)
+    val windowStart = java.time.LocalDate.ofEpochDay(windowStartEpoch)
+    val inWindow = remember(points, windowStartEpoch, todayEpoch) {
+        points.filter { it.day in windowStartEpoch..todayEpoch }
+    }
+    // 起始周对齐到周一：dayOfWeek 里周一是 1，往前退到本周一
+    val firstMonday = windowStart.minusDays(((windowStart.dayOfWeek.value - 1).toLong()))
+    val weekCount = (java.time.temporal.ChronoUnit.DAYS.between(firstMonday, today).toInt() / 7) + 1
+    val tokensByDay = remember(inWindow) {
+        inWindow.associate { it.day to (it.inputTokens + it.outputTokens) }
+    }
+    val total = inWindow.sumOf { it.inputTokens + it.outputTokens }
+    val activeDays = inWindow.count { it.inputTokens + it.outputTokens > 0 }
+    // 色阶基准取「有调用的天的日均」，只有一天数据时不会直接顶到最深色。
+    val averageTokens = (total / activeDays.coerceAtLeast(1)).coerceAtLeast(1L)
+    val fullYear = todayEpoch - windowStartEpoch + 1 >= YEAR_ACTIVITY_DAYS
     val emptyColor = MaterialTheme.semanticColors.subtleBorder
 
     SettingsGroupHeader(text = stringResource(R.string.settings_token_stats_year_calendar))
@@ -873,7 +891,8 @@ private fun YearActivityCalendar(points: List<DayCallStats>) {
         Column(Modifier.fillMaxWidth().padding(horizontal = Spacing.lg, vertical = Spacing.md)) {
             Text(
                 text = if (total > 0) stringResource(
-                    R.string.settings_token_stats_year_total,
+                    if (fullYear) R.string.settings_token_stats_year_total
+                    else R.string.settings_token_stats_year_total_short,
                     formatTokenCount(total)
                 ) else "-",
                 style = MaterialTheme.typography.titleMedium,
@@ -938,10 +957,15 @@ private fun YearActivityCalendar(points: List<DayCallStats>) {
                                 fontSize = 8.sp,
                                 maxLines = 1,
                                 softWrap = false,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                // 月份标签比一个格子宽（「12月」约 20dp），松掉测量上限让它向右溢出，
+                                // 否则会被 10dp 的格子裁成「10|」「12|」。
+                                modifier = Modifier.wrapContentWidth(Alignment.Start, unbounded = true)
                             )
                         }
                     }
+                    // 末尾留出标签宽度，最后一个月不至于被滚动容器右边界裁掉。
+                    Spacer(Modifier.width(12.dp))
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
                     repeat(weekCount) { week ->
@@ -957,7 +981,7 @@ private fun YearActivityCalendar(points: List<DayCallStats>) {
                                         .clip(RoundedCornerShape(2.dp))
                                         .background(
                                             if (future) Color.Transparent
-                                            else activityLevelColor(tokens, maxTokens, emptyColor)
+                                            else activityLevelColor(tokens, averageTokens, emptyColor)
                                         )
                                 )
                             }
@@ -997,14 +1021,17 @@ private fun YearActivityCalendar(points: List<DayCallStats>) {
     }
 }
 
-/** 当天用量对应的色阶：开方压一下长尾，避免某一天的巨额用量把其余天全压成最浅一档。 */
-private fun activityLevelColor(tokens: Long, maxTokens: Long, empty: Color): Color {
+/**
+ * 当天用量对应的色阶：以「有调用天的日均」为基准做相对分档（0.5× / 1× / 2×），
+ * 而不是拿区间最大值归一——否则只有一天数据时那一天必然是最深色，看着像天天爆量。
+ */
+private fun activityLevelColor(tokens: Long, averageTokens: Long, empty: Color): Color {
     if (tokens <= 0L) return empty
-    val ratio = kotlin.math.sqrt(tokens.toDouble() / maxTokens.toDouble())
+    val ratio = tokens.toDouble() / averageTokens.coerceAtLeast(1L).toDouble()
     val fraction = when {
-        ratio <= 0.3 -> 0.25f
-        ratio <= 0.55 -> 0.45f
-        ratio <= 0.78 -> 0.7f
+        ratio < 0.5 -> 0.25f
+        ratio < 1.0 -> 0.45f
+        ratio < 2.0 -> 0.7f
         else -> 1f
     }
     return lerp(empty, INPUT_COLOR, fraction)
