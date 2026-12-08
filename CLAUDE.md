@@ -346,7 +346,7 @@ Room：`feature/agent/data/local/database/AgentDatabase.kt` + 各 DAO。迁移�
 
 **改完编译型代码（`.kt` / `.gradle.kts` / `AndroidManifest.xml`）→ 写好本轮更新公告（见 5.8）→ 一起推分支开 PR（或追加到既有 PR，见 8.3 第 0 条）→ 提 PR 后 `.github/workflows/pr-check.yml` 自动跑（也可到 Actions 页手动重跑本分支），跑单测 + 迁移对账 + 各项对账 + universal debug 编译冒烟 + 正式版密钥重签，并把签名后的 debug APK 作为 artifact 上传。本地不再强制冒烟，也不跑推送前闸门。** 本地 3GB 堆冒烟仅作可选的快速反馈。**CI 跟随 PR 自动跑，也可在 Actions 页手动重跑**；只改文档 / 资源文案的改动不强制跑。
 
-**debug 包签名口径**：`pr-check.yml` 里 `build` 出的包只算「原始包」（artifact 名 `app-universal-debug-raw`）——AGP 在 `minSdk 26` 起默认不写 v1，只读 v1 的签名工具会显示「未签名」。同一个 workflow 里的 `sign` job 承接这一步：下载原始包 → 用正式版同一套密钥 `zipalign + apksigner` 重签 v1+v2+v3 → 上传 `app-universal-debug` 与 `apk-signature-info`。因为签名放在同一 workflow 里、跑在基准仓库上下文，Secrets 直接可用，不需要再拆一个 `workflow_run` 的独立 workflow；fork PR 会自动跳过 `sign`。**真机验证一律取 `app-universal-debug`**。
+**debug 包签名口径**：`pr-check.yml` 里 `build` 出的包只算「原始包」（artifact 名 `app-universal-debug-raw`）——AGP 在 `minSdk 26` 起默认不写 v1，只读 v1 的签名工具会显示「未签名」。同一个 workflow 里的 `sign` job 承接这一步：下载原始包 → 用正式版同一套密钥 `zipalign + apksigner` 重签 v1+v2+v3 → 上传 `app-universal-debug` 与 `apk-signature-info`。因为签名放在同一 workflow 里、跑在基准仓库上下文，Secrets 直接可用，不需要再拆一个 `workflow_run` 的独立 workflow；fork PR 会自动跳过 `sign`。**真机验证一律取 `app-universal-debug`**；签名成功后 `sign` job 会自动删掉 `app-universal-debug-raw`，只有签名失败时才保留供排查。
 
 | 用途 | 命令 / 位置 |
 | --- | --- |

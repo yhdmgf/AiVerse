@@ -22,6 +22,8 @@ concurrency:
 
 permissions:
   contents: read
+  # 签名成功后删除重签前的原始包要用 Actions artifacts 接口。
+  actions: write
 
 jobs:
   build:
@@ -240,6 +242,21 @@ jobs:
           name: apk-signature-info
           path: verify.txt
           retention-days: 7
+
+      # 签名已经成功，重签前的原始包只用于排查，留在 run 里既占空间又容易误装，直接删掉。
+      # 签名失败时不会走到这里，raw 仍保留供对比日志与包体。
+      - name: 删除重签前的原始包
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          artifact_id=$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/artifacts?per_page=100" \
+            --jq '.artifacts[] | select(.name == "app-universal-debug-raw") | .id' | head -1)
+          if [ -z "$artifact_id" ]; then
+            echo "::warning::没找到 app-universal-debug-raw，跳过删除"
+            exit 0
+          fi
+          gh api -X DELETE "repos/${GITHUB_REPOSITORY}/actions/artifacts/${artifact_id}"
+          echo "已删除 app-universal-debug-raw（artifact id=$artifact_id）"
 
   # 汇总门禁：等 build / unit-test / sign 都结束后判定。
   # 仅当三者都成功（或被跳过）时放行，任一失败或被取消则拦截。

@@ -32,7 +32,7 @@ PR 流程：改动 → CI 编译 + 单测通过 → 真机验证 → 在本 PR �
 5. 装到手机上（包名 `com.aiverse.debug`，与正式版共存；用的是正式版同一套签名，可覆盖安装上一次的 debug 包）；
 6. 产物只保留 7 天，重新触发会生成新的 run，**取最新那次**。
 
-> `app-universal-debug-raw` 是重签前的原始包，只用于排查签名问题，别装它。
+> `app-universal-debug-raw` 是重签前的原始包，签名成功后 CI 会自动删掉它；只有签名失败时才留在 run 里供排查，别装它。
 
 > 单测失败时同样在 Artifacts 里下 `unit-test-reports`，含 XML/HTML 报告，可直接看完整异常栈。
 
