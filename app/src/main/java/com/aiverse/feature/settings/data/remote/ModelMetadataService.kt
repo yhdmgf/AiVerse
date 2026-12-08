@@ -4,6 +4,7 @@ import android.content.Context
 import com.aiverse.core.net.RepoDataFetcher
 import com.aiverse.core.util.FileLogger
 import com.aiverse.feature.settings.data.local.CustomModelMetadataStore
+import com.aiverse.feature.settings.data.local.FetchedModelMetadataStore
 import com.aiverse.feature.settings.domain.model.ModelMetadata
 import com.aiverse.feature.settings.domain.model.ProviderType
 import com.aiverse.feature.settings.domain.model.mergeModelMetadata
@@ -30,7 +31,8 @@ import javax.inject.Singleton
 @Singleton
 class ModelMetadataService @Inject constructor(
     @param:ApplicationContext private val context: Context,
-    private val customModelMetadataStore: CustomModelMetadataStore
+    private val customModelMetadataStore: CustomModelMetadataStore,
+    private val fetchedModelMetadataStore: FetchedModelMetadataStore
 ) {
     private val json = Json { ignoreUnknownKeys = true }
     private val activeCatalogParses = java.util.concurrent.atomic.AtomicInteger(0)
@@ -51,8 +53,26 @@ class ModelMetadataService @Inject constructor(
         withContext(Dispatchers.IO) {
             val catalog = loadCatalog()
             val auto = findMetadata(catalog, type, modelId) ?: default(type, modelId)
-            mergeCustom(providerId, modelId, auto)
+            // 接口声明的窗口/能力也要参与运行期解析：否则目录未收录的模型一直按默认 128K
+            // 算输入预算，模型列表里看着 1M、发消息却被提前拦下。
+            val fetched = fetchedModelMetadataStore.get(providerId, modelId)
+            val withFetched = layerModelMetadata(modelId, catalog = auto, fetched = fetched) ?: auto
+            mergeCustom(providerId, modelId, withFetched)
         }
+
+    /**
+     * 记住一次模型列表拉取结果：落盘后运行期 [resolve] 也能按接口声明的窗口/能力解析。
+     * 只保留该渠道的最新一批，拉取失败不会走到这里。
+     */
+    suspend fun rememberFetched(providerId: String, metadata: Map<String, ModelMetadata>) {
+        if (metadata.isEmpty()) return
+        fetchedModelMetadataStore.replaceProvider(providerId, metadata)
+    }
+
+    /** 提供商被删除时清掉它的接口层元数据，避免同 id 重建后沿用旧窗口。 */
+    suspend fun forgetFetched(providerId: String) {
+        fetchedModelMetadataStore.removeProvider(providerId)
+    }
 
     /** 仅按目录/内置规则识别（不含自定义覆盖），供「手动添加模型」自动填充与重置为默认元数据。 */
     suspend fun resolveAuto(type: ProviderType, modelId: String): ModelMetadata =
@@ -73,10 +93,13 @@ class ModelMetadataService @Inject constructor(
     ): Map<String, ModelMetadata> =
         withContext(Dispatchers.IO) {
             val catalog = loadCatalog()
+            val storedFetched = fetchedModelMetadataStore.forProvider(providerId)
             modelIds.associateWith { modelId ->
                 val auto = findMetadata(catalog, type, modelId) ?: default(type, modelId)
                 // catalog=auto 恒非空，layerModelMetadata 必返回非空；?: auto 仅为满足可空签名。
-                val withFetched = layerModelMetadata(modelId, catalog = auto, fetched = fetched[modelId]) ?: auto
+                // 内存层没有时回退到落盘的接口元数据，App 重启后列表与运行期口径保持一致。
+                val fetchedMeta = fetched[modelId] ?: storedFetched[modelId]
+                val withFetched = layerModelMetadata(modelId, catalog = auto, fetched = fetchedMeta) ?: auto
                 mergeCustom(providerId, modelId, withFetched)
             }
         }
@@ -185,7 +208,8 @@ class ModelMetadataService @Inject constructor(
     }
 
     /**
-     * 目录中匹配不到模型时的兜底：统一视为文本模型，128k 输入 / 64k 输出。
+     * 目录中匹配不到模型时的兜底：统一视为文本模型，128k 上下文 / 64k 输出；
+     * 输入窗口不设默认值（null），预算按「总窗口 − 输出预留」算，避免不存在的 128K 输入上限把预算压住。
      * 图片输入能力按模型名约定推断（[inferSupportsVisionFromModelName]），仅作为默认值；
      * 用户在供应商里显式设置过「支持图片」仍优先（见 [mergeModelMetadata]）。
      */
@@ -194,7 +218,9 @@ class ModelMetadataService @Inject constructor(
         providerId = type.name.lowercase(),
         displayName = modelId,
         contextTokens = DEFAULT_CONTEXT_TOKENS,
-        inputTokens = DEFAULT_CONTEXT_TOKENS,
+        // 不假设输入窗口：目录/接口都没声明时，预算按「总窗口 − 输出预留」算；
+        // 否则未知模型会被一个并不存在的 128K 输入上限封顶。
+        inputTokens = null,
         outputTokens = DEFAULT_OUTPUT_TOKENS,
         supportsTools = true,
         supportsVision = inferSupportsVisionFromModelName(modelId),

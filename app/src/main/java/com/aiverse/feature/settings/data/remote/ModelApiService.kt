@@ -389,7 +389,8 @@ class ModelApiService @Inject constructor(
                     ?: obj["name"]?.jsonPrimitive?.contentOrNull?.takeIf { type != ProviderType.GEMINI && it.isNotBlank() }
                     ?: id,
                 contextTokens = contextTokens ?: 0,
-                inputTokens = inputTokens ?: 0,
+                // 接口没说输入窗口就是未声明（null），不能写 0：合并时 0 会盖掉目录已知值。
+                inputTokens = inputTokens,
                 outputTokens = outputTokens,
                 supportsTools = supportsTools ?: false,
                 supportsVision = supportsVision ?: false,

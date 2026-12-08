@@ -79,4 +79,31 @@ class ModelContextPolicyTest {
     fun estimateTokens_largeValue() {
         assertEquals(250_000_000, ModelContextPolicy.estimateTokens(1_000_000_000))
     }
+
+    // ---------- effectiveInputBudget：输入窗口未声明时按总窗口 − 输出预留 ----------
+
+    /** 接口只声明总窗口、没声明输入窗口（0 或 null）时，预算不能退化成 128K 默认值。 */
+    @Test
+    fun effectiveInputBudget_usesContextWhenInputUnset() {
+        val meta = ModelMetadata(
+            id = "qwen38-flash",
+            contextTokens = 983_000,
+            inputTokens = 0,
+            outputTokens = 128_000
+        )
+        // 输出预留 = clamp(983000 / 10, 1024, 8192) = 8192
+        assertEquals(974_808, ModelContextPolicy.effectiveInputBudget(meta))
+    }
+
+    /** 显式填写输入窗口时仍然以输入窗口封顶。 */
+    @Test
+    fun effectiveInputBudget_explicitInputCaps() {
+        val meta = ModelMetadata(
+            id = "custom",
+            contextTokens = 983_000,
+            inputTokens = 200_000,
+            outputTokens = 128_000
+        )
+        assertEquals(200_000, ModelContextPolicy.effectiveInputBudget(meta))
+    }
 }

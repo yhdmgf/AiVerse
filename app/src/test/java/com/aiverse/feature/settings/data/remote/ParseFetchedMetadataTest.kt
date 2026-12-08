@@ -5,6 +5,7 @@ import com.aiverse.feature.settings.domain.model.ProviderType
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -34,7 +35,7 @@ class ParseFetchedMetadataTest {
         val deepseek = result["deepseek-v4.1-flash"]!!
         assertEquals(1_000_000, deepseek.contextTokens)
         // 该模型未返回 max_input_tokens，输入窗口留空（不再强制等于总窗口，见 issue 用量翻倍修复）。
-        assertEquals(0, deepseek.inputTokens)
+        assertNull(deepseek.inputTokens)
         assertTrue(deepseek.supportsTools)
 
         val gptx = result["gpt-x"]!!

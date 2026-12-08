@@ -114,7 +114,7 @@ Each service type has its own default: DeepSeek is enabled by default, pointing 
 
 Switch to the "Models" tab of the edit page.
 
-**Fetch models**: tap "Fetch Models" to sync the available list from the server (auto-removal of models no longer offered can be turned off in [Preferences](https://www.aivapp.cn/en/guide/general)). Results are grouped by brand, collapsible and searchable. Each model shows capability tags: `Image` for image support, `Tools` for tool calls, `↑` followed by context length, `↓` followed by max output.
+**Fetch models**: tap "Fetch Models" to sync the available list from the server (auto-removal of models no longer offered can be turned off in [Preferences](https://www.aivapp.cn/en/guide/general)). Results are grouped by brand, collapsible and searchable. Each model shows capability tags: `Image` for image support, `Tools` for tool calls, `↑` followed by context length, `↓` followed by max output. Metadata returned by the endpoint (context length and capabilities) is also used for the input budget when sending messages and survives a restart; manually filled windows take priority.
 
 **Manual add**: relay model lists are sometimes incomplete — tap + and type the model name.
 

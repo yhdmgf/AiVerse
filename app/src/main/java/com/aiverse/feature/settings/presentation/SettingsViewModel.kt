@@ -953,9 +953,8 @@ class SettingsViewModel @Inject constructor(
 
     /**
      * 模型列表接口响应里自带的元数据（上下文长度、能力等），键为 [modelMetadataKey]。
-     * 作为优先于内置目录、低于用户自定义的中间层。单独持有并跨 re-resolve 存活：
-     * 否则 [resolveModelMetadata] / [loadAllModelMetadata] 重算时会用目录结果覆盖掉接口层。
-     * 仅内存缓存，不落盘——重新拉取即刷新，与目录每日同步的定位一致。
+     * 作为优先于内置目录、低于用户自定义的中间层；同时由 [modelMetadataService] 落盘一份，
+     * 供发送消息时的运行期解析使用（重启后也不丢）。设置页这里继续用内存层，避免每次重算读盘。
      */
     private val _fetchedMetadata = MutableStateFlow<Map<String, ModelMetadata>>(emptyMap())
 
@@ -4004,6 +4003,11 @@ class SettingsViewModel @Inject constructor(
                     if (fetched.models.isNotEmpty()) {
                         repository.updateModels(provider.id, fetched.models)
                     }
+                    // 一键同步也把接口元数据写进中间层并落盘，否则批量同步的用户拿不到运行期修复
+                    _fetchedMetadata.update { current ->
+                        current + fetched.modelMetadata.mapKeys { (model, _) -> modelMetadataKey(provider.id, model) }
+                    }
+                    modelMetadataService.rememberFetched(provider.id, fetched.modelMetadata)
                     success++
                 }.onFailure {
                     if (!provider.hasUsableApiKey) noKey++ else failed++
@@ -4076,6 +4080,7 @@ class SettingsViewModel @Inject constructor(
     fun deleteProvider(id: String) {
         viewModelScope.launch {
             repository.deleteProvider(id)
+            forgetFetchedMetadata(id)
         }
     }
 
@@ -4084,7 +4089,19 @@ class SettingsViewModel @Inject constructor(
         if (ids.isEmpty()) return
         viewModelScope.launch {
             repository.deleteProviders(ids)
+            ids.forEach { forgetFetchedMetadata(it) }
         }
+    }
+
+    /**
+     * 清掉一个渠道的接口层元数据：落盘与内存两层一起清。
+     * 只清盘会让设置页继续按旧窗口展示，而运行期已经回退到默认值。
+     */
+    private suspend fun forgetFetchedMetadata(providerId: String) {
+        modelMetadataService.forgetFetched(providerId)
+        val prefix = modelMetadataKey(providerId, "")
+        _fetchedMetadata.update { it.filterKeys { key -> !key.startsWith(prefix) } }
+        _modelMetadata.update { it.filterKeys { key -> !key.startsWith(prefix) } }
     }
 
     /**
@@ -4110,6 +4127,10 @@ class SettingsViewModel @Inject constructor(
                     // resolve 内部会以「目录 < 接口 < 自定义」叠加，避免目录/默认盖掉接口声明的上下文与能力。
                     _fetchedMetadata.update { current ->
                         current + result.modelMetadata.mapKeys { (model, _) -> modelMetadataKey(provider.id, model) }
+                    }
+                    // 同时落盘：发送消息时 resolve 走同一份接口元数据，重启后也不会退回默认 128K。
+                    viewModelScope.launch {
+                        modelMetadataService.rememberFetched(provider.id, result.modelMetadata)
                     }
                     _fetchState.value = FetchState.Success(result.models, result.debugInfo)
                     resolveModelMetadata(provider.id, provider.type, result.models)
