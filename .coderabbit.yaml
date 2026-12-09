@@ -1,0 +1,50 @@
+# CodeRabbit 配置：只做「审查 + 总结评论」，不允许改动代码。
+#
+# 思路：
+#   - reviews.auto_review 保持开启，PR 创建/更新时自动产出总结与审查意见；
+#   - reviews.finishing_touches 全部关闭，摘掉所有能让它自己提交代码的入口
+#     （Fix comments / Autofix、Generate unit tests、Generate docstrings、Simplify）；
+#   - 关闭自动批准，避免它替人「放行」PR。
+# 真正的写权限兜底在 GitHub App 侧：安装时选 Read-only access 即可从根上禁止写。
+
+language: zh-CN
+
+reviews:
+  profile: chill
+
+  # 自动审查：保留，这是「总结评论」的来源
+  auto_review:
+    enabled: true
+    # 草稿 PR 不审，等标记 ready 后再看
+    drafts: false
+    # 后续推送新提交时做增量审查
+    auto_incremental_review: true
+
+  high_level_summary: true
+  review_status: true
+  # 不要那种押韵小诗式的结尾
+  poem: false
+
+  # 不自动批准 PR
+  auto_approvals:
+    enabled: false
+
+  # 关键：全部关闭，它就只能看、不能改
+  finishing_touches:
+    # 一键修复审查意见（会直接改分支代码）
+    autofix:
+      enabled: false
+    # 生成单元测试（会开后续 PR 提交代码）
+    unit_tests:
+      enabled: false
+    # 生成/补全 docstring（会开后续 PR 提交代码）
+    docstrings:
+      enabled: false
+    # 代码简化（会直接应用改动）
+    simplify:
+      enabled: false
+
+chat:
+  # 保留对话能力，便于追问「为什么这么判断」；
+  # 但它已经没有改代码的入口了。
+  auto_reply: true
