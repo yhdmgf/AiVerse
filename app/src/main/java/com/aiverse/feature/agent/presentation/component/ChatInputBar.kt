@@ -116,7 +116,10 @@ import com.aiverse.core.ui.expandEnter
 import com.aiverse.core.ui.expandExit
 import com.aiverse.core.ui.HyperosTextContextMenu
 import com.aiverse.core.ui.HyperosTextToolbar
+import com.aiverse.core.ui.hasPrimaryImage
+import com.aiverse.core.ui.hasPrimaryText
 import com.aiverse.core.ui.isXiaomiRom
+import com.aiverse.core.ui.primaryText
 import com.aiverse.core.ui.rememberImeBottomInset
 import com.aiverse.core.ui.PressableSurface
 import com.aiverse.feature.onboarding.domain.OnboardingStep
@@ -313,6 +316,15 @@ internal fun ChatInputBar(
     val inputContext = LocalContext.current
     val clipboardManager = remember(inputContext) {
         inputContext.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+    }
+    // 菜单项按剪贴板实际内容生成：foundation 在剪贴板被图片占据时不给 onPaste，
+    // 只靠自己读剪贴板才能同时正确显示「粘贴」与「粘贴图片」。
+    var clipboardHasText by remember { mutableStateOf(false) }
+    var clipboardHasImage by remember { mutableStateOf(false) }
+    LaunchedEffect(hyperosToolbar.menuVisible) {
+        if (!hyperosToolbar.menuVisible) return@LaunchedEffect
+        clipboardHasText = clipboardManager?.hasPrimaryText() == true
+        clipboardHasImage = clipboardManager?.hasPrimaryImage() == true
     }
     // 监听器只在 focus / manager 变化时重建，用 rememberUpdatedState 保证回调不捕获陈旧 lambda。
     val currentOnClipboardImageChanged by rememberUpdatedState(onClipboardImageChanged)
@@ -765,8 +777,22 @@ internal fun ChatInputBar(
 
                     HyperosTextContextMenu(
                         toolbar = hyperosToolbar,
+                        clipboardHasText = clipboardHasText,
+                        clipboardHasImage = clipboardHasImage,
                         pasteImageLabel = pasteImageLabel,
                         onPasteImage = { view.post { onPasteImageFromMenu() } },
+                        onPasteText = {
+                            // foundation 在剪贴板被图片占据时不给 onPaste，这里自己取文本插到光标处。
+                            val text = clipboardManager?.primaryText(inputContext)
+                            if (!text.isNullOrEmpty()) {
+                                val content = inputFieldValue.text
+                                val start = inputFieldValue.selection.min.coerceIn(0, content.length)
+                                val end = inputFieldValue.selection.max.coerceIn(0, content.length)
+                                val merged = content.substring(0, start) + text + content.substring(end)
+                                inputFieldValue = TextFieldValue(merged, TextRange(start + text.length))
+                                onValueChange(merged)
+                            }
+                        },
                         onDismiss = { hyperosToolbar.dismiss() }
                     )
 
@@ -1384,6 +1410,17 @@ private fun FullScreenInputDialog(
         LaunchedEffect(Unit) { focusRequester.requestFocus() }
         // 全屏输入与底部输入框保持一致的「粘贴图片」入口；菜单项文字在组合期取好。
         val pasteImageLabel = stringResource(R.string.chat_paste_image_action)
+        val context = LocalContext.current
+        val clipboard = remember(context) {
+            context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+        }
+        var dialogHasText by remember { mutableStateOf(false) }
+        var dialogHasImage by remember { mutableStateOf(false) }
+        LaunchedEffect(hyperosToolbar.menuVisible) {
+            if (!hyperosToolbar.menuVisible) return@LaunchedEffect
+            dialogHasText = clipboard?.hasPrimaryText() == true
+            dialogHasImage = clipboard?.hasPrimaryImage() == true
+        }
 
         Surface(
             modifier = Modifier.fillMaxSize(),
@@ -1445,8 +1482,14 @@ private fun FullScreenInputDialog(
 
                 HyperosTextContextMenu(
                     toolbar = hyperosToolbar,
+                    clipboardHasText = dialogHasText,
+                    clipboardHasImage = dialogHasImage,
                     pasteImageLabel = pasteImageLabel,
                     onPasteImage = { view.post { onPasteImageFromMenu() } },
+                    onPasteText = {
+                        val text = clipboard?.primaryText(context)
+                        if (!text.isNullOrEmpty()) onValueChange(value + text)
+                    },
                     onDismiss = { hyperosToolbar.dismiss() }
                 )
             }
