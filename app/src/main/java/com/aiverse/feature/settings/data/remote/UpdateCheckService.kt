@@ -168,7 +168,7 @@ class UpdateCheckService @Inject constructor(
 
     private companion object {
         /** 本站中转：服务端缓存上游结果，设备不再各自直连。 */
-        const val MIRROR_RELEASES_URL = "https://www.aivapp.cn/api/aiverse/v1/app/latest.php"
+        const val MIRROR_RELEASES_URL = "https://api.aivapp.cn/aiverse/v1/app/latest.php"
 
         /** 中转不可用时的直连兜底。 */
         const val GITHUB_RELEASES_API = "https://api.github.com/repos/yhdmgf/AiVerse/releases"
