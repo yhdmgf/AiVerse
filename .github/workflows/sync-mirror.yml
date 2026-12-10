@@ -34,7 +34,7 @@ jobs:
 
       - name: 检查哈希并推送代码与 Tag
         env:
-          GITEE_TOKEN: d8a5eb5fe4d532f4437d23d58a5774da
+          GITEE_TOKEN: ${{ secrets.GITEE_TOKEN }}
           GITEE_OWNER: aiverse-app
           GITEE_REPO: aiverse
           GITEE_USER: aiverse-app   # HTTPS 推送用户名 = Gitee 账号名（非 owner path）
@@ -60,7 +60,7 @@ jobs:
 
       - name: 同步 Release 公告与附件到 Gitee
         env:
-          GITEE_TOKEN: d8a5eb5fe4d532f4437d23d58a5774da
+          GITEE_TOKEN: ${{ secrets.GITEE_TOKEN }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: yhdmgf/AiVerse
           GITEE_OWNER: aiverse-app
