@@ -18,7 +18,7 @@ If it says **the package signature doesn't match the current app**, the package 
 
 "Automatic update checks", "Update channel", and "Download mirror source" now live under the "Update settings" row on the About page, collapsed by default; tap once to expand.
 
-Enabled by default. When you open the app and reach the home page, it checks asynchronously in the background, **at most once per day** (if it has already checked that day, it won't repeat). When a new version is found, the update dialog pops up automatically; on network failure it fails silently without bothering you.
+Enabled by default. When you open the app and reach the home page, it checks asynchronously in the background, **at most once every 12 hours** (skipped if less than 12 hours have elapsed since the last check; a rolled-back system clock is treated as "just checked" to avoid repeated requests). When a new version is found, the update dialog pops up automatically; on network failure it fails silently without bothering you.
 
 After turning it off, it no longer checks automatically, but tapping the version row manually still works.
 
