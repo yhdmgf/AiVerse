@@ -2382,10 +2382,8 @@ class SettingsViewModel @Inject constructor(
             if (manual) _updateCheckVisible.value = true
             return
         }
-        if (!manual) {
-            if (!updateCheckSettingsRepository.autoCheckEnabled) return
-            if (updateCheckSettingsRepository.hasCheckedRecently()) return
-        }
+        // 自动检查：只受开关控制，进入应用就查一次；清单由服务端缓存，重复请求不打到上游
+        if (!manual && !updateCheckSettingsRepository.autoCheckEnabled) return
         viewModelScope.launch {
             // 手动检查显示「检测中」反馈；自动检查全程无感，仅检测到新版本才弹窗
             if (manual) {
@@ -2420,9 +2418,6 @@ class SettingsViewModel @Inject constructor(
                 channel = updateCheckSettingsRepository.channel,
                 result = result
             )
-            if (!manual) {
-                updateCheckSettingsRepository.markCheckedNow()
-            }
         }
     }
 

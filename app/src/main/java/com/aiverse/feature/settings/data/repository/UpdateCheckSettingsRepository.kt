@@ -40,24 +40,6 @@ class UpdateCheckSettingsRepository @Inject constructor(
         }
 
     /**
-     * 距上次自动检测是否不足 [AUTO_CHECK_INTERVAL_MILLIS]。
-     *
-     * 之前按「日期字符串相同」判定，一天只能查一次，且系统时间被调回当天时会误判；
-     * 改为记录时间戳后跨零点、跨时区都一致。
-     */
-    fun hasCheckedRecently(): Boolean {
-        val last = prefs.getLong(KEY_LAST_CHECKED_AT, 0L)
-        if (last <= 0L) return false
-        // 系统时间被调回时 now - last 为负，按「刚检测过」处理，避免立即重复请求
-        return System.currentTimeMillis() - last < AUTO_CHECK_INTERVAL_MILLIS
-    }
-
-    /** 记录本次自动检测时间。 */
-    fun markCheckedNow() {
-        prefs.edit().putLong(KEY_LAST_CHECKED_AT, System.currentTimeMillis()).apply()
-    }
-
-    /**
      * 把版本与更新信息写入 `~/.aiverse/update-info.json`（宿主 filesDir/aiverse/），
      * 供容器内 AI 读取（当前版本、更新通道、最近检查时间、最新版本与逐版本更新日志）。
      * 写入失败静默，不影响检测流程。
@@ -97,7 +79,5 @@ class UpdateCheckSettingsRepository @Inject constructor(
     private companion object {
         const val KEY_ENABLED = "auto_check_enabled"
         const val KEY_CHANNEL = "update_channel"
-        const val KEY_LAST_CHECKED_AT = "last_checked_at"
-        const val AUTO_CHECK_INTERVAL_MILLIS = 12L * 60 * 60 * 1000
     }
 }

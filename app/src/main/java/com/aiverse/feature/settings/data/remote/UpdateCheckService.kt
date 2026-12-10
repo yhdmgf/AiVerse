@@ -7,6 +7,7 @@ import com.aiverse.core.markdown.GithubFlavoredMarkdown
 import com.aiverse.feature.settings.data.repository.UpdateChannel
 import com.aiverse.feature.settings.presentation.component.compareVersions
 import com.aiverse.feature.settings.presentation.component.parseVersionTag
+import com.google.gson.JsonArray
 import com.google.gson.JsonParser
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
@@ -63,53 +64,66 @@ class UpdateCheckService @Inject constructor(
 ) {
     suspend fun checkForUpdate(currentVersion: String, channel: UpdateChannel): UpdateCheckResult =
         withContext(Dispatchers.IO) {
+            val array = fetchReleases()
+                ?: return@withContext UpdateCheckResult.Error(context.getString(R.string.about_network_error))
             runCatching {
-                val req = okhttp3.Request.Builder()
-                    .url("$GITHUB_RELEASES_API?per_page=50")
-                    .header("Accept", "application/vnd.github+json")
-                    .build()
-                SHARED_CLIENT.newCall(req).execute().use { resp ->
-                    if (!resp.isSuccessful) {
-                        return@use UpdateCheckResult.Error("HTTP ${resp.code}")
-                    }
-                    val body = resp.body?.string().orEmpty()
-                    val array = runCatching { JsonParser.parseString(body).asJsonArray }
-                        .getOrNull()
-                        ?: return@use UpdateCheckResult.Error(context.getString(R.string.about_parse_version_failed))
+                val releases = array.mapNotNull { el ->
+                    val obj = el.asJsonObject
+                    val tag = obj.get("tag_name")?.asString ?: return@mapNotNull null
+                    val version = parseVersionTag(tag) ?: return@mapNotNull null
+                    ReleaseInfo(
+                        version = version,
+                        rawTag = tag,
+                        notes = obj.get("body")?.asString.orEmpty(),
+                        prerelease = obj.get("prerelease")?.asBoolean ?: false,
+                        assets = parseAssets(obj)
+                    )
+                }
 
-                    val releases = array.mapNotNull { el ->
-                        val obj = el.asJsonObject
-                        val tag = obj.get("tag_name")?.asString ?: return@mapNotNull null
-                        val version = parseVersionTag(tag) ?: return@mapNotNull null
-                        ReleaseInfo(
-                            version = version,
-                            rawTag = tag,
-                            notes = obj.get("body")?.asString.orEmpty(),
-                            prerelease = obj.get("prerelease")?.asBoolean ?: false,
-                            assets = parseAssets(obj)
+                val updates = releases
+                    .filter { if (channel == UpdateChannel.STABLE) !it.prerelease && !it.rawTag.contains("-rc", ignoreCase = true) else true }
+                    .filter { compareVersions(it.version, currentVersion) > 0 }
+                    .sortedWith { a, b -> compareVersions(b.version, a.version) }
+
+                if (updates.isEmpty()) {
+                    UpdateCheckResult.UpToDate
+                } else {
+                    val versionUpdates = updates.map { toVersionUpdate(it) }
+                    UpdateCheckResult.NewVersion(
+                        UpdateInfo(
+                            latestTag = versionUpdates.first().tag,
+                            changelog = versionUpdates.joinToString("\n\n") { "${it.tag}\n${it.changelog}" },
+                            updates = versionUpdates
                         )
-                    }
-
-                    val updates = releases
-                        .filter { if (channel == UpdateChannel.STABLE) !it.prerelease && !it.rawTag.contains("-rc", ignoreCase = true) else true }
-                        .filter { compareVersions(it.version, currentVersion) > 0 }
-                        .sortedWith { a, b -> compareVersions(b.version, a.version) }
-
-                    if (updates.isEmpty()) {
-                        UpdateCheckResult.UpToDate
-                    } else {
-                        val versionUpdates = updates.map { toVersionUpdate(it) }
-                        UpdateCheckResult.NewVersion(
-                            UpdateInfo(
-                                latestTag = versionUpdates.first().tag,
-                                changelog = versionUpdates.joinToString("\n\n") { "${it.tag}\n${it.changelog}" },
-                                updates = versionUpdates
-                            )
-                        )
-                    }
+                    )
                 }
             }.getOrElse { UpdateCheckResult.Error(it.message ?: context.getString(R.string.about_network_error)) }
         }
+
+    /**
+     * 取版本清单：先请求本站中转（服务端缓存上游结果，避免每台设备各自直连撞限额），
+     * 中转不可用或返回内容不是有效列表时再直连上游。两条路径拿到的都是 release 数组，
+     * 后续解析完全一致。
+     */
+    private fun fetchReleases(): JsonArray? {
+        for (url in listOf(MIRROR_RELEASES_URL, "$GITHUB_RELEASES_API?per_page=50")) {
+            val body = runCatching {
+                val req = okhttp3.Request.Builder()
+                    .url(url)
+                    .header("Accept", "application/vnd.github+json")
+                    .build()
+                SHARED_CLIENT.newCall(req).execute().use { resp ->
+                    if (resp.isSuccessful) resp.body?.string() else null
+                }
+            }.getOrNull()
+            val array = body?.let { raw ->
+                runCatching { JsonParser.parseString(raw).asJsonArray }.getOrNull()
+            }
+            // 空数组当成没拿到：否则中转万一返回空清单会被误判成「已是最新」而漏掉更新
+            if (array != null && array.size() > 0) return array
+        }
+        return null
+    }
 
     private fun toVersionUpdate(release: ReleaseInfo): VersionUpdate {
         val notes = release.notes.trim()
@@ -153,6 +167,10 @@ class UpdateCheckService @Inject constructor(
         } ?: emptyList()
 
     private companion object {
+        /** 本站中转：服务端缓存上游结果，设备不再各自直连。 */
+        const val MIRROR_RELEASES_URL = "https://www.aivapp.cn/api/aiverse/v1/app/latest.php"
+
+        /** 中转不可用时的直连兜底。 */
         const val GITHUB_RELEASES_API = "https://api.github.com/repos/yhdmgf/AiVerse/releases"
 
         /** 裸 `#123` / `GH-123` 自动链接需要仓库坐标。 */
