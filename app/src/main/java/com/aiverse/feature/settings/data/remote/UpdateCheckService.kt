@@ -101,9 +101,9 @@ class UpdateCheckService @Inject constructor(
         }
 
     /**
-     * 取版本清单：先请求本站中转（服务端缓存上游结果，避免每台设备各自直连撞限额），
-     * 中转不可用或返回内容不是有效列表时再直连上游。两条路径拿到的都是 release 数组，
-     * 后续解析完全一致。
+     * 取版本清单：先请求本站地址（nginx 直接反代上游并缓存结果，字段与上游一致），
+     * 本站不可用或返回内容不是有效列表时再直连上游。两条路径拿到的都是同一份 release
+     * 数组，后续解析完全一致。
      */
     private fun fetchReleases(): JsonArray? {
         for (url in listOf(MIRROR_RELEASES_URL, "$GITHUB_RELEASES_API?per_page=50")) {
@@ -119,7 +119,7 @@ class UpdateCheckService @Inject constructor(
             val array = body?.let { raw ->
                 runCatching { JsonParser.parseString(raw).asJsonArray }.getOrNull()
             }
-            // 空数组当成没拿到：否则中转万一返回空清单会被误判成「已是最新」而漏掉更新
+            // 空数组当成没拿到：否则本站万一返回空清单会被误判成「已是最新」而漏掉更新
             if (array != null && array.size() > 0) return array
         }
         return null
@@ -167,10 +167,10 @@ class UpdateCheckService @Inject constructor(
         } ?: emptyList()
 
     private companion object {
-        /** 本站中转：服务端缓存上游结果，设备不再各自直连。 */
-        const val MIRROR_RELEASES_URL = "https://api.aivapp.cn/aiverse/v1/app/latest.php"
+        /** 本站地址：nginx 反代上游并缓存，设备不再各自直连。 */
+        const val MIRROR_RELEASES_URL = "https://api.aivapp.cn/aiverse/v1/app/releases"
 
-        /** 中转不可用时的直连兜底。 */
+        /** 本站不可用时的直连兜底。 */
         const val GITHUB_RELEASES_API = "https://api.github.com/repos/yhdmgf/AiVerse/releases"
 
         /** 裸 `#123` / `GH-123` 自动链接需要仓库坐标。 */
