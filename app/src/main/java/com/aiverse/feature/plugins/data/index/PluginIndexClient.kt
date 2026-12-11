@@ -21,6 +21,8 @@ import java.security.MessageDigest
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -29,6 +31,7 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonPrimitive
 import okhttp3.CacheControl
@@ -278,6 +281,10 @@ class PluginIndexClient @Inject constructor(
      * 读取设置里的镜像前缀，生成「用户镜像 → 备用节点 → 直连」的候选地址列表。
      * 镜像留空（[PluginStoreSettingsRepository.mirrorPrefix] 返回 null）时只返回直连地址。
      */
+    /** 仓库指标优先直连 GitHub，失败再回退镜像：镜像转发会多 1–2 秒。 */
+    private suspend fun directFirst(url: String): List<String> =
+        listOf(url) + mirrorCandidates(url).filter { it != url }
+
     private suspend fun mirrorCandidates(url: String): List<String> {
         val mirror = storeSettingsRepository.downloadMirror.first()
         val prefix = PluginStoreSettingsRepository.mirrorPrefix(mirror) ?: return listOf(url)
@@ -453,10 +460,18 @@ class PluginIndexClient @Inject constructor(
                 return@withLock cached
             }
             try {
-                val info = apiGet<GitHubRepo>(mirrorCandidates("$GITHUB_API/repos/$owner/$repo"))
-                val releases = apiGet<List<GitHubRelease>>(
-                    mirrorCandidates("$GITHUB_API/repos/$owner/$repo/releases?per_page=$MAX_RELEASES")
-                )
+                // 两个接口并发跑，且优先直连 GitHub：镜像代理要多一次握手转发，详情页等不起。
+                val (info, releases) = coroutineScope {
+                    val repoInfo = async {
+                        apiGet<GitHubRepo>(directFirst("$GITHUB_API/repos/$owner/$repo"))
+                    }
+                    val releaseList = async {
+                        apiGet<List<GitHubRelease>>(
+                            directFirst("$GITHUB_API/repos/$owner/$repo/releases?per_page=$MAX_RELEASES")
+                        )
+                    }
+                    repoInfo.await() to releaseList.await()
+                }
                 val stats = PluginRepoStats(
                     stars = info.stargazersCount,
                     downloads = sumPluginDownloads(plugin.id, releases),
