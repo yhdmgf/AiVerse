@@ -382,7 +382,7 @@ class PluginIndexClient @Inject constructor(
     ): PluginReleaseAsset? {
         val releases = runCatching {
             apiGet<List<GitHubRelease>>(
-                mirrorCandidates("$GITHUB_API/repos/$owner/$repo/releases?per_page=$MAX_RELEASES")
+                directFirst("$GITHUB_API/repos/$owner/$repo/releases?per_page=$MAX_RELEASES")
             )
         }.getOrNull() ?: return null
         // 草稿 release 的 asset 对外不可下载，预先排除。
@@ -419,7 +419,7 @@ class PluginIndexClient @Inject constructor(
         expectedName: String?
     ): PluginReleaseAsset {
         val listing = apiGet<List<GitHubContent>>(
-            mirrorCandidates("$GITHUB_API/repos/$owner/$repo/contents/$PACKAGES_DIR?ref=$DEFAULT_BRANCH")
+            directFirst("$GITHUB_API/repos/$owner/$repo/contents/$PACKAGES_DIR?ref=$DEFAULT_BRANCH")
         )
         val candidates = listing.filter { it.type == "file" && it.name.endsWith(".zip") }
         val matched = when {
