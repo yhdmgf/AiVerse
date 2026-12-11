@@ -36,6 +36,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
@@ -67,6 +68,7 @@ import com.aiverse.core.theme.Spacing
 import compose.icons.FeatherIcons
 import compose.icons.feathericons.Image
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
@@ -150,6 +152,13 @@ private sealed interface ViewerLoad {
     data class ReadyAnimated(val painter: Painter) : ViewerLoad
 }
 
+/** 静态解码的阶段：Loading 期间只转圈，只有确认解不出来才是 Failed。 */
+private sealed interface DecodePhase {
+    data object Loading : DecodePhase
+    data object Failed : DecodePhase
+    data class Ready(val bitmap: ImageBitmap) : DecodePhase
+}
+
 /**
  * 加载前的快速探查结果，用于把动图与动态照片从静态位图里分出来。
  *
@@ -209,14 +218,17 @@ fun ImageViewerHost(
     // 动态照片则记下标记好打角标；都不是再退回原有静态解码。rememberAsyncImagePainter 必须在组合里调，
     // 所以把探查结果（稳定值类型）先算出来，再据此分支创建 painter。
     // 探查结果与「是否已跑完」收在同一个 ProbePhase 里，避免初始 null 与「跑完但无发现」混淆。
-    val probePhase by produceState<ProbePhase>(ProbePhase.Loading, request, peek) {
-        value = ProbePhase.Done(peek?.let { request.sources.firstNotNullOfOrNull { source -> it(source) } })
+    // peek / load 都是调用点每次重组新建的 lambda：只按 request 重启，靠 rememberUpdatedState
+    // 取最新引用，否则每次重组都会重新探查、重新解码，看起来就是「闪一下再出图」。
+    val currentPeek by rememberUpdatedState(peek)
+    val probePhase by produceState<ProbePhase>(ProbePhase.Loading, request) {
+        value = ProbePhase.Done(
+            currentPeek?.let { probe -> request.sources.firstNotNullOfOrNull { probe(it) } }
+        )
     }
-    // 是否已探查完：由阶段派生，不再用会提前置位的独立 flag（否则静态图会在解码完成前被误判成 Failed）。
-    // probePhase 是 produceState 委托属性，Kotlin 无法跨委托属性访问做 smart cast；先读到局部变量再
-    // 判别，既消除委托 smart cast 的编译隐患，也让同一组合内多次访问拿到一致的快照。
+    // probePhase 是 produceState 委托属性，Kotlin 无法跨委托属性访问做 smart cast；先读到局部变量
+    // 再判别，既消除委托 smart cast 的编译隐患，也让同一组合内多次访问拿到一致的快照。
     val phase = probePhase
-    val peeked = phase !is ProbePhase.Loading
     // 动图（Done + Animated）走 Coil Painter 逐帧推进，其余统一走原有静态解码链；
     // 必须先算出完整 loadState 再进入唯一的 Dialog，不要在 Dialog 之前提前 return（会跳过整个查看器）。
     val loadState = if (phase is ProbePhase.Done && phase.peek is ViewerPeek.Animated) {
@@ -224,17 +236,28 @@ fun ImageViewerHost(
         ViewerLoad.ReadyAnimated(rememberAsyncImagePainter(model = (phase.peek as ViewerPeek.Animated).model))
     } else {
         val isMotionPhoto = phase is ProbePhase.Done && phase.peek is ViewerPeek.StaticMotionPhoto
-        val bitmap by produceState<ImageBitmap?>(
-            null,
-            request,
-            load,
-            isMotionPhoto
-        ) {
-            value = request.sources.firstNotNullOfOrNull { load(it) }
+        val currentLoad by rememberUpdatedState(load)
+        val decode by produceState<DecodePhase>(DecodePhase.Loading, request) {
+            // 先显式回到 Loading：解码没跑完之前绝不能落到 Failed，否则生图结果刚写入、
+            // 解码还没开始时，详情页会先闪一秒「图片加载失败」再出图。
+            value = DecodePhase.Loading
+            // 生图刚结束就点开详情时，文件可能还在落盘：失败先短暂重试，别立刻判死。
+            var bitmap: ImageBitmap? = null
+            repeat(DECODE_ATTEMPTS) { attempt ->
+                bitmap = request.sources.firstNotNullOfOrNull { currentLoad(it) }
+                if (bitmap == null && attempt < DECODE_ATTEMPTS - 1) delay(DECODE_RETRY_DELAY_MS)
+            }
+            val decodedBitmap = bitmap
+            value = if (decodedBitmap == null) {
+                DecodePhase.Failed
+            } else {
+                DecodePhase.Ready(decodedBitmap)
+            }
         }
-        when (val decoded = bitmap) {
-            null -> if (peeked) ViewerLoad.Failed else ViewerLoad.Loading
-            else -> ViewerLoad.Ready(decoded, isMotionPhoto = isMotionPhoto)
+        when (val decoded = decode) {
+            DecodePhase.Loading -> ViewerLoad.Loading
+            DecodePhase.Failed -> ViewerLoad.Failed
+            is DecodePhase.Ready -> ViewerLoad.Ready(decoded.bitmap, isMotionPhoto = isMotionPhoto)
         }
     }
 
@@ -366,6 +389,10 @@ private fun LoadFailedPlaceholder(modifier: Modifier = Modifier) {
         )
     }
 }
+
+/** 静态解码最多试几次、每次间隔多久：覆盖「文件刚写完还没 flush 完」的极短窗口。 */
+private const val DECODE_ATTEMPTS = 6
+private const val DECODE_RETRY_DELAY_MS = 120L
 
 /** 背板不透明度。Compose 的 Dialog 本身还会给 window 加一层 dim，这里不必给满。 */
 private const val BACKDROP_ALPHA = 0.92f
