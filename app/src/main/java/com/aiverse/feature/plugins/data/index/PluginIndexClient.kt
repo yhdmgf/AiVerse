@@ -2,10 +2,17 @@ package com.aiverse.feature.plugins.data.index
 
 import android.content.Context
 import com.aiverse.feature.plugins.data.PluginStoreSettingsRepository
+import com.aiverse.feature.plugins.domain.PluginManifestParser
 import com.aiverse.feature.plugins.domain.SemVer
 import dagger.hilt.android.qualifiers.ApplicationContext
+import java.io.DataInputStream
 import java.io.File
 import java.io.IOException
+import java.nio.charset.CharacterCodingException
+import java.time.Instant
+import java.time.OffsetDateTime
+import java.time.ZoneOffset
+import java.time.format.DateTimeParseException
 import java.util.concurrent.atomic.AtomicBoolean
 import okhttp3.Call
 import java.net.URI
@@ -20,7 +27,10 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonPrimitive
 import okhttp3.CacheControl
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
 
@@ -32,6 +42,23 @@ data class PluginIndexSnapshot(
     val stale: Boolean,
     val fetchedAt: Long
 )
+
+/**
+ * 商店热榜快照（`data/stats.json`，源自索引仓库的 `data` 分支）。
+ *
+ * [scores] 为插件 id → 近期热度（null 表示样本不足、不参与趋势位）；[repositories] 用于
+ * 核对条目与榜单登记的是同一个源码仓库，避免同名插件串榜；[periods] 是当天剩余时段的
+ * 推荐位名单，[recommendationPriorities] 是不带显式名单时的兜底排序依据。
+ */
+internal data class PluginStoreRanking(
+    val scores: Map<String, Double?>,
+    val generatedAt: Long,
+    val repositories: Map<String, String>,
+    val periods: List<PluginStoreRankingPeriod>,
+    val recommendationPriorities: Map<String, List<Long>>
+)
+
+internal data class PluginStoreRankingPeriod(val startsAt: Long, val recommendations: List<String>)
 
 data class PluginReleaseAsset(
     val version: String,
@@ -86,6 +113,7 @@ class PluginIndexClient @Inject constructor(
     private val cacheRoot = File(context.filesDir, "plugin-index-cache")
     private val logoCacheRoot = File(context.cacheDir, "plugin-store-icons")
     private val logoLocks = java.util.concurrent.ConcurrentHashMap<String, Mutex>()
+    private val storeRankingProbes = java.util.concurrent.ConcurrentHashMap<String, StoreRankingProbe>()
 
     private val hostAppVersion: SemVer? = runCatching {
         context.packageManager.getPackageInfo(context.packageName, 0).versionName?.let(SemVer::parse)
@@ -124,6 +152,66 @@ class PluginIndexClient @Inject constructor(
             val fallback = readCache(cached) ?: throw error
             PluginIndexSnapshot(fallback, stale = true, fetchedAt = cached.lastModified())
         }
+
+    /** 商店热榜：只读磁盘缓存（不联网），商店页先铺上次榜单再拉网络。 */
+    internal suspend fun readCachedStoreRanking(source: PluginIndexSource): PluginStoreRanking? =
+        withContext(Dispatchers.IO) {
+            val probe = storeRankingProbes[source.id]
+            if (probe?.missing == true) null else readStoreRankingCache(storeRankingCacheFile(source))
+        }
+
+    /**
+     * 商店热榜：按索引地址推导 `data/stats.json` 并拉取，返回可用榜单。
+     *
+     * 一小时内重复进商店不重复请求；404/410 视为「该仓库没有榜单」并记住，避免每次开页都打一次；
+     * 网络失败或校验不过时退回旧快照（72 小时内有效），保证热榜不会突然空掉。
+     */
+    internal suspend fun fetchStoreRanking(
+        source: PluginIndexSource,
+        forceRefresh: Boolean = false
+    ): PluginStoreRanking? = withContext(Dispatchers.IO) {
+        val url = storeRankingUrl(source.indexUrl) ?: return@withContext null
+        val file = storeRankingCacheFile(source)
+        val probe = storeRankingProbes.computeIfAbsent(source.id) { StoreRankingProbe() }
+        probe.lock.withLock {
+            val cached = if (probe.missing) null else readStoreRankingCache(file)
+            val now = System.currentTimeMillis()
+            val checkedRecently = now - probe.lastFailedAt in 0L until STORE_RANKING_REFRESH_MS
+            val cachedRecently = cached != null && now - file.lastModified() in 0L until STORE_RANKING_REFRESH_MS
+            if (!forceRefresh && (checkedRecently || cachedRecently)) return@withLock cached
+
+            val bytes = try {
+                getBytes(mirrorCandidates(url), MAX_INDEX_BYTES, noCache = forceRefresh)
+            } catch (e: HttpStatusException) {
+                if (e.statusCode == 404 || e.statusCode == 410) {
+                    file.delete()
+                    probe.missing = true
+                    probe.lastFailedAt = System.currentTimeMillis()
+                    return@withLock null
+                }
+                null
+            } catch (_: IOException) {
+                null
+            } catch (_: IllegalArgumentException) {
+                null
+            }
+            val ranking = bytes?.let(::parseStoreRanking)
+            if (bytes == null || ranking == null || (cached != null && ranking.generatedAt < cached.generatedAt)) {
+                probe.lastFailedAt = System.currentTimeMillis()
+                return@withLock cached?.takeIf {
+                    System.currentTimeMillis() - it.generatedAt <= STORE_RANKING_MAX_AGE_MS
+                }
+            }
+            probe.lastFailedAt = 0
+            try {
+                writeStoreRankingCache(file, bytes)
+                probe.missing = false
+            } catch (e: IOException) {
+                FileLogger.w(TAG, "写入插件商店排行缓存失败: ${source.id}", e)
+            }
+            ranking
+        }
+    }
 
     /** 商店图标：读本地缓存；[PluginLogoCacheEntry.isFresh] 为 false 时由调用方决定要不要刷新。 */
     suspend fun readPluginLogoCache(url: String): PluginLogoCacheEntry? = withContext(Dispatchers.IO) {
@@ -455,7 +543,7 @@ class PluginIndexClient @Inject constructor(
         expectZip: Boolean,
         onProgress: (downloaded: Long, total: Long) -> Unit
     ): ByteArray = call.execute().use { response ->
-            if (!response.isSuccessful) throw IOException("HTTP ${response.code}: $url")
+            if (!response.isSuccessful) throw HttpStatusException(response.code, url)
             val body = response.body ?: throw IOException("空响应: $url")
             val declared = body.contentLength()
             // declared == -1 表示长度未知（chunked，或 gzip 被 OkHttp 透明解压后长度不可知），
@@ -600,14 +688,217 @@ class PluginIndexClient @Inject constructor(
         val size: Long = 0
     )
 
+    /** 带状态码的 HTTP 失败：区分「这条来源根本没有该文件」与临时失败。 */
+    private class HttpStatusException(val statusCode: Int, url: String) : IOException("HTTP $statusCode: $url")
+
+    private class StoreRankingProbe {
+        val lock = Mutex()
+
+        @Volatile
+        var missing: Boolean = false
+        var lastFailedAt: Long = 0
+    }
+
+    @Serializable
+    private data class StoreRankingDocument(
+        @SerialName("schema_version") val schemaVersion: Int,
+        @SerialName("generated_at") val generatedAt: String,
+        val plugins: Map<String, StoreRankingEntry>,
+        val periods: List<StoreRankingPeriodDocument>
+    )
+
+    @Serializable
+    private data class StoreRankingPeriodDocument(
+        @SerialName("starts_at") val startsAt: String,
+        val recommendations: List<String>
+    )
+
+    @Serializable
+    private data class StoreRankingEntry(
+        val score: JsonPrimitive,
+        val repository: String,
+        val recommendation: List<JsonPrimitive>
+    )
+
     private fun rawUrl(owner: String, repo: String, path: String): String =
         "$GITHUB_RAW/$owner/$repo/$DEFAULT_BRANCH/$path"
 
-    private companion object {
+    /**
+     * 从索引地址推导同仓库的榜单地址：只有 `raw.githubusercontent.com/<owner>/<repo>/...`
+     * 与 `github.com/<owner>/<repo>/raw/...` 这两种形态能确定 owner/repo，其余（自建镜像、
+     * 用户自加来源）一律不猜。
+     */
+    private fun storeRankingUrl(indexUrl: String): String? {
+        val url = indexUrl.toHttpUrlOrNull() ?: return null
+        if (!url.isHttps || url.port != 443 || url.username.isNotEmpty() || url.password.isNotEmpty()) return null
+        val path = url.pathSegments
+        val rawFile = when (url.host) {
+            RAW_GITHUB_HOST -> path.size >= 4
+            "github.com" -> path.size >= 5 && path[2] == "raw"
+            else -> false
+        }
+        if (!rawFile || path.last().isBlank()) return null
+        val (owner, repo) = path
+        if (!GITHUB_OWNER.matches(owner) || !GITHUB_REPOSITORY.matches(repo)) return null
+        return "https://$RAW_GITHUB_HOST/$owner/$repo/$STORE_RANKING_PATH"
+    }
+
+    private fun storeRankingCacheFile(source: PluginIndexSource): File =
+        File(File(cacheRoot, source.id), STORE_RANKING_PATH)
+
+    private fun readStoreRankingCache(file: File): PluginStoreRanking? = try {
+        file.inputStream().use { input ->
+            val size = input.channel.size()
+            if (size !in 1L..MAX_INDEX_BYTES) return@use null
+            val bytes = ByteArray(size.toInt())
+            DataInputStream(input).readFully(bytes)
+            if (input.read() == -1) parseStoreRanking(bytes) else null
+        }
+    } catch (_: IOException) {
+        null
+    }
+
+    private fun writeStoreRankingCache(file: File, bytes: ByteArray) {
+        val dir = requireNotNull(file.parentFile)
+        dir.mkdirs()
+        val temp = File.createTempFile("${file.name}.", ".tmp", dir)
+        try {
+            temp.outputStream().use { output ->
+                output.write(bytes)
+                output.fd.sync()
+            }
+            if (!temp.renameTo(file)) throw IOException("无法替换插件商店排行缓存")
+        } finally {
+            temp.delete()
+        }
+    }
+
+    /**
+     * 解析并严格校验榜单：schema 版本、UTC 时间、时段数量与 6 小时边界、插件 id、
+     * 仓库形态、热度数值、推荐名单长度。任一不符都整体作废——宁可不显示热榜，
+     * 也不把错位的数据当成真榜。
+     */
+    private fun parseStoreRanking(bytes: ByteArray): PluginStoreRanking? {
+        val stats = try {
+            PluginIndexJson.decodeFromString<StoreRankingDocument>(
+                bytes.decodeToString(throwOnInvalidSequence = true)
+            )
+        } catch (_: IllegalArgumentException) {
+            return null
+        } catch (_: CharacterCodingException) {
+            return null
+        }
+        if (stats.schemaVersion != STORE_RANKING_SCHEMA_VERSION ||
+            stats.plugins.size > MAX_STORE_RANKING_ENTRIES
+        ) return null
+        val generatedAt = try {
+            OffsetDateTime.parse(stats.generatedAt)
+        } catch (_: DateTimeParseException) {
+            return null
+        }
+        if (generatedAt.offset != ZoneOffset.UTC) return null
+        val generatedInstant = generatedAt.toInstant()
+        val now = Instant.now()
+        if (generatedInstant > now.plusMillis(STORE_RANKING_CLOCK_SKEW_MS) ||
+            generatedInstant < now.minusMillis(STORE_RANKING_MAX_AGE_MS)
+        ) return null
+        val periods = parseStoreRankingPeriods(
+            stats.periods,
+            generatedInstant.epochSecond,
+            stats.plugins.keys
+        ) ?: return null
+        val scores = mutableMapOf<String, Double?>()
+        val repositories = mutableMapOf<String, String>()
+        val recommendationPriorities = mutableMapOf<String, List<Long>>()
+        for ((id, entry) in stats.plugins) {
+            if (!PluginManifestParser.isValidPluginId(id) || !GITHUB_REPOSITORY_KEY.matches(entry.repository) ||
+                entry.recommendation.size != periods.size
+            ) return null
+            val score = if (entry.score == JsonNull) null else {
+                if (entry.score.isString) return null
+                val number = entry.score.content.toDoubleOrNull() ?: return null
+                if (!number.isFinite() || number < 0.0) return null
+                number
+            }
+            scores[id] = score
+            repositories[id] = entry.repository
+            recommendationPriorities[id] = entry.recommendation.map { value ->
+                val content = value.content
+                val priority = content.toLongOrNull() ?: return null
+                if (value.isString ||
+                    priority !in -MAX_STORE_RECOMMENDATION_PRIORITY..MAX_STORE_RECOMMENDATION_PRIORITY ||
+                    (content != priority.toString() && content != "-0")
+                ) return null
+                priority
+            }
+        }
+        return PluginStoreRanking(
+            scores,
+            generatedInstant.toEpochMilli(),
+            repositories,
+            periods,
+            recommendationPriorities
+        )
+    }
+
+    /**
+     * 校验时段名单：生成时刻所在时段之前的名额不算（当天已过），因此条数必须正好等于
+     * 当天剩余时段数，且首段起点就是生成时刻所在时段，之后每段 +6 小时。
+     */
+    private fun parseStoreRankingPeriods(
+        periods: List<StoreRankingPeriodDocument>,
+        generatedAtSeconds: Long,
+        pluginIds: Set<String>
+    ): List<PluginStoreRankingPeriod>? {
+        val elapsedInDay = Math.floorMod(
+            generatedAtSeconds - STORE_RANKING_DAY_START_SECONDS,
+            STORE_RANKING_PERIOD_SECONDS * STORE_RANKING_PERIODS_PER_DAY
+        )
+        val elapsedPeriods = (elapsedInDay / STORE_RANKING_PERIOD_SECONDS).toInt()
+        if (periods.size != STORE_RANKING_PERIODS_PER_DAY - elapsedPeriods) return null
+        val firstStart = generatedAtSeconds - elapsedInDay % STORE_RANKING_PERIOD_SECONDS
+        return periods.mapIndexed { index, period ->
+            val start = try {
+                OffsetDateTime.parse(period.startsAt)
+            } catch (_: DateTimeParseException) {
+                return null
+            }
+            val ids = period.recommendations
+            if (start.offset != ZoneOffset.UTC || start.nano != 0 ||
+                start.toEpochSecond() != firstStart + index * STORE_RANKING_PERIOD_SECONDS ||
+                ids.size > MAX_STORE_RANKING_RECOMMENDATIONS ||
+                ids.toSet().size != ids.size || !pluginIds.containsAll(ids)
+            ) return null
+            PluginStoreRankingPeriod(start.toInstant().toEpochMilli(), ids)
+        }
+    }
+
+    internal companion object {
         const val GITHUB_API = "https://api.github.com"
         const val GITHUB_RAW = "https://raw.githubusercontent.com"
+        const val RAW_GITHUB_HOST = "raw.githubusercontent.com"
+        val GITHUB_OWNER = Regex("[A-Za-z0-9-]+")
+        val GITHUB_REPOSITORY = Regex("[A-Za-z0-9_.-]+")
+        val GITHUB_REPOSITORY_KEY = Regex("[a-z0-9_.-]+/[a-z0-9_.-]+")
         const val DEFAULT_BRANCH = "main"
         const val PACKAGES_DIR = "packages"
+
+        /** 榜单在索引仓库的路径：发布在 `data` 分支，与索引同 owner/repo。 */
+        private const val STORE_RANKING_PATH = "data/stats.json"
+        private const val STORE_RANKING_SCHEMA_VERSION = 3
+        private const val STORE_RANKING_REFRESH_MS = 60L * 60 * 1000
+        private const val STORE_RANKING_MAX_AGE_MS = 72L * 60 * 60 * 1000
+        private const val STORE_RANKING_CLOCK_SKEW_MS = 5L * 60 * 1000
+
+        /** 榜单时段以 UTC 20:00（北京 04:00）为一天起点，每 6 小时一段、共 4 段。 */
+        private const val STORE_RANKING_DAY_START_SECONDS = 20L * 60 * 60
+        private const val STORE_RANKING_PERIOD_SECONDS = 6L * 60 * 60
+        private const val STORE_RANKING_PERIODS_PER_DAY = 4
+        private const val MAX_STORE_RANKING_RECOMMENDATIONS = 4
+        private const val MAX_STORE_RECOMMENDATION_PRIORITY = 1_000_000_000L
+
+        /** 排行覆盖完整官方索引，因此与索引的插件数量上限一致。 */
+        private const val MAX_STORE_RANKING_ENTRIES = 5_000
 
         /** 进度回调节流间隔，与 ApkDownloader 保持一致。 */
         const val PROGRESS_INTERVAL_MS = 100L

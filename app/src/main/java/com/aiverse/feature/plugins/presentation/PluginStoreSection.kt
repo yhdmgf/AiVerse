@@ -50,13 +50,18 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import com.aiverse.R
 import com.aiverse.core.theme.LocalUIDensityTokens
 import com.aiverse.core.theme.Radius
 import com.aiverse.core.theme.Spacing
 import com.aiverse.core.theme.semanticColors
 import com.aiverse.core.ui.listBottomContentPadding
+import com.aiverse.feature.plugins.data.index.PluginStoreRankSlot
+import com.aiverse.feature.plugins.data.index.nextPluginStorePeriod
 import com.aiverse.feature.plugins.domain.PluginManifestParser
 import com.aiverse.feature.settings.presentation.component.LazyGroupItem
 import com.aiverse.feature.settings.presentation.component.McpPill
@@ -85,6 +90,8 @@ import java.io.ByteArrayOutputStream
 import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 
 /**
  * 插件商店列表：按来源拉取索引，支持下拉刷新、搜索，点击进入独立详情页。
@@ -105,6 +112,32 @@ internal fun PluginStoreSection(
     val context = LocalContext.current
     val languageTag = currentLanguageTag()
     var searchQuery by rememberSaveable { mutableStateOf("") }
+    // 「全部 / 热榜」切换：热榜按当天时段轮换，切到热榜时才开定时器。
+    var trendingOnly by rememberSaveable { mutableStateOf(false) }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(trendingOnly, viewModel, lifecycle) {
+        if (trendingOnly) {
+            lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                while (isActive) {
+                    viewModel.onTrendingPeriodChanged()
+                    val now = System.currentTimeMillis()
+                    delay(nextPluginStorePeriod(now) - now)
+                }
+            }
+        }
+    }
+    val visibleItems = remember(state.items, state.trendingEntries, trendingOnly) {
+        if (trendingOnly) state.trendingItems else state.items
+    }
+    val trendingSlots = remember(trendingOnly, state.trendingEntries) {
+        if (trendingOnly) {
+            state.trendingEntries.mapNotNull { entry ->
+                entry.slot?.let { entry.itemKey to it }
+            }.toMap()
+        } else {
+            emptyMap()
+        }
+    }
 
     LaunchedEffect(state.preview) {
         state.preview?.let { preview ->
@@ -123,12 +156,12 @@ internal fun PluginStoreSection(
         }
     }
 
-    val filteredItems = remember(state.items, searchQuery, languageTag) {
+    val filteredItems = remember(visibleItems, searchQuery, languageTag) {
         val query = searchQuery.trim().lowercase()
         if (query.isEmpty()) {
-            state.items
+            visibleItems
         } else {
-            state.items.filter { item ->
+            visibleItems.filter { item ->
                 item.plugin.name.resolve(languageTag).lowercase().contains(query) ||
                     item.plugin.id.lowercase().contains(query) ||
                     item.plugin.author.lowercase().contains(query) ||
@@ -188,6 +221,23 @@ internal fun PluginStoreSection(
                     )
                 }
                 else -> {
+                    item(key = "store-mode", contentType = "mode") {
+                        Row(
+                            modifier = Modifier.padding(bottom = Spacing.xs),
+                            horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
+                        ) {
+                            StoreModeChip(
+                                text = stringResource(R.string.plugins_store_tag_all),
+                                selected = !trendingOnly,
+                                onClick = { trendingOnly = false }
+                            )
+                            StoreModeChip(
+                                text = stringResource(R.string.plugins_store_tag_trending),
+                                selected = trendingOnly,
+                                onClick = { trendingOnly = true }
+                            )
+                        }
+                    }
                     if (state.items.size >= 3) {
                         item(key = "search", contentType = "search") {
                             ModelSearchField(
@@ -200,18 +250,40 @@ internal fun PluginStoreSection(
                     }
                     if (filteredItems.isEmpty()) {
                         item(key = "search-empty", contentType = "empty") {
-                            // PluginSearchEmptyState 由同包 PluginsSection.kt 提供。
-                            PluginSearchEmptyState()
+                            when {
+                                // 搜索无结果、或热榜里有候选只是被搜索词筛空：沿用搜不到的空态。
+                                !trendingOnly || visibleItems.isNotEmpty() -> PluginSearchEmptyState()
+                                state.trendingLoading -> Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(vertical = t.scale(32)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(t.scale(28)),
+                                        strokeWidth = t.scale(2)
+                                    )
+                                }
+                                else -> SettingsEmptyState(
+                                    icon = FeatherIcons.ShoppingBag,
+                                    title = stringResource(R.string.plugins_store_trending_empty_title),
+                                    hint = stringResource(R.string.plugins_store_trending_empty_hint),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = Spacing.xl, vertical = t.scale(48))
+                                )
+                            }
                         }
                     } else {
                         itemsIndexed(
                             items = filteredItems,
                             key = { _, item -> "${item.source.id}:${item.plugin.id}" },
                             contentType = { _, _ -> "store-row" }
-                        ) { index, item ->
+                        ) { _, item ->
                             LazyGroupItem {
                                 StorePluginRow(
                                     item = item,
+                                    rankSlot = trendingSlots[item.storeItemKey()],
                                     languageTag = languageTag,
                                     onClick = { onOpenDetail(item) }
                                 )
@@ -238,6 +310,47 @@ internal fun pluginVersionText(version: String?): String =
  * 商店卡片右上角官方/非官方角标。
  * 官方插件显示蓝色「官方」标签，非官方显示警示色「非官方」标签。
  */
+/** 「全部 / 热榜」切换 chip：选中态用主色容器，未选中用中性底色。 */
+@Composable
+private fun StoreModeChip(text: String, selected: Boolean, onClick: () -> Unit) {
+    val t = LocalUIDensityTokens.current
+    Text(
+        text = text,
+        style = MaterialTheme.typography.labelLarge,
+        color = if (selected) {
+            MaterialTheme.colorScheme.onPrimaryContainer
+        } else {
+            MaterialTheme.colorScheme.onSurfaceVariant
+        },
+        modifier = Modifier
+            .background(
+                color = if (selected) {
+                    MaterialTheme.colorScheme.primaryContainer
+                } else {
+                    MaterialTheme.colorScheme.surfaceVariant
+                },
+                shape = RoundedCornerShape(percent = 50)
+            )
+            .clickable(onClick = onClick)
+            .padding(horizontal = t.scale(14), vertical = t.scale(6))
+    )
+}
+
+/** 热榜徽标：趋势位用主色容器，推荐位用次色容器，与「官方」徽标同一版式。 */
+@Composable
+private fun RankBadge(
+    text: String,
+    background: androidx.compose.ui.graphics.Color,
+    foreground: androidx.compose.ui.graphics.Color
+) {
+    McpPill(
+        text = text,
+        textColor = foreground,
+        backgroundColor = background,
+        modifier = Modifier.padding(start = Spacing.xs)
+    )
+}
+
 @Composable
 private fun OfficialBadge(official: Boolean) {
     McpPill(
@@ -259,7 +372,12 @@ private fun OfficialBadge(official: Boolean) {
 }
 
 @Composable
-private fun StorePluginRow(item: PluginStoreItem, languageTag: String, onClick: () -> Unit) {
+private fun StorePluginRow(
+    item: PluginStoreItem,
+    rankSlot: PluginStoreRankSlot?,
+    languageTag: String,
+    onClick: () -> Unit
+) {
     val t = LocalUIDensityTokens.current
     Box(modifier = Modifier.fillMaxWidth()) {
         Row(
@@ -290,13 +408,29 @@ private fun StorePluginRow(item: PluginStoreItem, languageTag: String, onClick: 
             Spacer(modifier = Modifier.width(Spacing.md))
 
             Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = item.plugin.name.resolve(languageTag),
-                    style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = item.plugin.name.resolve(languageTag),
+                        style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false)
+                    )
+                    when (rankSlot) {
+                        PluginStoreRankSlot.TREND -> RankBadge(
+                            text = stringResource(R.string.plugins_store_badge_trend),
+                            background = MaterialTheme.colorScheme.primaryContainer,
+                            foreground = MaterialTheme.colorScheme.onPrimaryContainer
+                        )
+                        PluginStoreRankSlot.RECOMMENDATION -> RankBadge(
+                            text = stringResource(R.string.plugins_store_badge_recommendation),
+                            background = MaterialTheme.colorScheme.secondaryContainer,
+                            foreground = MaterialTheme.colorScheme.onSecondaryContainer
+                        )
+                        null -> Unit
+                    }
+                }
                 Spacer(modifier = Modifier.height(t.scale(6)))
                 Text(
                     text = item.plugin.description.resolve(languageTag),

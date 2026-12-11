@@ -11,6 +11,7 @@ import java.security.MessageDigest
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.Serializable
@@ -49,9 +50,7 @@ data class PluginIndexSource(
     /** 来源简介，仅用于设置列表的副标题展示，可空。 */
     val description: String? = null,
     val lastFetchedAt: Long = 0
-) {
-    val rootUrl: String get() = indexUrl.substringBeforeLast('/') + "/"
-}
+)
 
 object PluginIndexDefaults {
     const val OFFICIAL_URL = "https://raw.githubusercontent.com/yhdmgf/aiverserules/main/index.json"
@@ -149,7 +148,7 @@ class PluginIndexSourceRepository @Inject constructor(
                 .map { it.toModel() }
                 .forEach(::add)
         }
-    }
+    }.distinctUntilChanged()
 
     /**
      * 追加一个自定义来源到列表尾部。

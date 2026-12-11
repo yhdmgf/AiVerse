@@ -590,6 +590,12 @@
     <string name="plugins_group_builtin">Built-in</string>
     <string name="plugins_group_custom">Custom</string>
     <string name="plugins_store_badge_unofficial">Unofficial</string>
+    <string name="plugins_store_tag_all">All</string>
+    <string name="plugins_store_tag_trending">Trending</string>
+    <string name="plugins_store_badge_trend">Trend</string>
+    <string name="plugins_store_badge_recommendation">Recommended</string>
+    <string name="plugins_store_trending_empty_title">No trending data yet</string>
+    <string name="plugins_store_trending_empty_hint">Pull to refresh, or switch back to All to browse plugins.</string>
 
     <!-- 非官方插件安装确认（对齐 AiCode 三步提示，第三步改为阅读 3 秒） -->
     <string name="plugins_unofficial_install_title">Install %1$s</string>

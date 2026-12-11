@@ -13,6 +13,11 @@ import com.aiverse.feature.plugins.data.index.PluginIndexPlugin
 import com.aiverse.feature.plugins.data.index.PluginIndexSource
 import com.aiverse.feature.plugins.data.index.PluginOfficialRepositories
 import com.aiverse.feature.plugins.data.index.PluginIndexSourceRepository
+import com.aiverse.feature.plugins.data.index.PluginStoreRankSlot
+import com.aiverse.feature.plugins.data.index.PluginStoreRanking
+import com.aiverse.feature.plugins.data.index.periodIndexAt
+import com.aiverse.feature.plugins.data.index.pluginStorePeriodStart
+import com.aiverse.feature.plugins.data.index.rankPluginStore
 import com.aiverse.feature.plugins.data.PluginSectionPrefsRepository
 import com.aiverse.feature.plugins.domain.PluginError
 import com.aiverse.feature.plugins.domain.PluginErrorCode
@@ -25,9 +30,15 @@ import com.aiverse.feature.plugins.domain.PluginUpdateLogic
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
+import java.io.IOException
 import javax.inject.Inject
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -53,13 +64,73 @@ data class PluginStoreItem(
     val official: Boolean
 )
 
+/** 条目的稳定标识：同一插件出现在多个来源时按来源区分。 */
+internal fun PluginStoreItem.storeItemKey(): String = "${source.id}:${plugin.id}"
+
+/** 索引里的仓库地址写法不一（带协议/大小写/末尾斜杠），比对前统一成 `owner/repo`。 */
+private fun normalizeRepositoryKey(repository: String): String = repository.trim()
+    .removePrefix("https://github.com/")
+    .removePrefix("http://github.com/")
+    .removeSuffix("/")
+    .removeSuffix(".git")
+    .lowercase()
+
+/** 该条目登记的仓库是否就是榜单里同一个插件的仓库；不同仓库的同名插件不串榜。 */
+private fun PluginStoreItem.matchesStoreRanking(ranking: PluginStoreRanking): Boolean {
+    if (plugin.id !in ranking.scores) return false
+    val repository = ranking.repositories.getValue(plugin.id)
+    return repository.equals(normalizeRepositoryKey(plugin.repository), ignoreCase = true)
+}
+
+internal fun rankedStoreCatalog(
+    items: List<PluginStoreItem>,
+    rankings: Map<String, PluginStoreRanking>
+): List<PluginStoreItem> = items.distinctBy { it.plugin.id }.filter { item ->
+    val ranking = rankings[item.source.id] ?: return@filter false
+    item.matchesStoreRanking(ranking)
+}
+
+/** 热榜里的一条：条目 key + 它在榜单上的位置（趋势位 / 推荐位），无徽标为 null。 */
+data class PluginStoreTrendingEntry internal constructor(
+    val itemKey: String,
+    internal val slot: PluginStoreRankSlot? = null
+)
+
 /**
- * 一条待确认的在线安装：预览结果 + 在线来源 + 需要使用者核对的源码仓库。
- *
- * TODO(P3a): [preview] 的 [com.aiverse.feature.plugins.domain.PluginPreview] 字段结构
- * （token / manifest / content / installedVersion / installedSourceId / installedRepository /
- * installedOfficial）沿用 AiVerse 领域层。
+ * 计算当前时段的热榜顺序：前 10 个名额里 6 个趋势位、4 个推荐位（插在第 3/5/7/9），
+ * 其余插件按热度依次排在后面；条目总数不超过 10 时不设推荐位。
  */
+internal fun computeTrendingEntries(
+    items: List<PluginStoreItem>,
+    rankings: Map<String, PluginStoreRanking>,
+    now: Long
+): List<PluginStoreTrendingEntry> {
+    if (rankings.isEmpty()) return emptyList()
+    val catalog = rankedStoreCatalog(items, rankings)
+    if (catalog.isEmpty()) return emptyList()
+    val sourceIds = catalog.map { it.source.id }.distinct()
+    val activePeriods = sourceIds.associateWith { rankings.getValue(it).periodIndexAt(now) }
+    val recommendations = sourceIds.singleOrNull()?.let { sourceId ->
+        rankings.getValue(sourceId).periods.getOrNull(activePeriods.getValue(sourceId))?.recommendations
+    }
+    val scores = mutableMapOf<String, Double?>()
+    val priorities = mutableMapOf<String, Long>()
+    val itemKeys = mutableMapOf<String, String>()
+    catalog.forEach { item ->
+        val id = item.plugin.id
+        val source = item.source.id
+        val ranking = rankings.getValue(source)
+        val period = activePeriods.getValue(source)
+        itemKeys[id] = item.storeItemKey()
+        scores[id] = ranking.scores.getValue(id)
+        if (period >= 0) priorities[id] = ranking.recommendationPriorities.getValue(id)[period]
+    }
+    return rankPluginStore(scores, priorities, recommendations).map { entry ->
+        PluginStoreTrendingEntry(itemKeys.getValue(entry.pluginId), entry.slot)
+    }
+}
+
+/** 一条待确认的在线安装：预览结果 + 在线来源 + 需要使用者核对的源码仓库。 */
 data class PluginStorePreview(
     val preview: PluginPreview,
     val origin: PluginInstallOrigin,
@@ -90,6 +161,10 @@ data class PluginStoreUiState(
     val refreshing: Boolean = false,
     val sources: List<PluginIndexSource> = emptyList(),
     val items: List<PluginStoreItem> = emptyList(),
+    /** 热榜顺序（条目 key + 趋势/推荐位），由 [computeTrendingEntries] 按当前时段算出。 */
+    val trendingEntries: List<PluginStoreTrendingEntry> = emptyList(),
+    /** 榜单还在拉取：热榜页据此显示转圈而不是「暂无热榜」空态。 */
+    val trendingLoading: Boolean = false,
     /** 每个已安装插件可用的最高版本更新条目；供已安装页展示「可更新」。 */
     val updatesByPluginId: Map<String, PluginStoreItem> = emptyMap(),
     val error: PluginStoreError? = null,
@@ -109,7 +184,15 @@ data class PluginStoreUiState(
     val builtinExpanded: Boolean = true,
     /** 自定义插件分组展开状态（持久化，默认展开）。 */
     val customExpanded: Boolean = true
-)
+) {
+    /** 热榜条目对应的商店条目（按 [PluginStoreTrendingEntry.itemKey] 关联，缺条目自动跳过）。 */
+    val trendingItems: List<PluginStoreItem>
+        get() {
+            if (trendingEntries.isEmpty()) return emptyList()
+            val byKey = items.associateBy { it.storeItemKey() }
+            return trendingEntries.mapNotNull { byKey[it.itemKey] }
+        }
+}
 
 /**
  * 插件商店：按来源顺序拉取索引、聚合条目，并负责下载与预览。
@@ -142,7 +225,12 @@ class PluginStoreViewModel @Inject constructor(
     private var loadedKey: List<String>? = null
     /** 本次进程/页面生命周期内是否已经自动刷过一次索引；手动刷新不受它限制。 */
     private var autoRefreshedOnce = false
-    private var loadToken = 0
+    /** 榜单按来源缓存在内存：换时段重算热榜时先用它，避免每次切 chip 都联网。 */
+    private var rankingsBySource: Map<String, PluginStoreRanking> = emptyMap()
+    /** 本时段是否已经探测过榜单；同一时段内不重复打网络。 */
+    private var lastRankingProbePeriod: Long? = null
+    /** 进行中的索引加载；重进/刷新时取消上一轮，避免旧结果回写。 */
+    private var loadJob: Job? = null
     /** 正在进行的安装/下载协程；取消时连同下载 Call 一起断掉。 */
     private var installJob: Job? = null
     /** 用户取消后，各分支的异常不再转成错误提示。 */
@@ -217,6 +305,32 @@ class PluginStoreViewModel @Inject constructor(
     }
 
     /**
+     * 热榜切到新时段（或切进热榜页）时调用：先用内存里的榜单重算顺序，
+     * 同一时段只探测一次网络；不同时段则静默拉一次新榜单。
+     */
+    fun onTrendingPeriodChanged() {
+        val now = System.currentTimeMillis()
+        _state.update {
+            it.copy(trendingEntries = computeTrendingEntries(it.items, rankingsBySource, now))
+        }
+        if (loadJob?.isActive == true || lastRankingProbePeriod == pluginStorePeriodStart(now)) return
+        val sources = _state.value.sources.filter { it.enabled }
+        if (sources.isEmpty()) return
+        _state.update { it.copy(trendingLoading = true) }
+        loadJob = viewModelScope.launch(Dispatchers.IO) {
+            val rankings = fetchStoreRankings(sources, force = false)
+            currentCoroutineContext().ensureActive()
+            rankingsBySource = rankings
+            _state.update {
+                it.copy(
+                    trendingEntries = computeTrendingEntries(it.items, rankings, System.currentTimeMillis()),
+                    trendingLoading = false
+                )
+            }
+        }
+    }
+
+    /**
      * 本次进入插件页只自动刷一次索引。
      *
      * 返回插件详情、在已安装/商店之间来回切 tab 都会重新触发进入事件，
@@ -224,55 +338,65 @@ class PluginStoreViewModel @Inject constructor(
      * 之后要更新交给下拉刷新（[refresh]）。
      */
     fun onStoreOpened() {
-        if (_state.value.loading) return
+        if (loadJob?.isActive == true) return
         if (autoRefreshedOnce) return
         autoRefreshedOnce = true
         refresh()
     }
 
-    /** 按来源顺序先铺磁盘缓存（不联网），再依次拉取网络索引并叠加结果。 */
+    /**
+     * 按来源顺序先铺磁盘缓存（不联网），再依次拉取网络索引并叠加结果。
+     *
+     * 榜单与索引并行拉：索引先到时热榜保持转圈，榜单回来后再补一次；
+     * 每次发布条目都用当时的安装状态重算「可更新」，不会因为并行而漏掉。
+     */
     private fun loadAll(force: Boolean) {
         val sources = _state.value.sources.filter { it.enabled }
         if (sources.isEmpty()) return
-        val token = ++loadToken
-        _state.update { it.copy(loading = true, refreshing = it.items.isNotEmpty(), error = null) }
-        viewModelScope.launch(Dispatchers.IO) {
-            val installed = manager.plugins.value.associate { it.id to it.record.version }
+        loadJob?.cancel()
+        _state.update {
+            it.copy(
+                loading = true,
+                refreshing = it.items.isNotEmpty(),
+                trendingLoading = true,
+                error = null
+            )
+        }
+        loadJob = viewModelScope.launch(Dispatchers.IO) {
             val previous = _state.value.items.groupBy { it.source.id }
             // 第一段：磁盘缓存（含上次成功结果的兜底），立刻可见，此时仍标 refreshing。
             val cachedItems = mutableListOf<PluginStoreItem>()
+            val cachedRankings = mutableMapOf<String, PluginStoreRanking>()
             sources.forEach { source ->
-                if (token != loadToken) return@launch
                 val cached = runCatching { client.readCachedIndex(source) }.getOrNull()
                 cachedItems += if (cached != null) {
-                    storeItems(source, cached.index.plugins, installed)
+                    storeItems(source, cached.index.plugins)
                 } else {
                     previous[source.id].orEmpty()
                 }
+                runCatching { client.readCachedStoreRanking(source) }.getOrNull()
+                    ?.let { cachedRankings[source.id] = it }
             }
-            if (token != loadToken) return@launch
-            _state.update {
-                it.copy(
-                    items = cachedItems,
-                    updatesByPluginId = updatesOf(cachedItems),
-                    refreshing = cachedItems.isNotEmpty()
-                )
+            currentCoroutineContext().ensureActive()
+            rankingsBySource = cachedRankings
+            val cachedTrending =
+                computeTrendingEntries(cachedItems, cachedRankings, System.currentTimeMillis())
+            publishStoreItems(cachedItems) {
+                it.copy(refreshing = cachedItems.isNotEmpty(), trendingEntries = cachedTrending)
             }
             val cachedBySource = cachedItems.groupBy { it.source.id }
+            val rankingsRequest = async { fetchStoreRankings(sources, force) }
 
             // 第二段：网络索引，成功则替换该来源条目，失败沿用缓存。
             val items = mutableListOf<PluginStoreItem>()
             var firstError: PluginStoreError? = null
             var failureCount = 0
             sources.forEach { source ->
-                val result = runCatching { client.fetchIndex(source, forceRefresh = force) }
-                if (token != loadToken) return@launch
-                result.onSuccess { snapshot ->
-                    items += storeItems(source, snapshot.index.plugins, installed)
-                    if (!snapshot.stale) {
-                        sourceRepository.markFetched(source.id, snapshot.fetchedAt)
-                    }
-                }.onFailure { e ->
+                val snapshot = try {
+                    client.fetchIndex(source, forceRefresh = force)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
                     FileLogger.w(TAG, "读取插件索引失败: ${source.id}", e)
                     failureCount++
                     if (firstError == null) {
@@ -286,34 +410,89 @@ class PluginStoreViewModel @Inject constructor(
                         )
                     }
                     items += cachedBySource[source.id].orEmpty()
+                    return@forEach
+                }
+                items += storeItems(source, snapshot.index.plugins)
+                if (!snapshot.stale) {
+                    try {
+                        sourceRepository.markFetched(source.id, snapshot.fetchedAt)
+                    } catch (e: IOException) {
+                        FileLogger.w(TAG, "无法保存插件索引刷新时间: ${source.id}", e)
+                    }
                 }
             }
-            _state.update {
+            // 榜单通常比索引快；没等到就先显示缓存榜，稍后补齐。
+            val rankingsReady = rankingsRequest.isCompleted
+            val firstRankings = if (rankingsReady) rankingsRequest.await() else cachedRankings
+            currentCoroutineContext().ensureActive()
+            rankingsBySource = firstRankings
+            val firstTrending =
+                computeTrendingEntries(items, firstRankings, System.currentTimeMillis())
+            publishStoreItems(items) {
                 it.copy(
                     loading = false,
                     refreshing = false,
-                    items = items,
-                    updatesByPluginId = updatesOf(items),
+                    trendingEntries = firstTrending,
+                    trendingLoading = !rankingsReady,
                     error = firstError
                 )
             }
             if (force || failureCount > 0) {
                 _refreshResult.tryEmit(failureCount)
             }
+
+            val rankings = rankingsRequest.await()
+            if (!rankingsReady) {
+                currentCoroutineContext().ensureActive()
+                rankingsBySource = rankings
+                val trendingEntries =
+                    computeTrendingEntries(items, rankings, System.currentTimeMillis())
+                _state.update { it.copy(trendingEntries = trendingEntries, trendingLoading = false) }
+            }
+        }
+    }
+
+    /** 并行拉各来源的榜单；拉不到（没有 stats.json / 校验不过）的来源直接缺席。 */
+    private suspend fun fetchStoreRankings(
+        sources: List<PluginIndexSource>,
+        force: Boolean
+    ): Map<String, PluginStoreRanking> = coroutineScope {
+        lastRankingProbePeriod = pluginStorePeriodStart(System.currentTimeMillis())
+        val requests = sources.associate { source ->
+            source.id to async { client.fetchStoreRanking(source, forceRefresh = force) }
+        }
+        buildMap {
+            requests.forEach { (sourceId, request) -> request.await()?.let { put(sourceId, it) } }
+        }
+    }
+
+    /**
+     * 发布一批条目：用「当下」的安装状态补齐 installedVersion / updateAvailable，
+     * 再交给 [updateState] 追加本轮特有的状态。索引与榜单并行时靠它保证口径统一。
+     */
+    private fun publishStoreItems(
+        items: List<PluginStoreItem>,
+        updateState: (PluginStoreUiState) -> PluginStoreUiState = { it }
+    ) {
+        _state.update { current ->
+            val installed = manager.plugins.value.associate { it.id to it.record.version }
+            val updated = items.map { item ->
+                val version = installed[item.plugin.id]
+                item.copy(installedVersion = version, updateAvailable = isNewer(item.plugin.version, version))
+            }
+            updateState(current).copy(items = updated, updatesByPluginId = updatesOf(updated))
         }
     }
 
     private fun storeItems(
         source: PluginIndexSource,
-        plugins: List<PluginIndexPlugin>,
-        installed: Map<String, String>
+        plugins: List<PluginIndexPlugin>
     ): List<PluginStoreItem> = plugins.map { plugin ->
-        val installedVersion = installed[plugin.id]
         PluginStoreItem(
             plugin = plugin,
             source = source,
-            installedVersion = installedVersion,
-            updateAvailable = isNewer(plugin.version, installedVersion),
+            installedVersion = null,
+            updateAvailable = false,
             compatible = client.isCompatible(plugin),
             official = PluginOfficialRepositories.isOfficialAuthor(plugin.author)
         )

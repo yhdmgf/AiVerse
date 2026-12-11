@@ -590,6 +590,12 @@
     <string name="plugins_group_builtin">内置插件</string>
     <string name="plugins_group_custom">自定义插件</string>
     <string name="plugins_store_badge_unofficial">非官方</string>
+    <string name="plugins_store_tag_all">全部</string>
+    <string name="plugins_store_tag_trending">热榜</string>
+    <string name="plugins_store_badge_trend">趋势</string>
+    <string name="plugins_store_badge_recommendation">推荐</string>
+    <string name="plugins_store_trending_empty_title">暂无热榜数据</string>
+    <string name="plugins_store_trending_empty_hint">下拉刷新，或切回「全部」浏览插件。</string>
 
     <!-- 非官方插件安装确认（对齐 AiCode 三步提示，第三步改为阅读 3 秒） -->
     <string name="plugins_unofficial_install_title">安装 %1$s</string>
