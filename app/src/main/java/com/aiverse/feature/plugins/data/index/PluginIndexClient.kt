@@ -133,6 +133,15 @@ class PluginIndexClient @Inject constructor(
         .cache(null)
         .build()
 
+    // 详情页指标（星标/安装量）单独一份超时更短的客户端：3 秒拿不到就按「—」处理，
+    // 不能像插件包那样等 30 秒，否则详情页一直在转圈。
+    private val statsHttp = client.newBuilder()
+        .connectTimeout(3, java.util.concurrent.TimeUnit.SECONDS)
+        .readTimeout(3, java.util.concurrent.TimeUnit.SECONDS)
+        .callTimeout(3, java.util.concurrent.TimeUnit.SECONDS)
+        .cache(null)
+        .build()
+
     // 下载可取消：OkHttp 的阻塞读不响应协程取消，只能由调用方显式置位并 cancel 当前 Call。
     private val downloadCancelled = AtomicBoolean(false)
     @Volatile private var activeDownloadCall: Call? = null
@@ -286,12 +295,11 @@ class PluginIndexClient @Inject constructor(
         listOf(url) + mirrorCandidates(url).filter { it != url }
 
     private suspend fun mirrorCandidates(url: String): List<String> {
+        // 只认用户在「插件商店设置」里填的镜像：填了就先走它、失败再直连；没填就直连。
+        // 不再内置第二备用镜像——多一次转发就多 1–2 秒，还会盖掉用户自己的选择。
         val mirror = storeSettingsRepository.downloadMirror.first()
         val prefix = PluginStoreSettingsRepository.mirrorPrefix(mirror) ?: return listOf(url)
-        val altPrefix = PluginStoreSettingsRepository.mirrorPrefix(
-            PluginStoreSettingsRepository.ALT_DOWNLOAD_MIRROR
-        )!!
-        return listOf("$prefix/$url", "$altPrefix/$url", url)
+        return listOf("$prefix/$url", url)
     }
 
     /**
@@ -463,11 +471,15 @@ class PluginIndexClient @Inject constructor(
                 // 两个接口并发跑，且优先直连 GitHub：镜像代理要多一次握手转发，详情页等不起。
                 val (info, releases) = coroutineScope {
                     val repoInfo = async {
-                        apiGet<GitHubRepo>(directFirst("$GITHUB_API/repos/$owner/$repo"))
+                        apiGet<GitHubRepo>(
+                            directFirst("$GITHUB_API/repos/$owner/$repo"),
+                            statsHttp
+                        )
                     }
                     val releaseList = async {
                         apiGet<List<GitHubRelease>>(
-                            directFirst("$GITHUB_API/repos/$owner/$repo/releases?per_page=$MAX_RELEASES")
+                            directFirst("$GITHUB_API/repos/$owner/$repo/releases?per_page=$MAX_RELEASES"),
+                            statsHttp
                         )
                     }
                     repoInfo.await() to releaseList.await()
@@ -605,7 +617,10 @@ class PluginIndexClient @Inject constructor(
     private inline fun <reified T> apiGet(url: String): T = apiGet(listOf(url))
 
     /** 按顺序尝试多个地址（镜像优先，直连兜底），全部失败抛最后一个地址的异常。 */
-    private inline fun <reified T> apiGet(urls: List<String>): T {
+    private inline fun <reified T> apiGet(
+        urls: List<String>,
+        client: OkHttpClient = http
+    ): T {
         require(urls.isNotEmpty())
         var lastError: IOException? = null
         for (url in urls) {
@@ -616,7 +631,7 @@ class PluginIndexClient @Inject constructor(
                 .header("X-GitHub-Api-Version", "2022-11-28")
                 .build()
             try {
-                http.newCall(request).execute().use { response ->
+                client.newCall(request).execute().use { response ->
                     if (!response.isSuccessful) {
                         throw NoMatchingReleaseException("GitHub 请求失败: HTTP ${response.code}")
                     }
