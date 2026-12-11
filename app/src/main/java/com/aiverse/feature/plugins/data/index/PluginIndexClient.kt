@@ -127,19 +127,16 @@ class PluginIndexClient @Inject constructor(
 ) {
     private val http = client.newBuilder()
         .connectTimeout(15, java.util.concurrent.TimeUnit.SECONDS)
-        // 不设 callTimeout 总超时：插件包可达 6MB 以上，国内慢网下持续有数据流就不该被一刀切中断；
-        // 停滞由 readTimeout 判定。与 ApkDownloader 的超时约定保持一致。
         .readTimeout(30, java.util.concurrent.TimeUnit.SECONDS)
+        // 与上游 AiCode 一致：单次 API 调用最多 60 秒（慢镜像下一次 release 列表能拉到 50 秒以上）。
+        .callTimeout(60, java.util.concurrent.TimeUnit.SECONDS)
         .cache(null)
         .build()
 
-    // 详情页指标（星标/安装量）单独一份超时更短的客户端：3 秒拿不到就按「—」处理，
-    // 不能像插件包那样等 30 秒，否则详情页一直在转圈。
-    private val statsHttp = client.newBuilder()
-        .connectTimeout(3, java.util.concurrent.TimeUnit.SECONDS)
-        .readTimeout(3, java.util.concurrent.TimeUnit.SECONDS)
-        .callTimeout(3, java.util.concurrent.TimeUnit.SECONDS)
-        .cache(null)
+    // 插件包下载单独一份：不设 callTimeout（可到 6MB 以上，慢网下持续有数据就不打断），
+    // 停滞交给 readTimeout。与上游 AiCode 的 downloadHttp 一致。
+    private val downloadHttp = http.newBuilder()
+        .callTimeout(0, java.util.concurrent.TimeUnit.MILLISECONDS)
         .build()
 
     // 下载可取消：OkHttp 的阻塞读不响应协程取消，只能由调用方显式置位并 cancel 当前 Call。
@@ -471,15 +468,11 @@ class PluginIndexClient @Inject constructor(
                 // 两个接口并发跑，且优先直连 GitHub：镜像代理要多一次握手转发，详情页等不起。
                 val (info, releases) = coroutineScope {
                     val repoInfo = async {
-                        apiGet<GitHubRepo>(
-                            directFirst("$GITHUB_API/repos/$owner/$repo"),
-                            statsHttp
-                        )
+                        apiGet<GitHubRepo>(directFirst("$GITHUB_API/repos/$owner/$repo"))
                     }
                     val releaseList = async {
                         apiGet<List<GitHubRelease>>(
-                            directFirst("$GITHUB_API/repos/$owner/$repo/releases?per_page=$MAX_RELEASES"),
-                            statsHttp
+                            directFirst("$GITHUB_API/repos/$owner/$repo/releases?per_page=$MAX_RELEASES")
                         )
                     }
                     repoInfo.await() to releaseList.await()
@@ -695,7 +688,7 @@ class PluginIndexClient @Inject constructor(
     ): ByteArray {
         val builder = Request.Builder().url(url).header("User-Agent", "aiverse-plugin-index")
         if (noCache) builder.cacheControl(CacheControl.Builder().noCache().build())
-        val call = http.newCall(builder.build())
+        val call = downloadHttp.newCall(builder.build())
         activeDownloadCall = call
         try {
             return readResponse(call, url, maxBytes, expectedSize, expectZip, onProgress)
