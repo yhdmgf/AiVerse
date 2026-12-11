@@ -212,6 +212,9 @@ data class PluginStoreUiState(
  * `PluginIndexSourceRepository.sources` / `markFetched` 的签名一致。
  */
 @HiltViewModel
+/** 商店顶部快捷筛选；「全部」= 三个都是 null。 */
+enum class StoreQuickFilter { OFFICIAL, UPDATABLE, TRENDING }
+
 class PluginStoreViewModel @Inject constructor(
     @ApplicationContext private val context: Context,
     private val client: PluginIndexClient,
@@ -222,6 +225,27 @@ class PluginStoreViewModel @Inject constructor(
 
     private val _state = MutableStateFlow(PluginStoreUiState())
     val state: StateFlow<PluginStoreUiState> = _state.asStateFlow()
+
+    // 商店列表的浏览态（搜索词 / 分类 / 快捷筛选）放在 ViewModel 里：
+    // 点进详情页时列表整段离开组合，rememberSaveable 恢复不回来，返回后会掉回「全部」。
+    private val _browseQuery = MutableStateFlow("")
+    val browseQuery: StateFlow<String> = _browseQuery.asStateFlow()
+    private val _browseTag = MutableStateFlow<String?>(null)
+    val browseTag: StateFlow<String?> = _browseTag.asStateFlow()
+    private val _browseQuickFilter = MutableStateFlow<StoreQuickFilter?>(null)
+    val browseQuickFilter: StateFlow<StoreQuickFilter?> = _browseQuickFilter.asStateFlow()
+
+    fun setBrowseQuery(value: String) {
+        _browseQuery.value = value
+    }
+
+    fun setBrowseTag(value: String?) {
+        _browseTag.value = value
+    }
+
+    fun setBrowseQuickFilter(value: StoreQuickFilter?) {
+        _browseQuickFilter.value = value
+    }
 
     /** 一次加载结束后要提示的失败来源数；仅在用户下拉刷新或确实有来源失败时发送。 */
     private val _refreshResult = MutableSharedFlow<Int>(extraBufferCapacity = 1)

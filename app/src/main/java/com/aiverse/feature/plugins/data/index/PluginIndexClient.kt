@@ -20,6 +20,7 @@ import java.net.URI
 import java.security.MessageDigest
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -457,16 +458,12 @@ class PluginIndexClient @Inject constructor(
                 return@withLock cached
             }
             try {
-                // 两个接口并发跑；地址顺序同全局策略：填了镜像走镜像，没填直连。
+                // 仓库信息与发布列表并发跑；地址顺序同全局策略：填了镜像走镜像，没填直连。
                 val (info, releases) = coroutineScope {
                     val repoInfo = async {
                         apiGet<GitHubRepo>(mirrorCandidates("$GITHUB_API/repos/$owner/$repo"))
                     }
-                    val releaseList = async {
-                        apiGet<List<GitHubRelease>>(
-                            mirrorCandidates("$GITHUB_API/repos/$owner/$repo/releases?per_page=$MAX_RELEASES")
-                        )
-                    }
+                    val releaseList = async { fetchAllRepoReleases(owner, repo) }
                     repoInfo.await() to releaseList.await()
                 }
                 val stats = PluginRepoStats(
@@ -479,11 +476,29 @@ class PluginIndexClient @Inject constructor(
                 runCatching { writeRepoStatsCache(key, stats) }
                     .onFailure { FileLogger.w(TAG, "写入插件仓库缓存失败: ${plugin.id}", it) }
                 stats
-            } catch (e: IOException) {
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // 与上游一致：任何失败都回退到旧缓存（stale），只有从未成功过才显示「—」。
                 FileLogger.w(TAG, "读取插件仓库信息失败: ${plugin.id}", e)
                 cached?.copy(stale = true)
             }
         }
+    }
+
+    /** 逐页拉发布列表（每页 100，最多 3 页），和上游 AiCode 的 fetchAllReleases 一致。 */
+    private suspend fun fetchAllRepoReleases(owner: String, repo: String): List<GitHubRelease> {
+        val all = mutableListOf<GitHubRelease>()
+        for (page in 1..MAX_RELEASE_PAGES) {
+            val batch = apiGet<List<GitHubRelease>>(
+                mirrorCandidates(
+                    "$GITHUB_API/repos/$owner/$repo/releases?per_page=$MAX_RELEASES&page=$page"
+                )
+            )
+            all += batch
+            if (batch.size < MAX_RELEASES) break
+        }
+        return all
     }
 
     /** 取消正在进行的包下载；没有下载时是空操作（下次 download 会自动复位）。 */
@@ -601,13 +616,18 @@ class PluginIndexClient @Inject constructor(
 
     private inline fun <reified T> apiGet(url: String): T = apiGet(listOf(url))
 
-    /** 按顺序尝试多个地址（镜像优先，直连兜底），全部失败抛最后一个地址的异常。 */
+    /**
+     * 按顺序尝试多个地址（镜像优先，直连兜底），全部失败抛最后一个地址的异常。
+     *
+     * 镜像常把错误页以 200 返回、或者直接 4xx，这类失败必须立刻落到下一个候选，
+     * 而不是把整次请求判死——否则「填了镜像」比直连更容易失败，详情页几秒就报错。
+     */
     private inline fun <reified T> apiGet(
         urls: List<String>,
         client: OkHttpClient = http
     ): T {
         require(urls.isNotEmpty())
-        var lastError: IOException? = null
+        var lastError: Exception? = null
         for (url in urls) {
             val request = Request.Builder()
                 .url(url)
@@ -627,7 +647,9 @@ class PluginIndexClient @Inject constructor(
                         throw NoMatchingReleaseException("GitHub 响应解析失败")
                     }
                 }
-            } catch (e: IOException) {
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
                 lastError = e
             }
         }
@@ -1095,6 +1117,8 @@ class PluginIndexClient @Inject constructor(
 
         /** Release 回退时一次拉取的 release 数量上限；100 是 GitHub 单页最大允许值。 */
         const val MAX_RELEASES = 100
+        /** 发布列表最多翻 3 页（300 条），与上游一致。 */
+        const val MAX_RELEASE_PAGES = 3
 
         /** 仓库指标（星标/下载量/更新日志）内存缓存有效期。 */
         const val REPO_STATS_CACHE_TTL_MS = 60L * 60 * 1000

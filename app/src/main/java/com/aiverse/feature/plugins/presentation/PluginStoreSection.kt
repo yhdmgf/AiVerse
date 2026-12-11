@@ -99,8 +99,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 
 /** 商店列表在分类标签之外的快捷筛选。 */
-private enum class StoreQuickFilter { OFFICIAL, UPDATABLE, TRENDING }
-
 /**
  * 插件商店列表：搜索框置顶，其下是「全部 / 官方 / 可更新 / 热榜 + 分类标签」筛选行。
  *
@@ -119,9 +117,10 @@ internal fun PluginStoreSection(
     val listState = rememberLazyListState()
     val context = LocalContext.current
     val languageTag = currentLanguageTag()
-    var searchQuery by rememberSaveable { mutableStateOf("") }
-    var selectedTag by rememberSaveable { mutableStateOf<String?>(null) }
-    var selectedQuickFilter by rememberSaveable { mutableStateOf<StoreQuickFilter?>(null) }
+    // 浏览态放在 ViewModel：详情页返回后要停在原来的分类/快捷筛选上，不能被重置成「全部」。
+    val searchQuery by viewModel.browseQuery.collectAsStateWithLifecycle()
+    val selectedTag by viewModel.browseTag.collectAsStateWithLifecycle()
+    val selectedQuickFilter by viewModel.browseQuickFilter.collectAsStateWithLifecycle()
 
     LaunchedEffect(state.preview) {
         state.preview?.let { preview ->
@@ -147,7 +146,7 @@ internal fun PluginStoreSection(
     }
     LaunchedEffect(availableTags, selectedTag) {
         val activeTag = selectedTag
-        if (activeTag != null && activeTag !in availableTags) selectedTag = null
+        if (activeTag != null && activeTag !in availableTags) viewModel.setBrowseTag(null)
     }
 
     // 热榜按当天时段轮换，切到热榜时才开定时器。
@@ -248,7 +247,7 @@ internal fun PluginStoreSection(
                     item(key = "search", contentType = "search") {
                         ModelSearchField(
                             query = searchQuery,
-                            onQueryChange = { searchQuery = it },
+                            onQueryChange = { viewModel.setBrowseQuery(it) },
                             placeholder = stringResource(R.string.plugins_search_placeholder),
                             modifier = Modifier.padding(bottom = Spacing.xs)
                         )
@@ -259,17 +258,18 @@ internal fun PluginStoreSection(
                             selectedTag = selectedTag,
                             selectedQuickFilter = selectedQuickFilter,
                             onSelectAll = {
-                                selectedTag = null
-                                selectedQuickFilter = null
+                                viewModel.setBrowseTag(null)
+                                viewModel.setBrowseQuickFilter(null)
                             },
                             onSelectQuickFilter = { filter ->
-                                selectedQuickFilter =
+                                viewModel.setBrowseQuickFilter(
                                     if (selectedQuickFilter == filter) null else filter
-                                selectedTag = null
+                                )
+                                viewModel.setBrowseTag(null)
                             },
                             onSelectTag = { tag ->
-                                selectedTag = tag
-                                selectedQuickFilter = null
+                                viewModel.setBrowseTag(tag)
+                                viewModel.setBrowseQuickFilter(null)
                             },
                             modifier = Modifier.padding(bottom = Spacing.xs)
                         )
