@@ -204,6 +204,9 @@ data class PluginStoreUiState(
         }
 }
 
+/** 商店顶部快捷筛选；「全部」= 三个都是 null。 */
+enum class StoreQuickFilter { OFFICIAL, UPDATABLE, TRENDING }
+
 /**
  * 插件商店：按来源顺序拉取索引、聚合条目，并负责下载与预览。
  *
@@ -212,9 +215,6 @@ data class PluginStoreUiState(
  * `PluginIndexSourceRepository.sources` / `markFetched` 的签名一致。
  */
 @HiltViewModel
-/** 商店顶部快捷筛选；「全部」= 三个都是 null。 */
-enum class StoreQuickFilter { OFFICIAL, UPDATABLE, TRENDING }
-
 class PluginStoreViewModel @Inject constructor(
     @ApplicationContext private val context: Context,
     private val client: PluginIndexClient,
