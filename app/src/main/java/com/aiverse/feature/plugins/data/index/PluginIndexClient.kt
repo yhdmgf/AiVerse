@@ -27,6 +27,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.decodeFromString
+import kotlinx.serialization.encodeToString
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonPrimitive
@@ -442,7 +443,10 @@ class PluginIndexClient @Inject constructor(
         val key = "$owner/$repo|${plugin.id}"
         val lock = repoStatsLocks.computeIfAbsent(key) { Mutex() }
         lock.withLock {
-            val cached = repoStatsCache[key]
+            // 内存 → 磁盘：磁盘缓存让「杀掉进程再进详情页」也能秒开，和上游 AiCode 一致。
+            val cached = repoStatsCache[key] ?: readRepoStatsCache(key)?.also {
+                repoStatsCache[key] = it
+            }
             if (!forceRefresh && cached != null &&
                 System.currentTimeMillis() - cached.fetchedAt < REPO_STATS_CACHE_TTL_MS
             ) {
@@ -460,6 +464,8 @@ class PluginIndexClient @Inject constructor(
                     fetchedAt = System.currentTimeMillis()
                 )
                 repoStatsCache[key] = stats
+                runCatching { writeRepoStatsCache(key, stats) }
+                    .onFailure { FileLogger.w(TAG, "写入插件仓库缓存失败: ${plugin.id}", it) }
                 stats
             } catch (e: IOException) {
                 FileLogger.w(TAG, "读取插件仓库信息失败: ${plugin.id}", e)
@@ -536,6 +542,42 @@ class PluginIndexClient @Inject constructor(
                 )
             }
             .toList()
+
+    private fun repoStatsCacheFile(key: String): File =
+        File(File(context.filesDir, REPO_STATS_CACHE_DIR), sha256(key.toByteArray()).take(32) + ".json")
+
+    private fun readRepoStatsCache(key: String): PluginRepoStats? = runCatching {
+        val file = repoStatsCacheFile(key)
+        if (!file.isFile) return@runCatching null
+        val doc = Json.decodeFromString<RepoStatsCacheDoc>(file.readText())
+        PluginRepoStats(
+            stars = doc.stars,
+            downloads = doc.downloads,
+            releases = doc.releases.map {
+                PluginReleaseNote(it.tag, it.title, it.publishedAt, it.body, it.prerelease)
+            },
+            fetchedAt = doc.fetchedAt
+        )
+    }.getOrNull()
+
+    private fun writeRepoStatsCache(key: String, stats: PluginRepoStats) {
+        val doc = RepoStatsCacheDoc(
+            fetchedAt = stats.fetchedAt,
+            stars = stats.stars,
+            downloads = stats.downloads,
+            releases = stats.releases.map {
+                RepoStatsNoteDoc(it.tag, it.title, it.publishedAt, it.body, it.prerelease)
+            }
+        )
+        val file = repoStatsCacheFile(key)
+        file.parentFile?.mkdirs()
+        val temp = File(file.parentFile, "${file.name}.tmp")
+        temp.writeText(Json.encodeToString(doc))
+        if (!temp.renameTo(file)) {
+            file.delete()
+            temp.renameTo(file)
+        }
+    }
 
     private fun parseGitHubRepo(repository: String): Pair<String, String>? {
         val uri = runCatching { URI(repository) }.getOrNull() ?: return null
@@ -781,6 +823,24 @@ class PluginIndexClient @Inject constructor(
         val assets: List<GitHubAsset> = emptyList()
     )
 
+    /** 仓库指标的磁盘缓存文档：字段与 [PluginRepoStats] 一一对应。 */
+    @Serializable
+    private data class RepoStatsCacheDoc(
+        val fetchedAt: Long,
+        val stars: Int? = null,
+        val downloads: Long? = null,
+        val releases: List<RepoStatsNoteDoc> = emptyList()
+    )
+
+    @Serializable
+    private data class RepoStatsNoteDoc(
+        val tag: String,
+        val title: String? = null,
+        val publishedAt: String? = null,
+        val body: String = "",
+        val prerelease: Boolean = false
+    )
+
     /** 仓库信息：详情页只用到星标数。 */
     @Serializable
     private data class GitHubRepo(
@@ -1023,6 +1083,9 @@ class PluginIndexClient @Inject constructor(
 
         /** 仓库指标（星标/下载量/更新日志）内存缓存有效期。 */
         const val REPO_STATS_CACHE_TTL_MS = 60L * 60 * 1000
+        /** 仓库指标磁盘缓存目录（filesDir 下），跨进程重启复用。 */
+        private const val REPO_STATS_CACHE_DIR = "plugin-repo-stats"
+
         /** 更新日志最多展示最近多少条带插件资产的 Release。 */
         const val MAX_RELEASE_NOTES = 20
 
