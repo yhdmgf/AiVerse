@@ -43,7 +43,9 @@ data class PluginIndexPlugin(
     val version: String? = null,
     @SerialName("min_app_version") val minAppVersion: String? = null,
     /** 直链托管的包地址；有值时不再查作者仓库的 Release。 */
-    @SerialName("package_url") val packageUrl: String? = null
+    @SerialName("package_url") val packageUrl: String? = null,
+    /** 插件需要的最低宿主接口版本（如 `1.0.0`）；商店详情页展示为「最低接口版本」。 */
+    @SerialName("min_plugin_api_version") val minPluginApiVersion: String? = null
 )
 
 /**
@@ -101,6 +103,9 @@ object PluginTags {
     const val OTHER = "other"
 
     val ALL = setOf(PROVIDER, TOOL, SKILL, AGENT, MCP, UI, INTEGRATION, OTHER)
+
+    /** 商店筛选的固定展示顺序：与上游标签行一致，未知标签归入「其他」。 */
+    val ORDER = listOf(PROVIDER, TOOL, SKILL, AGENT, MCP, UI, INTEGRATION, OTHER)
 
     /**
      * 把索引里的标签收敛到本版本认识的集合：未知标签归入 [OTHER]。

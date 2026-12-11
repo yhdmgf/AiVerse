@@ -68,6 +68,28 @@ data class PluginReleaseAsset(
     val size: Long
 )
 
+/** 一条 Release 更新日志；[body] 是 Release 正文的 Markdown。 */
+data class PluginReleaseNote(
+    val tag: String,
+    val title: String?,
+    val publishedAt: String?,
+    val body: String,
+    val prerelease: Boolean
+)
+
+/**
+ * 商店详情页的 GitHub 仓库指标：[downloads] 是该插件最近 300 个 Release 中所有版本
+ * zip 资产的下载量之和，[releases] 是只包含该插件资产的 Release 更新日志（新到旧）。
+ */
+data class PluginRepoStats(
+    val stars: Int?,
+    val downloads: Long?,
+    val releases: List<PluginReleaseNote>,
+    val fetchedAt: Long,
+    /** 网络刷新失败时返回了过期缓存。 */
+    val stale: Boolean = false
+)
+
 /** 商店图标的本地缓存条目：文件本身可用，[isFresh] 表示还在有效期内。 */
 data class PluginLogoCacheEntry(
     val file: File,
@@ -282,6 +304,10 @@ class PluginIndexClient @Inject constructor(
 
     private val releaseCache = java.util.concurrent.ConcurrentHashMap<String, CachedRelease>()
 
+    /** 详情页仓库指标的内存缓存：同一插件一小时内重复进详情页不再打 GitHub。 */
+    private val repoStatsCache = java.util.concurrent.ConcurrentHashMap<String, PluginRepoStats>()
+    private val repoStatsLocks = java.util.concurrent.ConcurrentHashMap<String, Mutex>()
+
     private fun releaseCacheKey(plugin: PluginIndexPlugin): String =
         listOf(
             plugin.repository,
@@ -402,6 +428,46 @@ class PluginIndexClient @Inject constructor(
         )
     }
 
+    /**
+     * 读取商店详情需要的仓库指标：星标、该插件 zip 的累计下载量与 Release 更新日志。
+     *
+     * 一小时内命中内存缓存；刷新失败时退回上一次成功结果并标 [PluginRepoStats.stale]，
+     * 只有从未成功过才返回 null（详情页显示「—」）。
+     */
+    suspend fun fetchRepoStats(
+        plugin: PluginIndexPlugin,
+        forceRefresh: Boolean = false
+    ): PluginRepoStats? = withContext(Dispatchers.IO) {
+        val (owner, repo) = parseGitHubRepo(plugin.repository) ?: return@withContext null
+        val key = "$owner/$repo|${plugin.id}"
+        val lock = repoStatsLocks.computeIfAbsent(key) { Mutex() }
+        lock.withLock {
+            val cached = repoStatsCache[key]
+            if (!forceRefresh && cached != null &&
+                System.currentTimeMillis() - cached.fetchedAt < REPO_STATS_CACHE_TTL_MS
+            ) {
+                return@withLock cached
+            }
+            try {
+                val info = apiGet<GitHubRepo>(mirrorCandidates("$GITHUB_API/repos/$owner/$repo"))
+                val releases = apiGet<List<GitHubRelease>>(
+                    mirrorCandidates("$GITHUB_API/repos/$owner/$repo/releases?per_page=$MAX_RELEASES")
+                )
+                val stats = PluginRepoStats(
+                    stars = info.stargazersCount,
+                    downloads = sumPluginDownloads(plugin.id, releases),
+                    releases = pluginReleaseNotes(plugin.id, releases),
+                    fetchedAt = System.currentTimeMillis()
+                )
+                repoStatsCache[key] = stats
+                stats
+            } catch (e: IOException) {
+                FileLogger.w(TAG, "读取插件仓库信息失败: ${plugin.id}", e)
+                cached?.copy(stale = true)
+            }
+        }
+    }
+
     /** 取消正在进行的包下载；没有下载时是空操作（下次 download 会自动复位）。 */
     fun cancelActiveDownload() {
         downloadCancelled.set(true)
@@ -440,6 +506,36 @@ class PluginIndexClient @Inject constructor(
         val version = name.removePrefix(prefix).removeSuffix(".zip")
         return version.takeIf { !it.startsWith("v") && SemVer.parse(it) != null }
     }
+
+    /** 累计该插件在已拉取 Release（最多 100 个）中的 zip 资产下载量；没有匹配资产返回 null。 */
+    private fun sumPluginDownloads(id: String, releases: List<GitHubRelease>): Long? {
+        val counts = releases.asSequence()
+            .filterNot { it.draft }
+            .flatMap { it.assets.asSequence() }
+            .filter { it.name.startsWith("${id}_") && it.name.endsWith(".zip") }
+            .map { it.downloadCount }
+            .toList()
+        return if (counts.isEmpty()) null else counts.sum()
+    }
+
+    /** 只保留包含该插件资产的 Release，按接口返回的新到旧顺序截取更新日志。 */
+    private fun pluginReleaseNotes(id: String, releases: List<GitHubRelease>): List<PluginReleaseNote> =
+        releases.asSequence()
+            .filterNot { it.draft }
+            .filter { release ->
+                release.assets.any { it.name.startsWith("${id}_") && it.name.endsWith(".zip") }
+            }
+            .take(MAX_RELEASE_NOTES)
+            .map { release ->
+                PluginReleaseNote(
+                    tag = release.tagName.ifBlank { release.name },
+                    title = release.name.takeIf { it.isNotBlank() && it != release.tagName },
+                    publishedAt = release.publishedAt,
+                    body = release.body,
+                    prerelease = release.prerelease
+                )
+            }
+            .toList()
 
     private fun parseGitHubRepo(repository: String): Pair<String, String>? {
         val uri = runCatching { URI(repository) }.getOrNull() ?: return null
@@ -677,8 +773,18 @@ class PluginIndexClient @Inject constructor(
     @Serializable
     private data class GitHubRelease(
         @SerialName("tag_name") val tagName: String = "",
+        val name: String = "",
+        val body: String = "",
         val draft: Boolean = false,
+        val prerelease: Boolean = false,
+        @SerialName("published_at") val publishedAt: String? = null,
         val assets: List<GitHubAsset> = emptyList()
+    )
+
+    /** 仓库信息：详情页只用到星标数。 */
+    @Serializable
+    private data class GitHubRepo(
+        @SerialName("stargazers_count") val stargazersCount: Int = 0
     )
 
     /** Release 里的 asset；`browser_download_url` 已含完整多段路径，直接拿来下载。 */
@@ -686,7 +792,8 @@ class PluginIndexClient @Inject constructor(
     private data class GitHubAsset(
         val name: String,
         @SerialName("browser_download_url") val browserDownloadUrl: String,
-        val size: Long = 0
+        val size: Long = 0,
+        @SerialName("download_count") val downloadCount: Long = 0
     )
 
     /** 带状态码的 HTTP 失败：区分「这条来源根本没有该文件」与临时失败。 */
@@ -913,6 +1020,11 @@ class PluginIndexClient @Inject constructor(
 
         /** Release 回退时一次拉取的 release 数量上限；100 是 GitHub 单页最大允许值。 */
         const val MAX_RELEASES = 100
+
+        /** 仓库指标（星标/下载量/更新日志）内存缓存有效期。 */
+        const val REPO_STATS_CACHE_TTL_MS = 60L * 60 * 1000
+        /** 更新日志最多展示最近多少条带插件资产的 Release。 */
+        const val MAX_RELEASE_NOTES = 20
 
         /** 解析结果缓存有效期：期间重复点安装 / 检查更新不再请求 GitHub。 */
         const val RELEASE_CACHE_TTL_MS = 5 * 60 * 1000L

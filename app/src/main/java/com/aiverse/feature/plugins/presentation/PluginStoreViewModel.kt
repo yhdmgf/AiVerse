@@ -11,6 +11,7 @@ import com.aiverse.feature.plugins.data.index.PluginIndexClient
 import com.aiverse.feature.plugins.data.index.PluginIndexException
 import com.aiverse.feature.plugins.data.index.PluginIndexPlugin
 import com.aiverse.feature.plugins.data.index.PluginIndexSource
+import com.aiverse.feature.plugins.data.index.PluginRepoStats
 import com.aiverse.feature.plugins.data.index.PluginOfficialRepositories
 import com.aiverse.feature.plugins.data.index.PluginIndexSourceRepository
 import com.aiverse.feature.plugins.data.index.PluginStoreRankSlot
@@ -155,12 +156,21 @@ data class PluginStoreError(
     val pluginId: String? = null
 )
 
+/** 详情页仓库指标（星标/安装量/更新日志）的加载状态；[stats] 为 null 时界面显示「—」。 */
+data class PluginRepoStatsUiState(
+    val loading: Boolean = false,
+    val failed: Boolean = false,
+    val stats: PluginRepoStats? = null
+)
+
 data class PluginStoreUiState(
     /** 首次读取来源前就显示加载态，避免先闪一下空列表。 */
     val loading: Boolean = true,
     val refreshing: Boolean = false,
     val sources: List<PluginIndexSource> = emptyList(),
     val items: List<PluginStoreItem> = emptyList(),
+    /** 详情页仓库指标，按条目 key 缓存（进入详情页才拉取，一小时内不重复请求）。 */
+    val repoStatsByItemKey: Map<String, PluginRepoStatsUiState> = emptyMap(),
     /** 热榜顺序（条目 key + 趋势/推荐位），由 [computeTrendingEntries] 按当前时段算出。 */
     val trendingEntries: List<PluginStoreTrendingEntry> = emptyList(),
     /** 榜单还在拉取：热榜页据此显示转圈而不是「暂无热榜」空态。 */
@@ -517,6 +527,38 @@ class PluginStoreViewModel @Inject constructor(
      * 进入详情页时先解析一次版本，结果进 [PluginIndexClient] 的短时缓存；
      * 用户真正点安装时「解析中」通常只剩一瞬间。
      */
+    /** 进入详情页时按需拉取仓库星标、安装量与更新日志；已有数据直接复用。 */
+    fun loadRepoStats(item: PluginStoreItem, forceRefresh: Boolean = false) {
+        val key = item.storeItemKey()
+        val current = _state.value.repoStatsByItemKey[key]
+        if (!forceRefresh && (current?.loading == true || current?.stats != null)) return
+        _state.update {
+            it.copy(
+                repoStatsByItemKey = it.repoStatsByItemKey + (
+                    key to PluginRepoStatsUiState(
+                        loading = true,
+                        failed = false,
+                        stats = current?.stats
+                    )
+                    )
+            )
+        }
+        viewModelScope.launch {
+            val stats = runCatching { client.fetchRepoStats(item.plugin, forceRefresh) }.getOrNull()
+            _state.update {
+                it.copy(
+                    repoStatsByItemKey = it.repoStatsByItemKey + (
+                        key to PluginRepoStatsUiState(
+                            loading = false,
+                            failed = stats == null,
+                            stats = stats
+                        )
+                        )
+                )
+            }
+        }
+    }
+
     fun prefetch(item: PluginStoreItem) {
         if (!item.compatible) return
         viewModelScope.launch(Dispatchers.IO) {

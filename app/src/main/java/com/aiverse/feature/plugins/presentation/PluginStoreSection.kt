@@ -1,6 +1,5 @@
 package com.aiverse.feature.plugins.presentation
 
-import android.content.Context
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -9,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -19,31 +19,35 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -59,10 +63,14 @@ import com.aiverse.core.theme.LocalUIDensityTokens
 import com.aiverse.core.theme.Radius
 import com.aiverse.core.theme.Spacing
 import com.aiverse.core.theme.semanticColors
+import com.aiverse.core.ui.SegmentedTabs
 import com.aiverse.core.ui.listBottomContentPadding
+import com.aiverse.feature.agent.presentation.component.MarkdownContent
+import com.aiverse.feature.plugins.data.index.PluginReleaseNote
+import com.aiverse.feature.plugins.data.index.PluginRepoStats
 import com.aiverse.feature.plugins.data.index.PluginStoreRankSlot
+import com.aiverse.feature.plugins.data.index.PluginTags
 import com.aiverse.feature.plugins.data.index.nextPluginStorePeriod
-import com.aiverse.feature.plugins.domain.PluginManifestParser
 import com.aiverse.feature.settings.presentation.component.LazyGroupItem
 import com.aiverse.feature.settings.presentation.component.McpPill
 import com.aiverse.feature.settings.presentation.component.ModelSearchField
@@ -76,25 +84,23 @@ import compose.icons.FeatherIcons
 import compose.icons.feathericons.Book
 import compose.icons.feathericons.ChevronRight
 import compose.icons.feathericons.CloudOff
+import compose.icons.feathericons.Code
+import compose.icons.feathericons.Download
 import compose.icons.feathericons.Github
 import compose.icons.feathericons.Globe
 import compose.icons.feathericons.Package
 import compose.icons.feathericons.Server
 import compose.icons.feathericons.ShoppingBag
+import compose.icons.feathericons.Star
 import compose.icons.feathericons.Tag
-import android.net.Uri
-import android.provider.OpenableColumns
-import com.aiverse.feature.plugins.domain.ManifestParseResult
-import java.io.ByteArrayInputStream
-import java.io.ByteArrayOutputStream
-import java.util.zip.ZipEntry
-import java.util.zip.ZipInputStream
-import java.util.zip.ZipOutputStream
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 
+/** 商店列表在分类标签之外的快捷筛选。 */
+private enum class StoreQuickFilter { OFFICIAL, UPDATABLE, TRENDING }
+
 /**
- * 插件商店列表：按来源拉取索引，支持下拉刷新、搜索，点击进入独立详情页。
+ * 插件商店列表：搜索框置顶，其下是「全部 / 官方 / 可更新 / 热榜 + 分类标签」筛选行。
  *
  * 语言标签沿用基线 [currentLanguageTag]（跟随当前 Compose 配置），与设置页已安装列表
  * 保持同一口径，避免走 `Locale.getDefault()` 在切语言后刷新滞后、文案卡旧语言。
@@ -112,32 +118,8 @@ internal fun PluginStoreSection(
     val context = LocalContext.current
     val languageTag = currentLanguageTag()
     var searchQuery by rememberSaveable { mutableStateOf("") }
-    // 「全部 / 热榜」切换：热榜按当天时段轮换，切到热榜时才开定时器。
-    var trendingOnly by rememberSaveable { mutableStateOf(false) }
-    val lifecycle = LocalLifecycleOwner.current.lifecycle
-    LaunchedEffect(trendingOnly, viewModel, lifecycle) {
-        if (trendingOnly) {
-            lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-                while (isActive) {
-                    viewModel.onTrendingPeriodChanged()
-                    val now = System.currentTimeMillis()
-                    delay(nextPluginStorePeriod(now) - now)
-                }
-            }
-        }
-    }
-    val visibleItems = remember(state.items, state.trendingEntries, trendingOnly) {
-        if (trendingOnly) state.trendingItems else state.items
-    }
-    val trendingSlots = remember(trendingOnly, state.trendingEntries) {
-        if (trendingOnly) {
-            state.trendingEntries.mapNotNull { entry ->
-                entry.slot?.let { entry.itemKey to it }
-            }.toMap()
-        } else {
-            emptyMap()
-        }
-    }
+    var selectedTag by rememberSaveable { mutableStateOf<String?>(null) }
+    var selectedQuickFilter by rememberSaveable { mutableStateOf<StoreQuickFilter?>(null) }
 
     LaunchedEffect(state.preview) {
         state.preview?.let { preview ->
@@ -156,17 +138,57 @@ internal fun PluginStoreSection(
         }
     }
 
-    val filteredItems = remember(visibleItems, searchQuery, languageTag) {
-        val query = searchQuery.trim().lowercase()
-        if (query.isEmpty()) {
-            visibleItems
-        } else {
-            visibleItems.filter { item ->
-                item.plugin.name.resolve(languageTag).lowercase().contains(query) ||
-                    item.plugin.id.lowercase().contains(query) ||
-                    item.plugin.author.lowercase().contains(query) ||
-                    item.plugin.description.resolve(languageTag).lowercase().contains(query)
+    // 只展示当前索引里真实存在的分类；选中项随索引变化自动失效。
+    val availableTags = remember(state.items) {
+        val present = state.items.flatMap { it.plugin.tags }.toSet()
+        PluginTags.ORDER.filter { it in present }
+    }
+    LaunchedEffect(availableTags, selectedTag) {
+        val activeTag = selectedTag
+        if (activeTag != null && activeTag !in availableTags) selectedTag = null
+    }
+
+    // 热榜按当天时段轮换，切到热榜时才开定时器。
+    val trendingSelected = selectedQuickFilter == StoreQuickFilter.TRENDING
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(trendingSelected, viewModel, lifecycle) {
+        if (trendingSelected) {
+            lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                while (isActive) {
+                    viewModel.onTrendingPeriodChanged()
+                    val now = System.currentTimeMillis()
+                    delay(nextPluginStorePeriod(now) - now)
+                }
             }
+        }
+    }
+    val visibleItems = remember(state.items, state.trendingEntries, trendingSelected) {
+        if (trendingSelected) state.trendingItems else state.items
+    }
+    val trendingSlots = remember(trendingSelected, state.trendingEntries) {
+        if (trendingSelected) {
+            state.trendingEntries.mapNotNull { entry ->
+                entry.slot?.let { entry.itemKey to it }
+            }.toMap()
+        } else {
+            emptyMap()
+        }
+    }
+    val filteredItems = remember(visibleItems, searchQuery, selectedTag, selectedQuickFilter, languageTag) {
+        val query = searchQuery.trim().lowercase()
+        visibleItems.filter { item ->
+            val matchesQuery = query.isEmpty() ||
+                item.plugin.name.resolve(languageTag).lowercase().contains(query) ||
+                item.plugin.id.lowercase().contains(query) ||
+                item.plugin.author.lowercase().contains(query) ||
+                item.plugin.description.resolve(languageTag).lowercase().contains(query)
+            val matchesFilter = when (selectedQuickFilter) {
+                StoreQuickFilter.OFFICIAL -> item.official
+                StoreQuickFilter.UPDATABLE -> item.updateAvailable && item.compatible
+                StoreQuickFilter.TRENDING -> true
+                null -> selectedTag == null || selectedTag in item.plugin.tags
+            }
+            matchesQuery && matchesFilter
         }
     }
     // 安装/下载错误归属具体插件，只在该插件详情页展示；整页错误只处理索引错误。
@@ -221,38 +243,40 @@ internal fun PluginStoreSection(
                     )
                 }
                 else -> {
-                    item(key = "store-mode", contentType = "mode") {
-                        Row(
-                            modifier = Modifier.padding(bottom = Spacing.xs),
-                            horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
-                        ) {
-                            StoreModeChip(
-                                text = stringResource(R.string.plugins_store_tag_all),
-                                selected = !trendingOnly,
-                                onClick = { trendingOnly = false }
-                            )
-                            StoreModeChip(
-                                text = stringResource(R.string.plugins_store_tag_trending),
-                                selected = trendingOnly,
-                                onClick = { trendingOnly = true }
-                            )
-                        }
+                    item(key = "search", contentType = "search") {
+                        ModelSearchField(
+                            query = searchQuery,
+                            onQueryChange = { searchQuery = it },
+                            placeholder = stringResource(R.string.plugins_search_placeholder),
+                            modifier = Modifier.padding(bottom = Spacing.xs)
+                        )
                     }
-                    if (state.items.size >= 3) {
-                        item(key = "search", contentType = "search") {
-                            ModelSearchField(
-                                query = searchQuery,
-                                onQueryChange = { searchQuery = it },
-                                placeholder = stringResource(R.string.plugins_search_placeholder),
-                                modifier = Modifier.padding(bottom = Spacing.xs)
-                            )
-                        }
+                    item(key = "tags", contentType = "tags") {
+                        PluginFilterRow(
+                            tags = availableTags,
+                            selectedTag = selectedTag,
+                            selectedQuickFilter = selectedQuickFilter,
+                            onSelectAll = {
+                                selectedTag = null
+                                selectedQuickFilter = null
+                            },
+                            onSelectQuickFilter = { filter ->
+                                selectedQuickFilter =
+                                    if (selectedQuickFilter == filter) null else filter
+                                selectedTag = null
+                            },
+                            onSelectTag = { tag ->
+                                selectedTag = tag
+                                selectedQuickFilter = null
+                            },
+                            modifier = Modifier.padding(bottom = Spacing.xs)
+                        )
                     }
                     if (filteredItems.isEmpty()) {
                         item(key = "search-empty", contentType = "empty") {
                             when {
                                 // 搜索无结果、或热榜里有候选只是被搜索词筛空：沿用搜不到的空态。
-                                !trendingOnly || visibleItems.isNotEmpty() -> PluginSearchEmptyState()
+                                !trendingSelected || visibleItems.isNotEmpty() -> PluginSearchEmptyState()
                                 state.trendingLoading -> Box(
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -300,43 +324,108 @@ internal fun PluginStoreSection(
 internal fun pluginVersionText(version: String?): String =
     version?.let { "v$it" } ?: stringResource(R.string.plugins_store_version_latest)
 
-/**
- * 商店列表与已安装列表同版式：图标 + 名称 + 描述；商店不需要开关，点击进入独立详情页。
- *
- * TODO: 原 AiCode 用固定黄色徽标（0xFFFFE082 / 0xFF5C4300）区分非官方插件；改为 AiVerse
- * 语义色 warningContainer / onWarningContainer，避免硬编码颜色。
- */
-/**
- * 商店卡片右上角官方/非官方角标。
- * 官方插件显示蓝色「官方」标签，非官方显示警示色「非官方」标签。
- */
-/** 「全部 / 热榜」切换 chip：选中态用主色容器，未选中用中性底色。 */
+/** 商店筛选行：固定顺序展示「全部 / 官方 / 可更新 / 热榜」与当前索引存在的分类标签。 */
 @Composable
-private fun StoreModeChip(text: String, selected: Boolean, onClick: () -> Unit) {
-    val t = LocalUIDensityTokens.current
-    Text(
-        text = text,
-        style = MaterialTheme.typography.labelLarge,
+private fun PluginFilterRow(
+    tags: List<String>,
+    selectedTag: String?,
+    selectedQuickFilter: StoreQuickFilter?,
+    onSelectAll: () -> Unit,
+    onSelectQuickFilter: (StoreQuickFilter) -> Unit,
+    onSelectTag: (String?) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    LazyRow(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
+    ) {
+        item(key = "all") {
+            StoreFilterChip(
+                text = stringResource(R.string.plugins_store_tag_all),
+                selected = selectedTag == null && selectedQuickFilter == null,
+                onClick = onSelectAll
+            )
+        }
+        item(key = "official") {
+            StoreFilterChip(
+                text = stringResource(R.string.plugins_store_tag_official),
+                selected = selectedQuickFilter == StoreQuickFilter.OFFICIAL,
+                onClick = { onSelectQuickFilter(StoreQuickFilter.OFFICIAL) }
+            )
+        }
+        item(key = "updatable") {
+            StoreFilterChip(
+                text = stringResource(R.string.plugins_store_tag_updatable),
+                selected = selectedQuickFilter == StoreQuickFilter.UPDATABLE,
+                onClick = { onSelectQuickFilter(StoreQuickFilter.UPDATABLE) }
+            )
+        }
+        item(key = "trending") {
+            StoreFilterChip(
+                text = stringResource(R.string.plugins_store_tag_trending),
+                selected = selectedQuickFilter == StoreQuickFilter.TRENDING,
+                onClick = { onSelectQuickFilter(StoreQuickFilter.TRENDING) }
+            )
+        }
+        items(tags, key = { it }) { tag ->
+            StoreFilterChip(
+                text = pluginTagLabel(tag),
+                selected = selectedQuickFilter == null && selectedTag == tag,
+                onClick = { onSelectTag(if (selectedTag == tag) null else tag) }
+            )
+        }
+    }
+}
+
+/** 筛选胶囊：选中态用主色容器，未选中用中性胶囊底色。 */
+@Composable
+private fun StoreFilterChip(text: String, selected: Boolean, onClick: () -> Unit) {
+    Surface(
+        modifier = Modifier.clickable(onClick = onClick),
+        shape = RoundedCornerShape(Radius.pill),
         color = if (selected) {
+            MaterialTheme.colorScheme.primaryContainer
+        } else {
+            MaterialTheme.semanticColors.capsuleSurface
+        },
+        contentColor = if (selected) {
             MaterialTheme.colorScheme.onPrimaryContainer
         } else {
             MaterialTheme.colorScheme.onSurfaceVariant
-        },
-        modifier = Modifier
-            .background(
-                color = if (selected) {
-                    MaterialTheme.colorScheme.primaryContainer
-                } else {
-                    MaterialTheme.colorScheme.surfaceVariant
-                },
-                shape = RoundedCornerShape(percent = 50)
-            )
-            .clickable(onClick = onClick)
-            .padding(horizontal = t.scale(14), vertical = t.scale(6))
-    )
+        }
+    ) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.bodySmall,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+            maxLines = 1,
+            modifier = Modifier.padding(horizontal = Spacing.md, vertical = Spacing.xs)
+        )
+    }
 }
 
-/** 热榜徽标：趋势位用主色容器，推荐位用次色容器，与「官方」徽标同一版式。 */
+/** 分类标签的展示文案：索引里存的是英文契约值（`provider` 等）。 */
+@Composable
+private fun pluginTagLabel(tag: String): String = when (tag) {
+    PluginTags.PROVIDER -> stringResource(R.string.plugins_store_tag_provider)
+    PluginTags.TOOL -> stringResource(R.string.plugins_store_tag_tool)
+    PluginTags.SKILL -> stringResource(R.string.plugins_store_tag_skill)
+    PluginTags.AGENT -> stringResource(R.string.plugins_store_tag_agent)
+    PluginTags.MCP -> stringResource(R.string.plugins_store_tag_mcp)
+    PluginTags.UI -> stringResource(R.string.plugins_store_tag_ui)
+    PluginTags.INTEGRATION -> stringResource(R.string.plugins_store_tag_integration)
+    PluginTags.OTHER -> stringResource(R.string.plugins_store_tag_other)
+    else -> tag
+}
+
+@Composable
+private fun pluginTagText(tags: List<String>): String {
+    val labels = mutableListOf<String>()
+    for (tag in tags) labels += pluginTagLabel(tag)
+    return labels.joinToString(" · ")
+}
+
+/** 热榜徽标：趋势位用主色容器，推荐位用次色容器，与作者胶囊同一版式。 */
 @Composable
 private fun RankBadge(
     text: String,
@@ -371,6 +460,11 @@ private fun OfficialBadge(official: Boolean) {
     )
 }
 
+/**
+ * 商店列表行：左侧图标，右侧「名称 / 作者 + 当前版本 / 简介」三行；点击进入详情页。
+ *
+ * 行高按「图标 44dp + 三行文字」定，一屏大约 5 行，比早期的两行紧凑版更易扫读。
+ */
 @Composable
 private fun StorePluginRow(
     item: PluginStoreItem,
@@ -379,90 +473,110 @@ private fun StorePluginRow(
     onClick: () -> Unit
 ) {
     val t = LocalUIDensityTokens.current
-    Box(modifier = Modifier.fillMaxWidth()) {
-        Row(
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = Spacing.lg, vertical = t.scale(12)),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
             modifier = Modifier
-                .fillMaxWidth()
-                .clickable(onClick = onClick)
-                .padding(horizontal = Spacing.lg, vertical = Spacing.md),
-            verticalAlignment = Alignment.CenterVertically
+                .size(t.scale(44))
+                .background(
+                    color = MaterialTheme.colorScheme.surfaceVariant,
+                    shape = RoundedCornerShape(Radius.mdLarge)
+                ),
+            contentAlignment = Alignment.Center
         ) {
-            Box(
-                modifier = Modifier
-                    .size(t.scale(40))
-                    .background(
-                        color = MaterialTheme.colorScheme.surfaceVariant,
-                        shape = RoundedCornerShape(Radius.sm)
-                    ),
-                contentAlignment = Alignment.Center
-            ) {
-                PluginStoreIconContent(
-                    logo = item.plugin.logo,
-                    iconName = item.plugin.icon,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    iconSize = t.scale(22),
-                    shape = RoundedCornerShape(Radius.sm)
-                )
-            }
-
-            Spacer(modifier = Modifier.width(Spacing.md))
-
-            Column(modifier = Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = item.plugin.name.resolve(languageTag),
-                        style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
-                        color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false)
-                    )
-                    when (rankSlot) {
-                        PluginStoreRankSlot.TREND -> RankBadge(
-                            text = stringResource(R.string.plugins_store_badge_trend),
-                            background = MaterialTheme.colorScheme.primaryContainer,
-                            foreground = MaterialTheme.colorScheme.onPrimaryContainer
-                        )
-                        PluginStoreRankSlot.RECOMMENDATION -> RankBadge(
-                            text = stringResource(R.string.plugins_store_badge_recommendation),
-                            background = MaterialTheme.colorScheme.secondaryContainer,
-                            foreground = MaterialTheme.colorScheme.onSecondaryContainer
-                        )
-                        null -> Unit
-                    }
-                }
-                Spacer(modifier = Modifier.height(t.scale(6)))
-                Text(
-                    text = item.plugin.description.resolve(languageTag),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
-
-            Spacer(modifier = Modifier.width(Spacing.sm))
-
-            // 官方/非官方徽标内联排在右箭头左侧，避免角标浮在右上角与箭头重叠。
-            OfficialBadge(official = item.official)
-
-            Spacer(modifier = Modifier.width(Spacing.sm))
-
-            Icon(
-                imageVector = FeatherIcons.ChevronRight,
-                contentDescription = null,
-                tint = MaterialTheme.semanticColors.subtleText,
-                modifier = Modifier.size(t.scale(18))
+            PluginStoreIconContent(
+                logo = item.plugin.logo,
+                iconName = item.plugin.icon,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                iconSize = t.scale(24),
+                shape = RoundedCornerShape(Radius.mdLarge)
             )
         }
+
+        Spacer(modifier = Modifier.width(Spacing.md))
+
+        Column(modifier = Modifier.weight(1f)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = item.plugin.name.resolve(languageTag),
+                    style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false)
+                )
+                when (rankSlot) {
+                    PluginStoreRankSlot.TREND -> RankBadge(
+                        text = stringResource(R.string.plugins_store_badge_trend),
+                        background = MaterialTheme.colorScheme.primaryContainer,
+                        foreground = MaterialTheme.colorScheme.onPrimaryContainer
+                    )
+                    PluginStoreRankSlot.RECOMMENDATION -> RankBadge(
+                        text = stringResource(R.string.plugins_store_badge_recommendation),
+                        background = MaterialTheme.colorScheme.secondaryContainer,
+                        foreground = MaterialTheme.colorScheme.onSecondaryContainer
+                    )
+                    null -> Unit
+                }
+            }
+            Spacer(modifier = Modifier.height(t.scale(3)))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                McpPill(
+                    text = item.plugin.author,
+                    textColor = if (item.official) {
+                        MaterialTheme.colorScheme.onPrimaryContainer
+                    } else {
+                        MaterialTheme.semanticColors.onWarningContainer
+                    },
+                    backgroundColor = if (item.official) {
+                        MaterialTheme.colorScheme.primaryContainer
+                    } else {
+                        MaterialTheme.semanticColors.warningContainer
+                    },
+                    modifier = Modifier.weight(1f, fill = false)
+                )
+                Spacer(modifier = Modifier.width(t.scale(6)))
+                Text(
+                    text = "· ${pluginVersionText(item.plugin.version)}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.semanticColors.subtleText,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            Spacer(modifier = Modifier.height(t.scale(3)))
+            Text(
+                text = item.plugin.description.resolve(languageTag),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.semanticColors.subtleText,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+
+        Spacer(modifier = Modifier.width(Spacing.sm))
+
+        Icon(
+            imageVector = FeatherIcons.ChevronRight,
+            contentDescription = null,
+            tint = MaterialTheme.semanticColors.subtleText,
+            modifier = Modifier.size(t.scale(18))
+        )
     }
 }
 
 /**
- * 商店详情页：头部卡片 + 信息分组 + 安装按钮。
- *
- * 字段来自 P3a 索引模型（`minAppVersion` / `tags` / `license` / `homepage` 等，已核对一致）。
+ * 商店详情页：头部卡片 + 指标卡（安装量 / 星标 / 最低接口版本）+「介绍 / 更新日志」分段页签
+ * + 安装按钮。
  */
 @Composable
 internal fun PluginStoreDetailSection(
@@ -480,10 +594,16 @@ internal fun PluginStoreDetailSection(
     val installing = state.installingPluginId == latest.plugin.id
     // 非官方插件先走阅读确认：官方插件保持一键安装。
     var showUnofficialGate by remember(latest.source.id, latest.plugin.id) { mutableStateOf(false) }
+    var selectedTab by rememberSaveable(latest.source.id, latest.plugin.id) { mutableIntStateOf(0) }
+    val repoStatsState = state.repoStatsByItemKey[latest.storeItemKey()]
 
     // 进详情页就预解析，点安装时不用再等一次 GitHub 请求。
     LaunchedEffect(latest.plugin.id, latest.plugin.version, latest.updateAvailable) {
         viewModel.prefetch(latest)
+    }
+    // 指标与更新日志按需拉取一次；一小时内重复进出详情页不重复请求。
+    LaunchedEffect(latest.source.id, latest.plugin.id) {
+        viewModel.loadRepoStats(latest)
     }
 
     LaunchedEffect(state.preview) {
@@ -521,49 +641,27 @@ internal fun PluginStoreDetailSection(
     ) {
         StoreHeaderCard(item = latest, languageTag = languageTag)
 
-        SettingsGroupHeader(text = stringResource(R.string.plugins_section_info))
-        SettingsGroup {
-            SettingsRow(
-                icon = FeatherIcons.Tag,
-                title = stringResource(R.string.plugins_store_detail_version),
-                trailing = { StoreInfoValue(pluginVersionText(latest.plugin.version)) }
+        Spacer(modifier = Modifier.height(Spacing.sm))
+        StoreMetricsCard(item = latest, statsState = repoStatsState)
+
+        Spacer(modifier = Modifier.height(Spacing.md))
+        SegmentedTabs(
+            selected = selectedTab,
+            labels = listOf(
+                stringResource(R.string.plugins_store_tab_overview),
+                stringResource(R.string.plugins_store_tab_changelog)
+            ),
+            onSelect = { selectedTab = it }
+        )
+        Spacer(modifier = Modifier.height(Spacing.sm))
+
+        if (selectedTab == 0) {
+            StoreOverviewContent(item = latest, languageTag = languageTag)
+        } else {
+            StoreChangelogContent(
+                state = repoStatsState,
+                onRetry = { viewModel.loadRepoStats(latest, forceRefresh = true) }
             )
-            if (latest.plugin.tags.isNotEmpty()) {
-                SettingsDivider()
-                SettingsRow(
-                    icon = FeatherIcons.Package,
-                    title = stringResource(R.string.plugins_store_detail_tags),
-                    trailing = { StoreInfoValue(latest.plugin.tags.joinToString(" · ")) }
-                )
-            }
-            SettingsDivider()
-            SettingsRow(
-                icon = FeatherIcons.Server,
-                title = stringResource(R.string.plugins_store_detail_index_source),
-                trailing = { StoreInfoValue(latest.source.name) }
-            )
-            SettingsDivider()
-            SettingsRow(
-                icon = FeatherIcons.Github,
-                title = stringResource(R.string.plugins_store_detail_source),
-                onClick = { openUrl(context, latest.plugin.repository) }
-            )
-            latest.plugin.license?.let { license ->
-                SettingsDivider()
-                SettingsRow(
-                    icon = FeatherIcons.Book,
-                    title = stringResource(R.string.plugins_store_detail_license),
-                    trailing = { StoreInfoValue(license) }
-                )
-            }
-            latest.plugin.homepage?.let { homepage ->
-                SettingsDivider()
-                SettingsRow(
-                    icon = FeatherIcons.Globe,
-                    title = stringResource(R.string.plugins_store_detail_homepage),
-                    onClick = { openUrl(context, homepage) }
-                )
-            }
         }
 
         Button(
@@ -643,6 +741,297 @@ internal fun PluginStoreDetailSection(
         }
     }
 }
+
+/** 详情页顶部指标：安装量、星标与最低接口版本；仓库信息拉取期间只给占位与转圈。 */
+@Composable
+private fun StoreMetricsCard(item: PluginStoreItem, statsState: PluginRepoStatsUiState?) {
+    val t = LocalUIDensityTokens.current
+    val stats = statsState?.stats
+    val loading = statsState == null || (statsState.loading && stats == null)
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(Radius.lg),
+        color = MaterialTheme.semanticColors.cardSurface
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = Spacing.md),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            StoreMetricCell(
+                icon = FeatherIcons.Download,
+                value = stats?.downloads?.let(::formatPluginCount),
+                label = stringResource(R.string.plugins_store_metric_downloads),
+                loading = loading
+            )
+            StoreMetricDivider()
+            StoreMetricCell(
+                icon = FeatherIcons.Star,
+                value = stats?.stars?.toLong()?.let(::formatPluginCount),
+                label = stringResource(R.string.plugins_store_metric_stars),
+                loading = loading
+            )
+            StoreMetricDivider()
+            StoreMetricCell(
+                icon = FeatherIcons.Code,
+                value = item.plugin.minPluginApiVersion?.let { "≥ $it" },
+                label = stringResource(R.string.plugins_store_metric_plugin_api),
+                loading = false
+            )
+        }
+        if (stats?.stale == true) {
+            Text(
+                text = stringResource(R.string.plugins_store_changelog_cached),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.semanticColors.subtleText,
+                modifier = Modifier.padding(start = Spacing.lg, bottom = t.scale(6))
+            )
+        }
+    }
+}
+
+@Composable
+private fun RowScope.StoreMetricCell(
+    icon: ImageVector,
+    value: String?,
+    label: String,
+    loading: Boolean
+) {
+    val t = LocalUIDensityTokens.current
+    Column(
+        modifier = Modifier.weight(1f),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        if (loading) {
+            Box(modifier = Modifier.height(t.scale(18)), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(t.scale(14)),
+                    strokeWidth = 1.5.dp
+                )
+            }
+        } else {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(t.scale(18))
+            )
+        }
+        Spacer(modifier = Modifier.height(Spacing.xs))
+        Text(
+            text = value ?: "—",
+            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1
+        )
+    }
+}
+
+@Composable
+private fun StoreMetricDivider() {
+    VerticalDivider(
+        modifier = Modifier.height(36.dp),
+        color = MaterialTheme.semanticColors.subtleBorder
+    )
+}
+
+/** 「介绍」页签：完整简介 + 分类/许可证/主页/索引来源/源码仓库。 */
+@Composable
+private fun StoreOverviewContent(item: PluginStoreItem, languageTag: String) {
+    val context = LocalContext.current
+    SettingsGroupHeader(text = stringResource(R.string.plugins_section_summary))
+    SettingsGroup {
+        Text(
+            text = item.plugin.description.resolve(languageTag),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(Spacing.lg)
+        )
+    }
+
+    SettingsGroupHeader(text = stringResource(R.string.plugins_section_info))
+    SettingsGroup {
+        val tags = item.plugin.tags
+        val license = item.plugin.license
+        val homepage = item.plugin.homepage
+        if (tags.isNotEmpty()) {
+            SettingsRow(
+                icon = FeatherIcons.Package,
+                title = stringResource(R.string.plugins_store_detail_tags),
+                trailing = { StoreInfoValue(pluginTagText(tags)) }
+            )
+        }
+        if (license != null) {
+            if (tags.isNotEmpty()) SettingsDivider()
+            SettingsRow(
+                icon = FeatherIcons.Book,
+                title = stringResource(R.string.plugins_store_detail_license),
+                trailing = { StoreInfoValue(license) }
+            )
+        }
+        if (homepage != null) {
+            if (tags.isNotEmpty() || license != null) SettingsDivider()
+            SettingsRow(
+                icon = FeatherIcons.Globe,
+                title = stringResource(R.string.plugins_store_detail_homepage),
+                onClick = { openUrl(context, homepage) }
+            )
+        }
+        if (tags.isNotEmpty() || license != null || homepage != null) SettingsDivider()
+        SettingsRow(
+            icon = FeatherIcons.Server,
+            title = stringResource(R.string.plugins_store_detail_index_source),
+            trailing = { StoreInfoValue(item.source.name) }
+        )
+        SettingsDivider()
+        SettingsRow(
+            icon = FeatherIcons.Github,
+            title = stringResource(R.string.plugins_store_detail_source),
+            onClick = { openUrl(context, item.plugin.repository) }
+        )
+    }
+}
+
+/** 「更新日志」页签：加载 / 失败重试 / 空态 / Release 卡片列表。 */
+@Composable
+private fun StoreChangelogContent(state: PluginRepoStatsUiState?, onRetry: () -> Unit) {
+    val t = LocalUIDensityTokens.current
+    val stats = state?.stats
+    val releases = stats?.releases.orEmpty()
+    when {
+        state == null || (state.loading && stats == null) -> {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = t.scale(48)),
+                contentAlignment = Alignment.Center
+            ) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(t.scale(24)),
+                    strokeWidth = t.scale(2)
+                )
+            }
+        }
+        releases.isEmpty() && state?.failed == true -> {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = t.scale(40)),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(Spacing.sm)
+            ) {
+                Text(
+                    text = stringResource(R.string.plugins_store_changelog_failed),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                TextButton(onClick = onRetry) {
+                    Text(stringResource(R.string.plugins_store_retry))
+                }
+            }
+        }
+        releases.isEmpty() -> {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = t.scale(40)),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = stringResource(R.string.plugins_store_changelog_empty),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+        else -> {
+            Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                releases.forEach { release ->
+                    PluginReleaseCard(release)
+                }
+            }
+        }
+    }
+}
+
+/** 一条 Release：标签胶囊 + 预发布标记 + 日期 + 标题 + Markdown 正文。 */
+@Composable
+private fun PluginReleaseCard(release: PluginReleaseNote) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(Radius.lg),
+        color = MaterialTheme.semanticColors.cardSurface
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = Spacing.lg, vertical = Spacing.md),
+            verticalArrangement = Arrangement.spacedBy(Spacing.xs)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                McpPill(
+                    text = release.tag.ifBlank { "—" },
+                    textColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                    backgroundColor = MaterialTheme.colorScheme.secondaryContainer
+                )
+                if (release.prerelease) {
+                    Spacer(modifier = Modifier.width(Spacing.xs))
+                    McpPill(
+                        text = stringResource(R.string.plugins_store_changelog_prerelease),
+                        textColor = MaterialTheme.semanticColors.onWarningContainer,
+                        backgroundColor = MaterialTheme.semanticColors.warningContainer
+                    )
+                }
+                Spacer(modifier = Modifier.weight(1f))
+                releaseDateText(release.publishedAt)?.let { date ->
+                    Text(
+                        text = date,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.semanticColors.subtleText
+                    )
+                }
+            }
+            release.title?.takeIf { it.isNotBlank() && it != release.tag }?.let { title ->
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+            }
+            if (release.body.isNotBlank()) {
+                MarkdownContent(
+                    text = release.body,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.fillMaxWidth(),
+                    compact = true
+                )
+            }
+        }
+    }
+}
+
+private fun releaseDateText(value: String?): String? = value?.let {
+    runCatching { java.time.OffsetDateTime.parse(it).toLocalDate().toString() }.getOrNull()
+}
+
+private fun formatPluginCount(value: Long): String = when {
+    value >= 1_000_000L -> formatCountUnit(value, 1_000_000.0, "M")
+    value >= 1_000L -> formatCountUnit(value, 1_000.0, "k")
+    else -> value.toString()
+}
+
+private fun formatCountUnit(value: Long, divisor: Double, unit: String): String =
+    "%.1f".format(value / divisor).removeSuffix(".0") + unit
 
 /**
  * 详情页头部卡片：图标 + 名称 + 作者 + 描述。
