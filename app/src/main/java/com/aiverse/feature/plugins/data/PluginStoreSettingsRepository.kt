@@ -25,7 +25,7 @@ private val Context.pluginStoreSettingsDataStore by preferencesDataStore(
 class PluginStoreSettingsRepository @Inject constructor(
     @param:ApplicationContext private val context: Context
 ) {
-    /** 未写过 key 的新用户默认拿到完整 CDN 形态；写过（含空串）则按用户值返回。 */
+    /** 默认不内置镜像：没填就是空串，直连 GitHub；填了才用用户自己的镜像。 */
     val downloadMirror: Flow<String> = context.pluginStoreSettingsDataStore.data.map {
         it[KEY] ?: DEFAULT_DOWNLOAD_MIRROR
     }
@@ -44,10 +44,8 @@ class PluginStoreSettingsRepository @Inject constructor(
     }
 
     companion object {
-        /** 默认 CDN 镜像前缀；留空时直连 GitHub。 */
-        const val DEFAULT_DOWNLOAD_MIRROR = "https://cdn.gh-proxy.com/"
-        /** 备用 CDN 镜像，默认镜像失败后依次回退到它与直连。 */
-        const val ALT_DOWNLOAD_MIRROR = "https://v6.gh-proxy.org/https://github.com/"
+        /** 不预置任何镜像：用户没填就是空串，直接连 GitHub。 */
+        const val DEFAULT_DOWNLOAD_MIRROR = ""
 
         private val KEY = stringPreferencesKey("download_mirror")
         private val SCHEME = Regex("https?://")

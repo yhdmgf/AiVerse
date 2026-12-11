@@ -478,8 +478,8 @@
     <string name="plugins_source_enable_confirm_message">「%1$s」由第三方维护，其中的插件可能读取你的聊天记录、本地文件或网络权限，存在隐私泄露与安全风险。请仅在你信任该来源时开启。</string>
     <string name="plugins_source_enable_confirm_confirm">开启</string>
     <string name="plugins_store_mirror_label">镜像加速地址</string>
-    <string name="plugins_store_mirror_placeholder">https://cdn.gh-proxy.com/</string>
-    <string name="plugins_store_mirror_hint">留空则直连 GitHub；默认走 CDN，失败自动回退备用节点与直连</string>
+    <string name="plugins_store_mirror_placeholder">https://your-mirror.example/</string>
+    <string name="plugins_store_mirror_hint">留空则直连 GitHub；填了 API、RAW 与插件包都走该镜像</string>
     <string name="plugins_store_mirror_invalid">请填写 http:// 或 https:// 开头的地址</string>
     <string name="plugins_permissions_section">权限</string>
     <string name="plugins_shizuku_section">Shizuku</string>

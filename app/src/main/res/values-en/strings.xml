@@ -478,7 +478,7 @@
     <string name="plugins_source_enable_confirm_message">“%1$s” is maintained by a third party. Its plugins may read your chats, local files or network access and pose privacy and security risks. Enable it only if you trust this source.</string>
     <string name="plugins_source_enable_confirm_confirm">Enable</string>
     <string name="plugins_store_mirror_label">Download mirror</string>
-    <string name="plugins_store_mirror_placeholder">https://cdn.gh-proxy.com/</string>
+    <string name="plugins_store_mirror_placeholder">https://your-mirror.example/</string>
     <string name="plugins_store_mirror_hint">Leave blank to connect directly; CDN by default, falls back to a backup mirror then direct</string>
     <string name="plugins_store_mirror_invalid">Enter a URL starting with http:// or https://</string>
     <string name="plugins_permissions_section">Permissions</string>

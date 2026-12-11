@@ -116,7 +116,7 @@ class NoMatchingReleaseException(message: String) : IOException(message)
  * 此处再克隆一份独立超时与关闭缓存，避免互相影响。
  *
  * 索引、包下载与仓库查询的镜像前缀都从 [PluginStoreSettingsRepository] 读取（与插件商店设置一致）：
- * 默认走 CDN，失败依次回退备用节点与直连；镜像留空时直连。
+ * 用户填了镜像就走镜像、失败再直连；没填就直连。
  * 索引也走镜像，但代理常把错误页以 200 返回，因此每个候选地址都要解析成功才算命中。
  */
 @Singleton
@@ -283,14 +283,6 @@ class PluginIndexClient @Inject constructor(
         return comparable >= minimum
     }
 
-    /**
-     * 读取设置里的镜像前缀，生成「用户镜像 → 备用节点 → 直连」的候选地址列表。
-     * 镜像留空（[PluginStoreSettingsRepository.mirrorPrefix] 返回 null）时只返回直连地址。
-     */
-    /** 仓库指标优先直连 GitHub，失败再回退镜像：镜像转发会多 1–2 秒。 */
-    private suspend fun directFirst(url: String): List<String> =
-        listOf(url) + mirrorCandidates(url).filter { it != url }
-
     private suspend fun mirrorCandidates(url: String): List<String> {
         // 只认用户在「插件商店设置」里填的镜像：填了就先走它、失败再直连；没填就直连。
         // 不再内置第二备用镜像——多一次转发就多 1–2 秒，还会盖掉用户自己的选择。
@@ -382,7 +374,7 @@ class PluginIndexClient @Inject constructor(
     ): PluginReleaseAsset? {
         val releases = runCatching {
             apiGet<List<GitHubRelease>>(
-                directFirst("$GITHUB_API/repos/$owner/$repo/releases?per_page=$MAX_RELEASES")
+                mirrorCandidates("$GITHUB_API/repos/$owner/$repo/releases?per_page=$MAX_RELEASES")
             )
         }.getOrNull() ?: return null
         // 草稿 release 的 asset 对外不可下载，预先排除。
@@ -419,7 +411,7 @@ class PluginIndexClient @Inject constructor(
         expectedName: String?
     ): PluginReleaseAsset {
         val listing = apiGet<List<GitHubContent>>(
-            directFirst("$GITHUB_API/repos/$owner/$repo/contents/$PACKAGES_DIR?ref=$DEFAULT_BRANCH")
+            mirrorCandidates("$GITHUB_API/repos/$owner/$repo/contents/$PACKAGES_DIR?ref=$DEFAULT_BRANCH")
         )
         val candidates = listing.filter { it.type == "file" && it.name.endsWith(".zip") }
         val matched = when {
@@ -465,14 +457,14 @@ class PluginIndexClient @Inject constructor(
                 return@withLock cached
             }
             try {
-                // 两个接口并发跑，且优先直连 GitHub：镜像代理要多一次握手转发，详情页等不起。
+                // 两个接口并发跑；地址顺序同全局策略：填了镜像走镜像，没填直连。
                 val (info, releases) = coroutineScope {
                     val repoInfo = async {
-                        apiGet<GitHubRepo>(directFirst("$GITHUB_API/repos/$owner/$repo"))
+                        apiGet<GitHubRepo>(mirrorCandidates("$GITHUB_API/repos/$owner/$repo"))
                     }
                     val releaseList = async {
                         apiGet<List<GitHubRelease>>(
-                            directFirst("$GITHUB_API/repos/$owner/$repo/releases?per_page=$MAX_RELEASES")
+                            mirrorCandidates("$GITHUB_API/repos/$owner/$repo/releases?per_page=$MAX_RELEASES")
                         )
                     }
                     repoInfo.await() to releaseList.await()
