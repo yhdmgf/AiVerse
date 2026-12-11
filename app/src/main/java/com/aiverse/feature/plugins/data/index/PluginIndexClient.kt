@@ -1,6 +1,7 @@
 package com.aiverse.feature.plugins.data.index
 
 import android.content.Context
+import com.aiverse.core.util.FileLogger
 import com.aiverse.feature.plugins.data.PluginStoreSettingsRepository
 import com.aiverse.feature.plugins.domain.PluginManifestParser
 import com.aiverse.feature.plugins.domain.SemVer
@@ -874,6 +875,7 @@ class PluginIndexClient @Inject constructor(
     }
 
     internal companion object {
+        const val TAG = "PluginIndexClient"
         const val GITHUB_API = "https://api.github.com"
         const val GITHUB_RAW = "https://raw.githubusercontent.com"
         const val RAW_GITHUB_HOST = "raw.githubusercontent.com"
