@@ -129,9 +129,11 @@ jobs:
           --stacktrace
 
       # 构建完成先签名、签完再上传：不产生未签名中间包，也不另起 job。
-      # 签名沿用上面已还原的正式版密钥（app/AiVerse.jks），显式开 v1（minSdk 26 起 AGP 默认不写 v1，
-      # 只认 v1 的签名工具会显示“未签名”）。zipalign 必须在签名前，v2/v3 覆盖整份文件。
-      # fork PR 拿不到 Secrets 时保留 AGP 原始产物，只告警不失败。
+      # 签名沿用上面已还原的正式版密钥（app/AiVerse.jks）。三套方案都要有：
+      #   v1 用 JDK 的 jarsigner 写 JAR 签名——新版 build-tools 的 apksigner 对 minSdk>=24 的包
+      #   会忽略 --v1-signing-enabled true，只认 v1 的校验工具仍会显示“未签名”；
+      #   写完 v1 再 zipalign，最后用 apksigner 补 v2/v3（覆盖整份文件，必须在最后）。
+      # fork PR 拿不到 Secrets 时保留 AGP 原始产物，只告警不失败（由 sign-fork-pr 工作流补签）。
       - name: Sign debug APK (v1 + v2 + v3)
         run: |
           set -e
@@ -150,11 +152,19 @@ jobs:
           STORE_PASS=$(sed -n 's/^storePassword=//p' app/keystore.properties)
           KEY_ALIAS=$(sed -n 's/^keyAlias=//p' app/keystore.properties)
           KEY_PASS=$(sed -n 's/^keyPassword=//p' app/keystore.properties)
+          # 1) v1：JAR 签名（jarsigner 只写 META-INF，之后 zipalign 不改内容，v1 仍有效）
           "$BT/zipalign" -p -f 4 "$APK" out/app-universal-debug.apk
+          jarsigner -keystore app/AiVerse.jks -storepass "$STORE_PASS" \
+            -keypass "$KEY_PASS" -sigalg SHA256withRSA -digestalg SHA-256 \
+            out/app-universal-debug.apk "$KEY_ALIAS"
+          # 2) jarsigner 重排过 zip，重新对齐，避免 Android 侧解析变慢
+          "$BT/zipalign" -p -f 4 out/app-universal-debug.apk out/app-universal-debug-aligned.apk
+          mv out/app-universal-debug-aligned.apk out/app-universal-debug.apk
+          # 3) v2/v3：放最后，签名覆盖对齐后的整份文件
           "$BT/apksigner" sign \
             --ks app/AiVerse.jks --ks-key-alias "$KEY_ALIAS" \
             --ks-pass "pass:$STORE_PASS" --key-pass "pass:$KEY_PASS" \
-            --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true \
+            --v1-signing-enabled false --v2-signing-enabled true --v3-signing-enabled true \
             out/app-universal-debug.apk
           rm -f app/AiVerse.jks app/keystore.properties
 
