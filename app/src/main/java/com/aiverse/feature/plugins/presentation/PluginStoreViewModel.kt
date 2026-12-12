@@ -242,6 +242,11 @@ class PluginStoreViewModel @Inject constructor(
 
     fun setBrowseQuery(value: String) {
         _browseQuery.value = value
+        // 搜索走全库，分类与快捷筛选不再参与过滤；一并清掉，免得高亮着的 chip 与结果对不上。
+        if (value.isNotBlank()) {
+            _browseTag.value = null
+            _browseQuickFilter.value = null
+        }
     }
 
     fun setBrowseTag(value: String?) {

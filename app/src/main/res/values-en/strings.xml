@@ -525,7 +525,7 @@
     <string name="plugins_no_contents">Nothing to show</string>
     <string name="plugins_empty_title">No plugins installed</string>
     <string name="plugins_empty_hint">Tap + to import a plugin package (.zip). Plugins can give the AI extra skills and sub-agents.</string>
-    <string name="plugins_search_placeholder">Search plugins…</string>
+    <string name="plugins_search_placeholder">Search plugins or authors…</string>
     <string name="plugins_search_empty">No matching plugins found</string>
     <string name="plugins_update_available">Update</string>
     <string name="plugins_update_version_transition">v%1$s → v%2$s</string>
