@@ -107,7 +107,8 @@ fun SwipeToDeleteRow(
                         checkedColor = MaterialTheme.colorScheme.primary,
                         uncheckedColor = MaterialTheme.colorScheme.onSurfaceVariant
                     ),
-                    modifier = Modifier.padding(horizontal = Spacing.xs)
+                    // 右侧不留内边距：行内容自带 start 留白，勾选框再叠一层会显得离文字太远。
+                    modifier = Modifier.padding(start = Spacing.xs)
                 )
             }
             Box(modifier = Modifier.weight(1f)) {
