@@ -477,6 +477,8 @@
     <string name="plugins_source_enable_confirm_title">启用第三方插件源？</string>
     <string name="plugins_source_enable_confirm_message">「%1$s」由第三方维护，其中的插件可能读取你的聊天记录、本地文件或网络权限，存在隐私泄露与安全风险。请仅在你信任该来源时开启。</string>
     <string name="plugins_source_enable_confirm_confirm">开启</string>
+    <string name="plugins_store_developer_label">开发者</string>
+    <string name="plugins_store_version_label">版本</string>
     <string name="plugins_store_mirror_label">镜像加速地址</string>
     <string name="plugins_store_mirror_placeholder">https://your-mirror.example/</string>
     <string name="plugins_store_mirror_hint">留空则直连 GitHub；填了 API、RAW 与插件包都走该镜像</string>

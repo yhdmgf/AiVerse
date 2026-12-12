@@ -477,6 +477,8 @@
     <string name="plugins_source_enable_confirm_title">Enable this third-party source?</string>
     <string name="plugins_source_enable_confirm_message">“%1$s” is maintained by a third party. Its plugins may read your chats, local files or network access and pose privacy and security risks. Enable it only if you trust this source.</string>
     <string name="plugins_source_enable_confirm_confirm">Enable</string>
+    <string name="plugins_store_developer_label">Developer</string>
+    <string name="plugins_store_version_label">Version</string>
     <string name="plugins_store_mirror_label">Download mirror</string>
     <string name="plugins_store_mirror_placeholder">https://your-mirror.example/</string>
     <string name="plugins_store_mirror_hint">Leave blank to connect directly; CDN by default, falls back to a backup mirror then direct</string>
