@@ -165,6 +165,8 @@ class PluginIndexClient @Inject constructor(
         // 与上游 AiCode 一致：单次 API 调用最多 60 秒（慢镜像下一次 release 列表能拉到 50 秒以上）。
         .callTimeout(60, java.util.concurrent.TimeUnit.SECONDS)
         .cache(null)
+        // 镜像加速（含用户手填的 gh.qlyyz.xyz）需要逐跳补签名头。
+        .addNetworkInterceptor(com.aiverse.core.net.GhProxy.networkInterceptor)
         .build()
 
     // 插件包下载单独一份：不设 callTimeout（可到 6MB 以上，慢网下持续有数据就不打断），
@@ -327,10 +329,14 @@ class PluginIndexClient @Inject constructor(
         listOf(url) + mirrorCandidates(url).filter { it != url }
 
     private suspend fun mirrorCandidates(url: String): List<String> {
-        // 只认用户在「插件商店设置」里填的镜像：填了就先走它、失败再直连；没填就直连。
+        // 默认走内置公共镜像，填了先走用户的镜像、失败再直连；
         // 不再内置第二备用镜像——多一次转发就多 1–2 秒，还会盖掉用户自己的选择。
         val mirror = storeSettingsRepository.downloadMirror.first()
         val prefix = PluginStoreSettingsRepository.mirrorPrefix(mirror) ?: return listOf(url)
+        // 自建镜像对 raw/api/Release 校验签名：没注入密钥（本地构建、fork PR）时直接跳过一次注定 401 的请求。
+        if (prefix.contains(com.aiverse.core.net.GhProxy.HOST) && !com.aiverse.core.net.GhProxy.enabled) {
+            return listOf(url)
+        }
         return listOf("$prefix/$url", url)
     }
 

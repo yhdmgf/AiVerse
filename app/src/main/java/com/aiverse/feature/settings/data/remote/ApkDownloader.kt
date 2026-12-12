@@ -3,6 +3,7 @@ package com.aiverse.feature.settings.data.remote
 import android.content.Context
 import com.aiverse.R
 import com.aiverse.core.net.AppProxy
+import com.aiverse.core.net.GhProxy
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
 import java.io.IOException
@@ -57,6 +58,8 @@ class ApkDownloader @Inject constructor(
         OkHttpClient.Builder()
             .connectTimeout(CONNECT_TIMEOUT_SECONDS, TimeUnit.SECONDS)
             .readTimeout(READ_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+            // 每片 Range 与 302 二跳都要重新签名，故挂网络层拦截器。
+            .addNetworkInterceptor(GhProxy.networkInterceptor)
             .proxyAuthenticator(AppProxy.okHttpAuthenticator)
             .build()
     }
@@ -84,6 +87,7 @@ class ApkDownloader @Inject constructor(
         val dest = File(dir, fileName)
 
         val candidates = buildList {
+            if (GhProxy.enabled) GhProxy.rewrite(url).takeIf { it != url }?.let(::add)
             buildGitcodeUrl(url)?.let(::add)
             add(url)
             (V6_MIRROR + url).takeIf { it != url }?.let(::add)

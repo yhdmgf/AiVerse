@@ -4,6 +4,7 @@ import android.content.Context
 import android.os.Build
 import com.aiverse.R
 import com.aiverse.core.markdown.GithubFlavoredMarkdown
+import com.aiverse.core.net.GhProxy
 import com.aiverse.feature.settings.data.repository.UpdateChannel
 import com.aiverse.feature.settings.presentation.component.compareVersions
 import com.aiverse.feature.settings.presentation.component.parseVersionTag
@@ -65,7 +66,14 @@ class UpdateCheckService @Inject constructor(
         withContext(Dispatchers.IO) {
             runCatching {
                 val req = okhttp3.Request.Builder()
-                    .url("$GITHUB_RELEASES_API?per_page=50")
+                    // 有密钥才走镜像（镜像对 api 校验签名，无密钥直接 401），否则直连。
+                    .url(
+                        if (GhProxy.enabled) {
+                            GhProxy.rewrite("$GITHUB_RELEASES_API?per_page=50")
+                        } else {
+                            "$GITHUB_RELEASES_API?per_page=50"
+                        }
+                    )
                     .header("Accept", "application/vnd.github+json")
                     .build()
                 SHARED_CLIENT.newCall(req).execute().use { resp ->
@@ -160,6 +168,7 @@ class UpdateCheckService @Inject constructor(
         const val SHA256_PREFIX = "sha256:"
         val SHARED_CLIENT by lazy {
             okhttp3.OkHttpClient.Builder()
+                .addNetworkInterceptor(GhProxy.networkInterceptor)
                 .proxyAuthenticator(com.aiverse.core.net.AppProxy.okHttpAuthenticator)
                 .build()
         }
