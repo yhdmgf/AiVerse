@@ -194,6 +194,12 @@ private fun RoleList(
                     selectionMode = selection.isActive,
                     selected = selection.isSelected(role.id),
                     onToggleSelect = { selection.toggle(role.id) },
+                    onLongPressSelect = {
+                        if (!selection.isActive && !role.isBuiltin) {
+                            selection.enter()
+                            selection.toggle(role.id)
+                        }
+                    },
                     onToggleEnabled = { onToggleEnabled(role.id, it) }
                 )
             }
@@ -210,6 +216,7 @@ private fun RoleRow(
     selectionMode: Boolean = false,
     selected: Boolean = false,
     onToggleSelect: () -> Unit = {},
+    onLongPressSelect: () -> Unit = {},
     onToggleEnabled: (Boolean) -> Unit = {}
 ) {
     val t = LocalUIDensityTokens.current
@@ -223,6 +230,7 @@ private fun RoleRow(
         selectionMode = selectionMode,
         selected = selected,
         onToggleSelect = onToggleSelect,
+        onLongClick = if (role.isBuiltin) null else onLongPressSelect,
         selectable = !role.isBuiltin
     ) {
         Row(

@@ -190,7 +190,13 @@ internal fun McpSection(
                             onDelete = { onDelete(entry.server.name, entry.scope) },
                             selectionMode = selection.isActive,
                             selected = selection.isSelected(mcpSelectionKey(entry.server.name, entry.scope)),
-                            onToggleSelect = { selection.toggle(mcpSelectionKey(entry.server.name, entry.scope)) }
+                            onToggleSelect = { selection.toggle(mcpSelectionKey(entry.server.name, entry.scope)) },
+                            onLongPressSelect = {
+                                if (!selection.isActive) {
+                                    selection.enter()
+                                    selection.toggle(mcpSelectionKey(entry.server.name, entry.scope))
+                                }
+                            }
                         )
                     }
                 }
@@ -268,7 +274,8 @@ internal fun McpServerRow(
     onDelete: () -> Unit,
     selectionMode: Boolean = false,
     selected: Boolean = false,
-    onToggleSelect: () -> Unit = {}
+    onToggleSelect: () -> Unit = {},
+    onLongPressSelect: () -> Unit = {}
 ) {
     val t = LocalUIDensityTokens.current
     val isConnected = server.enabled && status?.state == McpServerStatus.State.CONNECTED
@@ -314,7 +321,8 @@ internal fun McpServerRow(
         onClick = onClick,
         selectionMode = selectionMode,
         selected = selected,
-        onToggleSelect = onToggleSelect
+        onToggleSelect = onToggleSelect,
+        onLongClick = onLongPressSelect
     ) {
         Row(
             modifier = Modifier

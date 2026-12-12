@@ -233,6 +233,12 @@ internal fun ScheduledTasksSection(
                             selectionMode = selection.isActive,
                             selected = selection.isSelected(task.id),
                             onToggleSelect = { selection.toggle(task.id) },
+                    onLongPressSelect = {
+                        if (!selection.isActive) {
+                            selection.enter()
+                            selection.toggle(task.id)
+                        }
+                    },
                             onToggleEnabled = { enabled -> viewModel.setEnabled(task.id, enabled) }
                         )
                     }
@@ -594,6 +600,7 @@ private fun SchedulerTaskRow(
     selectionMode: Boolean = false,
     selected: Boolean = false,
     onToggleSelect: () -> Unit = {},
+    onLongPressSelect: () -> Unit = {},
     onToggleEnabled: (Boolean) -> Unit
 ) {
     SwipeToDeleteRow(
@@ -603,6 +610,7 @@ private fun SchedulerTaskRow(
         selectionMode = selectionMode,
         selected = selected,
         onToggleSelect = onToggleSelect,
+        onLongClick = onLongPressSelect,
         selectable = true
     ) {
         Row(
