@@ -129,9 +129,10 @@ jobs:
           --stacktrace
 
       # 构建完成先签名、签完再上传：不产生未签名中间包，也不另起 job。
-      # 签名沿用上面已还原的正式版密钥（app/AiVerse.jks），显式开 v1（minSdk 26 起 AGP 默认不写 v1，
-      # 只认 v1 的签名工具会显示“未签名”）。zipalign 必须在签名前，v2/v3 覆盖整份文件。
-      # fork PR 拿不到 Secrets 时保留 AGP 原始产物，只告警不失败。
+      # 签名沿用上面已还原的正式版密钥（app/AiVerse.jks），三套方案都要有。
+      # apksigner 默认按清单里的 minSdk 决定是否写 v1（本包 minSdk 26 → 不写 v1），
+      # 所以显式传 --min-sdk-version 23 强制它写 v1；v2/v3 仍覆盖整份文件。
+      # fork PR 拿不到 Secrets 时保留 AGP 原始产物，只告警不失败（由 sign-fork-pr 工作流补签）。
       - name: Sign debug APK (v1 + v2 + v3)
         run: |
           set -e
@@ -154,6 +155,7 @@ jobs:
           "$BT/apksigner" sign \
             --ks app/AiVerse.jks --ks-key-alias "$KEY_ALIAS" \
             --ks-pass "pass:$STORE_PASS" --key-pass "pass:$KEY_PASS" \
+            --min-sdk-version 23 \
             --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true \
             out/app-universal-debug.apk
           rm -f app/AiVerse.jks app/keystore.properties
