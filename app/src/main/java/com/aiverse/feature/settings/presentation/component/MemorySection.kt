@@ -264,7 +264,7 @@ private fun MemoryRow(
 ) {
     if (selection == null || selectionKey == null || !selection.isActive) {
         SettingsRow(
-            icon = FeatherIcons.FileText,
+            icon = null,
             title = memory.name,
             subtitle = memory.description.takeIf { it.isNotBlank() },
             onClick = onClick,
@@ -282,7 +282,7 @@ private fun MemoryRow(
                 onCheckedChange = { selection.toggle(selectionKey) }
             )
             SettingsRow(
-                icon = FeatherIcons.FileText,
+                icon = null,
                 title = memory.name,
                 subtitle = memory.description.takeIf { it.isNotBlank() },
                 onClick = null,

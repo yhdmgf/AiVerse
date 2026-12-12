@@ -322,27 +322,6 @@ internal fun McpServerRow(
                 .padding(horizontal = Spacing.lg, vertical = t.listCellPaddingVertical),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // 左侧容器图标
-            Box(
-                modifier = Modifier
-                    .size(40.dp)
-                    .background(
-                        color = MaterialTheme.colorScheme.surfaceVariant,
-                        shape = RoundedCornerShape(8.dp)
-                    )
-            ) {
-                Icon(
-                    imageVector = FeatherIcons.Box,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier
-                        .size(22.dp)
-                        .align(Alignment.Center)
-                )
-            }
-
-            Spacer(modifier = Modifier.width(Spacing.md))
-
             // 中间：名称 / 类型 + 摘要
             Column(modifier = Modifier.weight(1f)) {
                 Text(
