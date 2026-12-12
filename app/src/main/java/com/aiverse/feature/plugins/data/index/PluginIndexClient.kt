@@ -467,8 +467,11 @@ class PluginIndexClient @Inject constructor(
             val cached = repoStatsCache[key] ?: readRepoStatsCache(key)?.also {
                 repoStatsCache[key] = it
             }
-            if (!forceRefresh && cached != null &&
-                System.currentTimeMillis() - cached.fetchedAt < REPO_STATS_CACHE_TTL_MS
+            // 只有「星标和下载量都拿到」的才算可用缓存：以前把失败时的半截结果也写进缓存，
+            // 之后一小时内都直接返回那份空下载量，看起来就像永远加载不出来。
+            val cacheComplete = cached != null && cached.stars != null && cached.downloads != null
+            if (!forceRefresh && cacheComplete &&
+                System.currentTimeMillis() - cached!!.fetchedAt < REPO_STATS_CACHE_TTL_MS
             ) {
                 return@withLock cached
             }
@@ -509,8 +512,11 @@ class PluginIndexClient @Inject constructor(
                 stale = info == null || releases == null
             )
             repoStatsCache[key] = stats
-            runCatching { writeRepoStatsCache(key, stats) }
-                .onFailure { FileLogger.w(TAG, "写入插件仓库缓存失败: ${plugin.id}", it) }
+            // 只缓存完整结果，半截数据不落盘，下次进详情页还能重新拉。
+            if (stats.stars != null && stats.downloads != null) {
+                runCatching { writeRepoStatsCache(key, stats) }
+                    .onFailure { FileLogger.w(TAG, "写入插件仓库缓存失败: ${plugin.id}", it) }
+            }
             stats
         }
     }

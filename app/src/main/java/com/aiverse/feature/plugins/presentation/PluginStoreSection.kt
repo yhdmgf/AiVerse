@@ -1125,21 +1125,26 @@ private fun StoreHeaderCard(item: PluginStoreItem, languageTag: String) {
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
-                    Text(
-                        text = item.plugin.author,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    val description = item.plugin.description.resolve(languageTag)
-                    if (description.isNotBlank()) {
-                        Spacer(modifier = Modifier.height(Spacing.xs))
+                    // 作者在左、版本在右，和官方一致；简介只在下方「简介」分组里出现一次。
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = t.scale(2), end = t.scale(72)),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
                         Text(
-                            text = description,
+                            text = item.plugin.author,
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 3,
+                            maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.padding(end = Spacing.xl)
+                            modifier = Modifier.weight(1f)
+                        )
+                        Text(
+                            text = "v${item.plugin.version}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1
                         )
                     }
                 }
