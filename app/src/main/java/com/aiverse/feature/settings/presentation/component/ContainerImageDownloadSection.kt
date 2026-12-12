@@ -178,7 +178,8 @@ internal fun ContainerImageDownloadSection(
                         selected = selection.isSelected(entry.id),
                         onToggleSelect = { selection.toggle(entry.id) },
                         onLongPressSelect = {
-                            if (!selection.isActive && isDownloaded) {
+                            // 是否可进入多选由行内按 isDownloaded 判定，这里不重复取值。
+                            if (!selection.isActive) {
                                 selection.enter()
                                 selection.toggle(entry.id)
                             }
