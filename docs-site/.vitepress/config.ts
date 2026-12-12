@@ -1,4 +1,12 @@
 import { defineConfig } from 'vitepress'
+import { createHash } from 'node:crypto'
+import { readFileSync } from 'node:fs'
+
+// 站点样式带内容哈希：CDN 忽略查询串，只有换文件名才能避开旧缓存。
+const customCssHash = createHash('sha1')
+  .update(readFileSync(new URL('../docs/public/custom-app.css', import.meta.url)))
+  .digest('hex')
+  .slice(0, 10)
 
 const siteData = {
   "lang": "en-US",
@@ -1286,7 +1294,7 @@ export default defineConfig({
   },
   head: [
     ['link', { rel: 'icon', href: '/favicon.ico', type: 'image/x-icon' }],
-    ['link', { rel: 'stylesheet', href: '/custom-app.css' }],
+    ['link', { rel: 'stylesheet', href: `/custom-app.${customCssHash}.css` }],
     ['script', { src: '/site-enhance2.js' }]
   ],
   locales: siteData.locales,

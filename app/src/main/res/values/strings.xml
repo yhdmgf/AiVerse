@@ -525,7 +525,7 @@
     <string name="plugins_no_contents">没有可显示的内容</string>
     <string name="plugins_empty_title">还没有安装插件</string>
     <string name="plugins_empty_hint">点右上角「＋」导入插件包（.zip）。插件可以为 AI 提供额外的技能和子代理。</string>
-    <string name="plugins_search_placeholder">搜索插件…</string>
+    <string name="plugins_search_placeholder">搜索插件或作者…</string>
     <string name="plugins_search_empty">未找到匹配的插件</string>
     <string name="plugins_update_available">可更新</string>
     <string name="plugins_update_version_transition">v%1$s → v%2$s</string>

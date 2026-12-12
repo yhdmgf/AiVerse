@@ -572,7 +572,7 @@ button:active, [role="button"]:active { transform: scale(.985); }
   }
 }
 
-/* 首页 CTA 按钮：6 个，每行 2 个，共三行 */
+/* 首页 CTA 按钮：6 个，每行 2 个，共三行，左右两列严格对齐 */
 .VPHero .actions, .VPHomeHero .actions {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

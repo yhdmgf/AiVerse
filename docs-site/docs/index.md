@@ -32,6 +32,9 @@ hero:
     - theme: alt
       text: Gitee
       link: https://gitee.com/aiverse-app/AiVerse
+    - theme: alt
+      text: 我的 QQ 群
+      link: https://qm.qq.com/q/468hF5S7Ek
 
 features:
   - title: AI Agent
