@@ -1050,10 +1050,12 @@ class PluginIndexClient @Inject constructor(
             }
             scores[id] = score
             repositories[id] = entry.repository
-            metrics[id] = PluginStoreMetrics(
-                stars = entry.stars?.takeIf { it >= 0 },
-                downloads = entry.downloads?.takeIf { it >= 0L }
-            )
+            val stars = entry.stars?.takeIf { it >= 0 }
+            val downloads = entry.downloads?.takeIf { it >= 0L }
+            // 旧快照没有这两个字段：不写空条目，避免和缓存里的同名榜单不等价。
+            if (stars != null || downloads != null) {
+                metrics[id] = PluginStoreMetrics(stars, downloads)
+            }
             recommendationPriorities[id] = entry.recommendation.map { value ->
                 val content = value.content
                 val priority = content.toLongOrNull() ?: return null
