@@ -477,16 +477,24 @@ class PluginIndexClient @Inject constructor(
             }
             // 星标与发布列表分开请求：一项失败不再带崩另一项
             // （之前星标 403 会让下载量和更新日志一起变空）。
-            val info = runCatching {
-                apiGet<GitHubRepo>(apiCandidates(GITHUB_API + "/repos/$owner/$repo"))
-            }.onFailure {
-                FileLogger.w(TAG, "读取仓库信息失败: ${plugin.id}", it)
-            }.getOrNull()
-            val releases = runCatching { fetchAllRepoReleases(owner, repo) }
-                .onFailure {
-                    FileLogger.w(TAG, "读取仓库发布列表失败: ${plugin.id}", it)
+            // 两个请求并发跑，并且各自兜住自己的异常：一项失败不影响另一项，也不会把总耗时翻倍。
+            val (info, releases) = coroutineScope {
+                val infoJob = async {
+                    runCatching {
+                        apiGet<GitHubRepo>(apiCandidates(GITHUB_API + "/repos/$owner/$repo"))
+                    }.onFailure {
+                        FileLogger.w(TAG, "读取仓库信息失败: ${plugin.id}", it)
+                    }.getOrNull()
                 }
-                .getOrNull()
+                val releasesJob = async {
+                    runCatching { fetchAllRepoReleases(owner, repo) }
+                        .onFailure {
+                            FileLogger.w(TAG, "读取仓库发布列表失败: ${plugin.id}", it)
+                        }
+                        .getOrNull()
+                }
+                infoJob.await() to releasesJob.await()
+            }
             // GitHub 匿名接口 60 次/小时，连着看几个详情就 403；索引仓库用工作流（带 token）
             // 算好的累计指标兜底，保证星标和下载量还能出数。
             val published: PluginStoreMetrics? = if (info == null || releases == null) {
