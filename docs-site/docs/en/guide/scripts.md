@@ -86,6 +86,20 @@ author.plugin-name_version.zip
 - The store index refreshes when you open the store, pull to refresh, or on the startup check; offline it shows the last cache, so freshly published plugins may take a moment.
 - Packages are hosted on GitHub and downloaded through a mirror; the index itself is fetched directly.
 
+#### Store trending
+
+The "**Trending**" chip sits next to "All / Official / Update available" in the filter row and gives new or overlooked plugins a slot:
+
+- **How it ranks**: heat comes from each plugin's recent download growth — daily downloads are smoothed with a logarithm, then blended as 0.7 × the last-7-day mean plus 0.3 × the last-28-day mean. Plugins with no download growth in the past 30 days are left out.
+- **Slots**: the top 10 places hold 6 **trend slots** (pure heat) and 4 **recommendation slots**, pinned at positions 3, 5, 7 and 9; everything after #10 follows by heat. When fewer than 10 entries qualify, no recommendation slots are used.
+- **Rotation**: the list changes every 6 hours, four times a day (02:00, 08:00, 14:00, 20:00). While you stay on the page it re-ranks automatically; no manual refresh needed.
+- **Badges**: trend slots use the primary badge colour, recommendation slots the secondary one. Tap an entry to open its detail page and install.
+- **Source**: `stats.json` on the `data` branch of the index repository, produced by the daily stats job. The store first paints the last cached list, and if the network fails the snapshot stays valid for 72 hours, so the tab never goes blank.
+
+#### Detail page
+
+The header shows the plugin name, author and a "Developer" tag on the left, and the version plus a "Version" tag on the right. Below sits a row of metrics — stars, installs, minimum host version — then the "About / Changelog" tabs. Stars, installs and the changelog come from the code repository; when they cannot be fetched the value reads "—", and switching to "Changelog" or tapping "Retry" requests them again.
+
 **Plugin settings (gear, top right)**
 
 | Item | Notes |

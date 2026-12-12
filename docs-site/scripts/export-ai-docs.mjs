@@ -1,6 +1,7 @@
 // 构建后把 docs/**/*.md 镜像到 .vitepress/dist/md/，并在站点根生成 llms.txt。
 // 镜像内指向本站文档页的 Markdown 链接改写为 .md 直链（绝对 URL），让 AI 顺着抓到的都是纯 md。
-import { mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import { copyFileSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
 import { dirname, join, posix } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -171,3 +172,8 @@ const enIndex = buildIndex(true)
 writeFileSync(join(distDir, 'search-index.json'), JSON.stringify(zhIndex))
 writeFileSync(join(distDir, 'search-index-en.json'), JSON.stringify(enIndex))
 console.log(`search index: zh=${zhIndex.length} en=${enIndex.length}`)
+
+// ---- 站点样式按内容哈希复制一份：index.html 引用带哈希的文件名，绕开 CDN 对查询串的缓存 ----
+const customCssSrc = join(distDir, 'custom-app.css')
+const customCssHash = createHash('sha1').update(readFileSync(customCssSrc)).digest('hex').slice(0, 10)
+copyFileSync(customCssSrc, join(distDir, `custom-app.${customCssHash}.css`))
