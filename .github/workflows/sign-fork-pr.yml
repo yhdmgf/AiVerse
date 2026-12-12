@@ -86,15 +86,12 @@ jobs:
           STORE_PASS=$(sed -n 's/^storePassword=//p' sign.properties)
           KEY_ALIAS=$(sed -n 's/^keyAlias=//p' sign.properties)
           KEY_PASS=$(sed -n 's/^keyPassword=//p' sign.properties)
-          # v1 用 jarsigner（新版 apksigner 对 minSdk>=24 不再写 v1），随后重新对齐，最后补 v2/v3
+          # 清单 minSdk 26 时 apksigner 默认不写 v1，显式压到 23 才会写 v1
           "$BT/zipalign" -p -f 4 "$APK" out/app-universal-debug.apk
-          jarsigner -keystore sign.jks -storepass "$STORE_PASS" -keypass "$KEY_PASS" \
-            -sigalg SHA256withRSA -digestalg SHA-256 out/app-universal-debug.apk "$KEY_ALIAS"
-          "$BT/zipalign" -p -f 4 out/app-universal-debug.apk out/aligned.apk
-          mv out/aligned.apk out/app-universal-debug.apk
           "$BT/apksigner" sign --ks sign.jks --ks-key-alias "$KEY_ALIAS" \
             --ks-pass "pass:$STORE_PASS" --key-pass "pass:$KEY_PASS" \
-            --v1-signing-enabled false --v2-signing-enabled true --v3-signing-enabled true \
+            --min-sdk-version 23 \
+            --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true \
             out/app-universal-debug.apk
           rm -f sign.jks sign.properties
           "$BT/apksigner" verify --verbose --print-certs out/app-universal-debug.apk | tee verify.txt
