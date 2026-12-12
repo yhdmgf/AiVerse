@@ -824,14 +824,6 @@ private fun StoreMetricsCard(item: PluginStoreItem, statsState: PluginRepoStatsU
                 loading = false
             )
         }
-        if (stats?.stale == true) {
-            Text(
-                text = stringResource(R.string.plugins_store_changelog_cached),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.semanticColors.subtleText,
-                modifier = Modifier.padding(start = Spacing.lg, bottom = t.scale(6))
-            )
-        }
     }
 }
 
@@ -1002,6 +994,15 @@ private fun StoreChangelogContent(state: PluginRepoStatsUiState?, onRetry: () ->
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 releases.forEach { release ->
                     PluginReleaseCard(release)
+                }
+                // 和官方一致：缓存的更新日志在列表末尾标一行，标明这不是刚拉到的。
+                if (stats?.stale == true) {
+                    Text(
+                        text = stringResource(R.string.plugins_store_changelog_cached),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.semanticColors.subtleText,
+                        modifier = Modifier.padding(start = Spacing.xs)
+                    )
                 }
             }
         }
