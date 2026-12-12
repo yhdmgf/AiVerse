@@ -65,6 +65,9 @@ data class PluginStoreItem(
     val official: Boolean
 )
 
+/** 指标缓存有效期：1 小时内重复进详情页不重复请求，和上游一致。 */
+private const val REPO_STATS_FRESH_MS = 60L * 60 * 1000
+
 /** 条目的稳定标识：同一插件出现在多个来源时按来源区分。 */
 internal fun PluginStoreItem.storeItemKey(): String = "${source.id}:${plugin.id}"
 
@@ -555,7 +558,10 @@ class PluginStoreViewModel @Inject constructor(
     fun loadRepoStats(item: PluginStoreItem, forceRefresh: Boolean = false) {
         val key = item.storeItemKey()
         val current = _state.value.repoStatsByItemKey[key]
-        if (!forceRefresh && (current?.loading == true || current?.stats != null)) return
+        val fresh = current?.stats?.let {
+            System.currentTimeMillis() - it.fetchedAt < REPO_STATS_FRESH_MS
+        } == true
+        if (!forceRefresh && (current?.loading == true || fresh)) return
         _state.update {
             it.copy(
                 repoStatsByItemKey = it.repoStatsByItemKey + (
@@ -568,7 +574,9 @@ class PluginStoreViewModel @Inject constructor(
             )
         }
         viewModelScope.launch {
-            val stats = runCatching { client.fetchRepoStats(item.plugin, forceRefresh) }.getOrNull()
+            val stats = runCatching {
+                client.fetchRepoStats(item.plugin, item.source, forceRefresh)
+            }.getOrNull()
             _state.update {
                 it.copy(
                     repoStatsByItemKey = it.repoStatsByItemKey + (

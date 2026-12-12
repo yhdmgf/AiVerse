@@ -61,8 +61,13 @@ internal data class PluginStoreRanking(
     val generatedAt: Long,
     val repositories: Map<String, String>,
     val periods: List<PluginStoreRankingPeriod>,
-    val recommendationPriorities: Map<String, List<Long>>
+    val recommendationPriorities: Map<String, List<Long>>,
+    /** 索引仓库发布的累计指标（工作流带 token 抓的），客户端不必再打 GitHub API 吃匿名限流。 */
+    val metrics: Map<String, PluginStoreMetrics> = emptyMap()
 )
+
+/** 索引仓库发布的累计指标：星标数与历史全部版本的下载量。 */
+internal data class PluginStoreMetrics(val stars: Int?, val downloads: Long?)
 
 internal data class PluginStoreRankingPeriod(val startsAt: Long, val recommendations: List<String>)
 
@@ -442,6 +447,7 @@ class PluginIndexClient @Inject constructor(
      */
     suspend fun fetchRepoStats(
         plugin: PluginIndexPlugin,
+        source: PluginIndexSource? = null,
         forceRefresh: Boolean = false
     ): PluginRepoStats? = withContext(Dispatchers.IO) {
         val (owner, repo) = parseGitHubRepo(plugin.repository) ?: return@withContext null
@@ -457,32 +463,46 @@ class PluginIndexClient @Inject constructor(
             ) {
                 return@withLock cached
             }
-            try {
-                // 仓库信息与发布列表并发跑；地址顺序同全局策略：填了镜像走镜像，没填直连。
-                val (info, releases) = coroutineScope {
-                    val repoInfo = async {
-                        apiGet<GitHubRepo>(mirrorCandidates("$GITHUB_API/repos/$owner/$repo"))
-                    }
-                    val releaseList = async { fetchAllRepoReleases(owner, repo) }
-                    repoInfo.await() to releaseList.await()
+            // 星标与发布列表分开请求：一项失败不再带崩另一项
+            // （之前星标 403 会让下载量和更新日志一起变空）。
+            val info = runCatching {
+                apiGet<GitHubRepo>(mirrorCandidates("$GITHUB_API/repos/$owner/$repo"))
+            }.onFailure {
+                FileLogger.w(TAG, "读取仓库信息失败: ${plugin.id}", it)
+            }.getOrNull()
+            val releases = runCatching { fetchAllRepoReleases(owner, repo) }
+                .onFailure {
+                    FileLogger.w(TAG, "读取仓库发布列表失败: ${plugin.id}", it)
                 }
-                val stats = PluginRepoStats(
-                    stars = info.stargazersCount,
-                    downloads = sumPluginDownloads(plugin.id, releases),
-                    releases = pluginReleaseNotes(plugin.id, releases),
-                    fetchedAt = System.currentTimeMillis()
-                )
-                repoStatsCache[key] = stats
-                runCatching { writeRepoStatsCache(key, stats) }
-                    .onFailure { FileLogger.w(TAG, "写入插件仓库缓存失败: ${plugin.id}", it) }
-                stats
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                // 与上游一致：任何失败都回退到旧缓存（stale），只有从未成功过才显示「—」。
-                FileLogger.w(TAG, "读取插件仓库信息失败: ${plugin.id}", e)
-                cached?.copy(stale = true)
+                .getOrNull()
+            // GitHub 匿名接口 60 次/小时，连着看几个详情就 403；索引仓库用工作流（带 token）
+            // 算好的累计指标兜底，保证星标和下载量还能出数。
+            val published: PluginStoreMetrics? = if (info == null || releases == null) {
+                runCatching {
+                    source?.let { fetchStoreRanking(it)?.metrics?.get(plugin.id) }
+                }.getOrNull()
+            } else {
+                null
             }
+            val stars = info?.stargazersCount ?: cached?.stars ?: published?.stars
+            val downloads = releases?.let { sumPluginDownloads(plugin.id, it) }
+                ?: cached?.downloads ?: published?.downloads
+            val notes = releases?.let { pluginReleaseNotes(plugin.id, it) }
+                ?: cached?.releases ?: emptyList()
+            if (stars == null && downloads == null && notes.isEmpty()) {
+                return@withLock cached?.copy(stale = true)
+            }
+            val stats = PluginRepoStats(
+                stars = stars,
+                downloads = downloads,
+                releases = notes,
+                fetchedAt = System.currentTimeMillis(),
+                stale = info == null || releases == null
+            )
+            repoStatsCache[key] = stats
+            runCatching { writeRepoStatsCache(key, stats) }
+                .onFailure { FileLogger.w(TAG, "写入插件仓库缓存失败: ${plugin.id}", it) }
+            stats
         }
     }
 
@@ -922,7 +942,9 @@ class PluginIndexClient @Inject constructor(
     private data class StoreRankingEntry(
         val score: JsonPrimitive,
         val repository: String,
-        val recommendation: List<JsonPrimitive>
+        val recommendation: List<JsonPrimitive>,
+        val stars: Int? = null,
+        val downloads: Long? = null
     )
 
     private fun rawUrl(owner: String, repo: String, path: String): String =
@@ -1015,6 +1037,7 @@ class PluginIndexClient @Inject constructor(
         val scores = mutableMapOf<String, Double?>()
         val repositories = mutableMapOf<String, String>()
         val recommendationPriorities = mutableMapOf<String, List<Long>>()
+        val metrics = mutableMapOf<String, PluginStoreMetrics>()
         for ((id, entry) in stats.plugins) {
             if (!PluginManifestParser.isValidPluginId(id) || !GITHUB_REPOSITORY_KEY.matches(entry.repository) ||
                 entry.recommendation.size != periods.size
@@ -1027,6 +1050,10 @@ class PluginIndexClient @Inject constructor(
             }
             scores[id] = score
             repositories[id] = entry.repository
+            metrics[id] = PluginStoreMetrics(
+                stars = entry.stars?.takeIf { it >= 0 },
+                downloads = entry.downloads?.takeIf { it >= 0L }
+            )
             recommendationPriorities[id] = entry.recommendation.map { value ->
                 val content = value.content
                 val priority = content.toLongOrNull() ?: return null
@@ -1042,7 +1069,8 @@ class PluginIndexClient @Inject constructor(
             generatedInstant.toEpochMilli(),
             repositories,
             periods,
-            recommendationPriorities
+            recommendationPriorities,
+            metrics
         )
     }
 
