@@ -289,6 +289,15 @@ class PluginIndexClient @Inject constructor(
         return comparable >= minimum
     }
 
+    /**
+     * GitHub API 的候选地址：直连优先、用户镜像兜底。
+     *
+     * 和上游 AiCode 一致——官方 API 一直直连 `api.github.com`。镜像转发对 API 只是多一跳，
+     * 还可能把大 JSON 截断/返回 HTML 错误页，表现就是「星标 0 能出、下载量却空」。
+     */
+    private suspend fun apiCandidates(url: String): List<String> =
+        listOf(url) + mirrorCandidates(url).filter { it != url }
+
     private suspend fun mirrorCandidates(url: String): List<String> {
         // 只认用户在「插件商店设置」里填的镜像：填了就先走它、失败再直连；没填就直连。
         // 不再内置第二备用镜像——多一次转发就多 1–2 秒，还会盖掉用户自己的选择。
@@ -380,7 +389,7 @@ class PluginIndexClient @Inject constructor(
     ): PluginReleaseAsset? {
         val releases = runCatching {
             apiGet<List<GitHubRelease>>(
-                mirrorCandidates("$GITHUB_API/repos/$owner/$repo/releases?per_page=$MAX_RELEASES")
+                apiCandidates(GITHUB_API + "/repos/$owner/$repo/releases?per_page=$MAX_RELEASES")
             )
         }.getOrNull() ?: return null
         // 草稿 release 的 asset 对外不可下载，预先排除。
@@ -417,7 +426,7 @@ class PluginIndexClient @Inject constructor(
         expectedName: String?
     ): PluginReleaseAsset {
         val listing = apiGet<List<GitHubContent>>(
-            mirrorCandidates("$GITHUB_API/repos/$owner/$repo/contents/$PACKAGES_DIR?ref=$DEFAULT_BRANCH")
+            apiCandidates(GITHUB_API + "/repos/$owner/$repo/contents/$PACKAGES_DIR?ref=$DEFAULT_BRANCH")
         )
         val candidates = listing.filter { it.type == "file" && it.name.endsWith(".zip") }
         val matched = when {
@@ -466,7 +475,7 @@ class PluginIndexClient @Inject constructor(
             // 星标与发布列表分开请求：一项失败不再带崩另一项
             // （之前星标 403 会让下载量和更新日志一起变空）。
             val info = runCatching {
-                apiGet<GitHubRepo>(mirrorCandidates("$GITHUB_API/repos/$owner/$repo"))
+                apiGet<GitHubRepo>(apiCandidates(GITHUB_API + "/repos/$owner/$repo"))
             }.onFailure {
                 FileLogger.w(TAG, "读取仓库信息失败: ${plugin.id}", it)
             }.getOrNull()
@@ -511,8 +520,8 @@ class PluginIndexClient @Inject constructor(
         val all = mutableListOf<GitHubRelease>()
         for (page in 1..MAX_RELEASE_PAGES) {
             val batch = apiGet<List<GitHubRelease>>(
-                mirrorCandidates(
-                    "$GITHUB_API/repos/$owner/$repo/releases?per_page=$MAX_RELEASES&page=$page"
+                apiCandidates(
+                    GITHUB_API + "/repos/$owner/$repo/releases?per_page=$MAX_RELEASES&page=$page"
                 )
             )
             all += batch
