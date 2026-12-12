@@ -1150,7 +1150,7 @@ private fun StoreHeaderCard(item: PluginStoreItem, languageTag: String) {
                         }
                         Column(horizontalAlignment = Alignment.End) {
                             Text(
-                                text = item.plugin.version,
+                                text = item.plugin.version.orEmpty().ifBlank { "—" },
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurface,
                                 maxLines = 1
