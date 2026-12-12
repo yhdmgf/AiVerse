@@ -176,7 +176,13 @@ internal fun ContainerImageDownloadSection(
                         onDelete = { deleteEntry = entry },
                         selectionMode = selection.isActive,
                         selected = selection.isSelected(entry.id),
-                        onToggleSelect = { selection.toggle(entry.id) }
+                        onToggleSelect = { selection.toggle(entry.id) },
+                        onLongPressSelect = {
+                            if (!selection.isActive && isDownloaded) {
+                                selection.enter()
+                                selection.toggle(entry.id)
+                            }
+                        }
                     )
                 }
             }
@@ -316,7 +322,8 @@ private fun DownloadImageRow(
     onDelete: () -> Unit,
     selectionMode: Boolean = false,
     selected: Boolean = false,
-    onToggleSelect: () -> Unit = {}
+    onToggleSelect: () -> Unit = {},
+    onLongPressSelect: () -> Unit = {}
 ) {
     val light = MaterialTheme.colorScheme.background.luminance() > 0.5f
 
@@ -329,6 +336,7 @@ private fun DownloadImageRow(
         selectionMode = selectionMode,
         selected = selected,
         onToggleSelect = onToggleSelect,
+        onLongClick = if (isDownloaded) onLongPressSelect else null,
         selectable = isDownloaded
     ) {
         Row(

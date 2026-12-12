@@ -183,7 +183,13 @@ internal fun SubAgentsSection(
                                 onClick = { onOpenDetail(entry) },
                                 selectionMode = selection.isActive,
                                 selected = selection.isSelected(subAgentSelectionKey(entry)),
-                                onToggleSelect = { selection.toggle(subAgentSelectionKey(entry)) }
+                                onToggleSelect = { selection.toggle(subAgentSelectionKey(entry)) },
+                                onLongPressSelect = {
+                                    if (!selection.isActive) {
+                                        selection.enter()
+                                        selection.toggle(subAgentSelectionKey(entry))
+                                    }
+                                }
                             )
                         }
                     }
@@ -215,7 +221,13 @@ internal fun SubAgentsSection(
                                 onClick = { onOpenDetail(entry) },
                                 selectionMode = selection.isActive,
                                 selected = selection.isSelected(subAgentSelectionKey(entry)),
-                                onToggleSelect = { selection.toggle(subAgentSelectionKey(entry)) }
+                                onToggleSelect = { selection.toggle(subAgentSelectionKey(entry)) },
+                                onLongPressSelect = {
+                                    if (!selection.isActive) {
+                                        selection.enter()
+                                        selection.toggle(subAgentSelectionKey(entry))
+                                    }
+                                }
                             )
                         }
                     }
@@ -280,7 +292,8 @@ private fun SubAgentRow(
     onClick: () -> Unit,
     selectionMode: Boolean = false,
     selected: Boolean = false,
-    onToggleSelect: () -> Unit = {}
+    onToggleSelect: () -> Unit = {},
+    onLongPressSelect: () -> Unit = {}
 ) {
     val t = LocalUIDensityTokens.current
     // 行背景由 SwipeToDeleteRow 提供，这里不再重复画一层。
@@ -289,7 +302,8 @@ private fun SubAgentRow(
         onClick = onClick,
         selectionMode = selectionMode,
         selected = selected,
-        onToggleSelect = onToggleSelect
+        onToggleSelect = onToggleSelect,
+        onLongClick = onLongPressSelect
     ) {
         Row(
             modifier = Modifier

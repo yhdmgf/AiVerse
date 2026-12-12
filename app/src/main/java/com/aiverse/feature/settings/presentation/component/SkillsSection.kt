@@ -199,7 +199,13 @@ internal fun SkillsSection(
                                 onClick = { onOpenDetail(entry) },
                                 selectionMode = selection.isActive,
                                 selected = selection.isSelected(skillSelectionKey(entry)),
-                                onToggleSelect = { selection.toggle(skillSelectionKey(entry)) }
+                                onToggleSelect = { selection.toggle(skillSelectionKey(entry)) },
+                                onLongPressSelect = {
+                                    if (!selection.isActive) {
+                                        selection.enter()
+                                        selection.toggle(skillSelectionKey(entry))
+                                    }
+                                }
                             )
                         }
                     }
@@ -231,7 +237,13 @@ internal fun SkillsSection(
                                 onClick = { onOpenDetail(entry) },
                                 selectionMode = selection.isActive,
                                 selected = selection.isSelected(skillSelectionKey(entry)),
-                                onToggleSelect = { selection.toggle(skillSelectionKey(entry)) }
+                                onToggleSelect = { selection.toggle(skillSelectionKey(entry)) },
+                                onLongPressSelect = {
+                                    if (!selection.isActive) {
+                                        selection.enter()
+                                        selection.toggle(skillSelectionKey(entry))
+                                    }
+                                }
                             )
                         }
                     }
@@ -312,7 +324,8 @@ private fun SkillRow(
     onClick: () -> Unit,
     selectionMode: Boolean = false,
     selected: Boolean = false,
-    onToggleSelect: () -> Unit = {}
+    onToggleSelect: () -> Unit = {},
+    onLongPressSelect: () -> Unit = {}
 ) {
     val t = LocalUIDensityTokens.current
     // 行背景由 SwipeToDeleteRow 提供，这里不再重复画一层，省一次整行绘制。
@@ -321,7 +334,8 @@ private fun SkillRow(
         onClick = onClick,
         selectionMode = selectionMode,
         selected = selected,
-        onToggleSelect = onToggleSelect
+        onToggleSelect = onToggleSelect,
+        onLongClick = onLongPressSelect
     ) {
         Row(
             modifier = Modifier
