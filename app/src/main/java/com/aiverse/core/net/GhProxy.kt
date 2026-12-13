@@ -22,7 +22,6 @@ object GhProxy {
 
     private val EMPTY_BODY_DIGEST: String = sha256Hex(ByteArray(0))
 
-    /** 构建期注入的是碎片，首次用到时拼回整把钥匙；没配置时为空串。 */
     private val secret: String by lazy { assembleSecret(BuildConfig.GH_PROXY_SEGMENTS.toList()) }
 
     /** 未配置时跳过，请求走直连。 */
@@ -74,15 +73,8 @@ object GhProxy {
         }
     }
 
-    /**
-     * 段内掩码：与 `app/build.gradle.kts` 的 `maskNibble` 必须逐位一致，改一边就得同步另一边。
-     */
     internal fun maskNibble(seg: Int, pos: Int): Int = (5 + seg * 7 + pos * 3) and 0xF
 
-    /**
-     * 把「原索引:掩码段」的碎片还原成整把密钥：按索引排序，再逐字符异或回掩码。
-     * 索引或内容不合法（构建期没注入、被人为改过）时返回空串，等同未配置。
-     */
     internal fun assembleSecret(segments: List<String>): String =
         segments
             .mapNotNull { item ->
