@@ -70,6 +70,9 @@ data class PluginStoreItem(
 /** 指标缓存有效期：1 小时内重复进详情页不重复请求，和上游一致。 */
 private const val REPO_STATS_FRESH_MS = 60L * 60 * 1000
 
+/** 进入商店自动刷新的最小间隔：挡住详情页返回、tab 来回切造成的连续请求。 */
+private const val STORE_AUTO_REFRESH_MIN_INTERVAL_MS = 30L * 1000
+
 /** 条目的稳定标识：同一插件出现在多个来源时按来源区分。 */
 internal fun PluginStoreItem.storeItemKey(): String = "${source.id}:${plugin.id}"
 
@@ -268,7 +271,8 @@ class PluginStoreViewModel @Inject constructor(
     /** 活动来源（开启状态）变化时才重新拉取；markFetched 等只改时间戳的写入不会触发加载。 */
     private var loadedKey: List<String>? = null
     /** 本次进程/页面生命周期内是否已经自动刷过一次索引；手动刷新不受它限制。 */
-    private var autoRefreshedOnce = false
+    /** 上次「进入商店自动刷新」的时间：30 秒内反复进出不再重复打索引。 */
+    private var lastAutoRefreshAt = 0L
     /** 榜单按来源缓存在内存：换时段重算热榜时先用它，避免每次切 chip 都联网。 */
     private var rankingsBySource: Map<String, PluginStoreRanking> = emptyMap()
     /** 本时段是否已经探测过榜单；同一时段内不重复打网络。 */
@@ -375,16 +379,17 @@ class PluginStoreViewModel @Inject constructor(
     }
 
     /**
-     * 本次进入插件页只自动刷一次索引。
+     * 每次进入插件商店都校验一次索引。
      *
-     * 返回插件详情、在已安装/商店之间来回切 tab 都会重新触发进入事件，
-     * 每次都联网会让列表反复闪、也浪费流量；这里用一次性开关兜住，
-     * 之后要更新交给下拉刷新（[refresh]）。
+     * 先铺磁盘缓存再拉网络（[loadAll] 的两段式），所以「每次都刷」不会白屏：
+     * 拉成功换成新数据，拉失败继续用旧缓存。只有 30 秒内反复进出（详情页返回、
+     * 商店/已安装来回切）才跳过一次，避免空转。
      */
     fun onStoreOpened() {
         if (loadJob?.isActive == true) return
-        if (autoRefreshedOnce) return
-        autoRefreshedOnce = true
+        val now = System.currentTimeMillis()
+        if (now - lastAutoRefreshAt < STORE_AUTO_REFRESH_MIN_INTERVAL_MS) return
+        lastAutoRefreshAt = now
         refresh()
     }
 

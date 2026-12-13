@@ -57,14 +57,22 @@ class PluginUpdateChecker @Inject constructor(
      */
     suspend fun check(): List<PendingPluginUpdate> = try {
         val installed = manager.plugins.value.associate { it.id to it.record.version }
+        // 一个插件都没装时不可能有更新，省掉一次索引请求。
+        if (installed.isEmpty()) return emptyList()
         val languageTag = Locale.getDefault().toLanguageTag()
         // 只统计开启来源，与插件页商店口径一致：来源关闭时其插件不计入更新横幅（#476）。
         sourceRepository.sources.first().filter { it.enabled }.flatMap { source ->
+            // 每次启动都校验一次（不走一小时缓存短路）；失败时客户端的旧缓存仍可用于其它入口，
+            // 这里只记日志跳过，不影响启动。
             val snapshot = try {
-                client.fetchIndex(source, forceRefresh = false)
+                client.fetchIndex(source, forceRefresh = true)
             } catch (e: Exception) {
                 FileLogger.w(TAG, "静默检查读取插件索引失败: ${source.id}", e)
                 return@flatMap emptyList<PendingPluginUpdate>()
+            }
+            // 成功拉到的索引时间戳要落盘，其它入口（商店页）才有「上次成功」可参考。
+            if (!snapshot.stale) {
+                runCatching { sourceRepository.markFetched(source.id, snapshot.fetchedAt) }
             }
             snapshot.index.plugins.mapNotNull { plugin ->
                 val installedVersion = installed[plugin.id] ?: return@mapNotNull null
