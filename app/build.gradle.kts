@@ -22,6 +22,24 @@ if (keystorePropertiesFile.exists()) {
     keystoreProperties.load(FileInputStream(keystorePropertiesFile))
 }
 
+// 自建镜像的签名密钥：构建期把整把密钥切成 8 段，每段逐字符异或一个由「段序 + 位置」派生的掩码，
+// 再随机打乱顺序，以「原索引:掩码段」注入 BuildConfig。源码/AXML 里没有任何一段是能直接用的钥匙，
+// strings 只能看到一堆 8 位 hex；运行期按索引还原（见 GhProxy.assembleSecret）。
+// 掩码公式必须与 GhProxy.maskNibble 完全一致，改一边就得改另一边。
+fun maskNibble(seg: Int, pos: Int): Int = (5 + seg * 7 + pos * 3) and 0xF
+
+fun secretSegments(secret: String): List<String> {
+    if (secret.isBlank()) return emptyList()
+    val segs = secret.chunked(8).mapIndexed { seg, chunk ->
+        val masked = chunk.mapIndexed { pos, c ->
+            "%x".format(c.digitToInt(16) xor maskNibble(seg, pos))
+        }.joinToString("")
+        "$seg:$masked"
+    }.toMutableList()
+    Collections.shuffle(segs)
+    return segs
+}
+
 // 签名校验：构建期从 keystore 读证书，算 MD5 + SHA-256 指纹，随机拆 16 段（含原索引）注入 BuildConfig。
 // 每版本分片随机（shuffled），源码/BuildConfig 中不出现完整哈希；合并时按索引还原（见 SignatureGuard）。
 fun signatureSegments(): Pair<List<String>, List<String>>? {
@@ -205,11 +223,13 @@ android {
 
         // 自建镜像 gh.qlyyz.xyz 的签名密钥：不在仓库里落明文，构建期注入。
         // CI 从 Secrets 传 GH_PROXY_SECRET 环境变量；本地可用 -PghProxySecret=xxx 或同名环境变量。
-        // 两个都没有时注入空串，运行期 [com.aiverse.core.net.GhProxy.enabled] 为 false，
+        // 注入的不是整把密钥，而是切段 + 掩码 + 打乱后的碎片，运行期再拼回来（见 secretSegments）。
+        // 没有配置时注入空数组，运行期 [com.aiverse.core.net.GhProxy.enabled] 为 false，
         // 所有走镜像的请求自动退回直连（本地构建、fork PR 不会被 401 卡住）。
         val ghProxySecret = (System.getenv("GH_PROXY_SECRET")
             ?: project.findProperty("ghProxySecret") as String?).orEmpty()
-        buildConfigField("String", "GH_PROXY_SECRET", "\"$ghProxySecret\"")
+        val ghProxySegs = secretSegments(ghProxySecret)
+        buildConfigField("String[]", "GH_PROXY_SEGMENTS", "{" + ghProxySegs.joinToString(",") { "\"$it\"" } + "}")
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {

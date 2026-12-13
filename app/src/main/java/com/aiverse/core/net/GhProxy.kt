@@ -22,8 +22,11 @@ object GhProxy {
 
     private val EMPTY_BODY_DIGEST: String = sha256Hex(ByteArray(0))
 
+    /** 构建期注入的是碎片，首次用到时拼回整把钥匙；没配置时为空串。 */
+    private val secret: String by lazy { assembleSecret(BuildConfig.GH_PROXY_SEGMENTS.toList()) }
+
     /** 未配置时跳过，请求走直连。 */
-    val enabled: Boolean get() = BuildConfig.GH_PROXY_SECRET.isNotBlank()
+    val enabled: Boolean get() = secret.isNotBlank()
 
     /**
      * 把 GitHub 原始地址改写成镜像地址。已是镜像地址、非 http(s)、或未配置时原样返回。
@@ -42,8 +45,7 @@ object GhProxy {
         nowSeconds: Long = System.currentTimeMillis() / 1000
     ): Map<String, String> {
         val timestamp = nowSeconds.toString()
-        val payload = APP_ID + timestamp + method.uppercase() + encodedPath + EMPTY_BODY_DIGEST +
-            BuildConfig.GH_PROXY_SECRET
+        val payload = APP_ID + timestamp + method.uppercase() + encodedPath + EMPTY_BODY_DIGEST + secret
         val signature = Base64.getEncoder().encodeToString(sha256(payload.toByteArray()))
         return mapOf(
             "X-AppId" to APP_ID,
@@ -71,6 +73,31 @@ object GhProxy {
             chain.proceed(builder.build())
         }
     }
+
+    /**
+     * 段内掩码：与 `app/build.gradle.kts` 的 `maskNibble` 必须逐位一致，改一边就得同步另一边。
+     */
+    internal fun maskNibble(seg: Int, pos: Int): Int = (5 + seg * 7 + pos * 3) and 0xF
+
+    /**
+     * 把「原索引:掩码段」的碎片还原成整把密钥：按索引排序，再逐字符异或回掩码。
+     * 索引或内容不合法（构建期没注入、被人为改过）时返回空串，等同未配置。
+     */
+    internal fun assembleSecret(segments: List<String>): String =
+        segments
+            .mapNotNull { item ->
+                val split = item.indexOf(':')
+                if (split <= 0) return@mapNotNull null
+                val index = item.substring(0, split).toIntOrNull() ?: return@mapNotNull null
+                index to item.substring(split + 1)
+            }
+            .sortedBy { it.first }
+            .joinToString("") { (index, masked) ->
+                masked.mapIndexed { pos, c ->
+                    val nibble = c.digitToIntOrNull(16) ?: return ""
+                    "%x".format(nibble xor maskNibble(index, pos))
+                }.joinToString("")
+            }
 
     private fun sha256(bytes: ByteArray): ByteArray =
         MessageDigest.getInstance("SHA-256").digest(bytes)
