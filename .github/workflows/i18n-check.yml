@@ -1,0 +1,35 @@
+name: 中英对账
+
+# 只跑脚本对账，不碰 Gradle：秒级完成，不占编译 CI 的额度。
+# 单独成一条工作流的原因：主 workflow「PR 检查」的 paths 排除了 docs-site，
+# 单改文档的 PR 根本不触发它，而文档恰恰是最容易漏英文的地方。
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited]
+    paths:
+      - 'docs-site/**'
+      - 'app/src/main/res/values/**'
+      - 'app/src/main/res/values-en/**'
+      - 'scripts/check-i18n.py'
+      - '.github/workflows/i18n-check.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: i18n-check-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  i18n:
+    name: Check zh/en parity
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # 两处硬规则的对账：双语 strings.xml 的 key 集合、docs-site 中英页面成对。
+      # 缺一项就红，并打印缺失的 key / 页面路径，不会等到发版才发现少了一截英文。
+      - name: Check zh/en parity
+        run: python3 scripts/check-i18n.py
