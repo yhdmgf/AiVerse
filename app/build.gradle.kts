@@ -162,7 +162,7 @@ androidComponents {
     }
 }
 
-// 自建镜像 gh-proxy.xyz 的签名密钥：构建期把密钥文本拆成若干长度不一的片段、各段异或各自掩码，
+// 自建镜像 gh.qlyyz.xyz 的签名密钥：构建期把密钥文本拆成若干长度不一的片段、各段异或各自掩码，
 // 写进 build 目录，由 CMake 编进 libaiverse_secret.so（见 src/main/cpp），dex / resources /
 // BuildConfig 里都不留痕迹。运行期在 native 里拼装 →（证书指纹 + versionCode + 标签）派生 → 用完清零。
 // 同时生成等长伪密钥和一大块伪随机垃圾，让「so 里唯一那段随机字节」这种扫描方式找不到唯一解。

@@ -164,7 +164,7 @@ base64 -w0 app/AiVerse.jks      # 这段输出填进 ANDROID_KEYSTORE_BASE64
 | `ANDROID_KEYSTORE_PASSWORD` | 同上 | keystore 密码 | 生成 keystore 时设定 |
 | `ANDROID_KEY_ALIAS` | 同上 | 密钥别名 | 同上 |
 | `ANDROID_KEY_PASSWORD` | 同上 | 密钥密码 | 同上 |
-| `GH_PROXY_SECRET` | 同上 | 自建镜像 `gh-proxy.xyz` 的请求签名密钥 | 自行设定一串随机字符串，并同步配置到 Worker |
+| `GH_PROXY_SECRET` | 同上 | 自建镜像 `gh.qlyyz.xyz` 的请求签名密钥 | 自行设定一串随机字符串，并同步配置到 Worker |
 | `BETA_RELEASE_TOKEN` | `nightly-build` | 向测试版仓库 `yhdmgf/aiverse-beta` 读写 Release 的 PAT | GitHub 个人令牌，需对 `aiverse-beta` 有 Contents 读写权限 |
 | `GITEE_TOKEN` | `sync-mirror` | 推送代码与 Release 到 Gitee 镜像 | Gitee 个人令牌，需对 `aiverse-app/aiverse` 有仓库权限 |
 | `GITCODE_TOKEN` | `sync-mirror` | 推送代码与 Release 到 GitCode 镜像 | GitCode 个人令牌，需对 `aiverse/aiverse` 有仓库权限 |

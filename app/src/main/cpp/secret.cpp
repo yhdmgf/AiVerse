@@ -4,7 +4,7 @@
 #include <cstdint>
 #include <cstring>
 
-// 自建镜像 gh-proxy.xyz 的签名密钥：so 里不存在「整段可读的 key」。
+// 自建镜像 gh.qlyyz.xyz 的签名密钥：so 里不存在「整段可读的 key」。
 //
 //   1. 构建期把密钥拆成若干**长度不一**的片段，每段各自异或不同掩码（secret_fragments.inc）；
 //   2. 运行期在栈上拼装，再和「包签名证书指纹 + versionCode + 派生标签」做 HMAC-SHA256

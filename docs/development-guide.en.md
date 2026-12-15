@@ -164,7 +164,7 @@ Location: repository **Settings → Secrets and variables → Actions**.
 | `ANDROID_KEYSTORE_PASSWORD` | same | Keystore password | Set when the keystore was created |
 | `ANDROID_KEY_ALIAS` | same | Key alias | Same |
 | `ANDROID_KEY_PASSWORD` | same | Key password | Same |
-| `GH_PROXY_SECRET` | same | Request-signing key for the self-hosted mirror `gh-proxy.xyz` | Any random string; configure the same value on the Worker |
+| `GH_PROXY_SECRET` | same | Request-signing key for the self-hosted mirror `gh.qlyyz.xyz` | Any random string; configure the same value on the Worker |
 | `BETA_RELEASE_TOKEN` | `nightly-build` | PAT used to read and write releases on the beta repository `yhdmgf/aiverse-beta` | GitHub personal access token with Contents read/write on `aiverse-beta` |
 | `GITEE_TOKEN` | `sync-mirror` | Push code and releases to the Gitee mirror | Gitee personal access token with repository access to `aiverse-app/aiverse` |
 | `GITCODE_TOKEN` | `sync-mirror` | Push code and releases to the GitCode mirror | GitCode personal access token with repository access to `aiverse/aiverse` |

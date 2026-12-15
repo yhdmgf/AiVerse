@@ -12,7 +12,7 @@ import okhttp3.Interceptor
 import okhttp3.Response
 
 /**
- * 自建 GitHub 加速镜像 `gh-proxy.xyz` 的接入。
+ * 自建 GitHub 加速镜像 `gh.qlyyz.xyz` 的接入。
  *
  * 镜像按 `BASE + 原始 GitHub 地址` 转发。
  *
@@ -22,10 +22,10 @@ import okhttp3.Response
  */
 object GhProxy {
     /** 默认镜像前缀：末尾斜杠必需，`BASE + url` 才是合法地址。 */
-    const val BASE = "https://gh-proxy.xyz/"
+    const val BASE = "https://gh.qlyyz.xyz/"
 
     /** 镜像主机名。地址改写以它为准，用户手填带/不带尾斜杠均能命中。 */
-    const val HOST = "gh-proxy.xyz"
+    const val HOST = "gh.qlyyz.xyz"
 
     /**
      * 密钥方案编号：Worker 按它选派生规则与验签密钥（旧包不带这个头，走旧密钥）。
