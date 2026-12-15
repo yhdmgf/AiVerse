@@ -90,6 +90,8 @@ author.plugin-name_version.zip
 
 The "**Trending**" chip sits next to "All / Official / Update available" in the filter row and gives new or overlooked plugins a slot:
 
+The filter row is single-select: tapping a chip stays on that chip, and tapping it again keeps it selected instead of jumping back to "All". Use the "All" chip on the left to clear the filter.
+
 - **How it ranks**: heat comes from each plugin's recent download growth — daily downloads are smoothed with a logarithm, then blended as 0.7 × the last-7-day mean plus 0.3 × the last-28-day mean. Plugins with no download growth in the past 30 days are left out.
 - **Slots**: the top 10 places hold 6 **trend slots** (pure heat) and 4 **recommendation slots**, pinned at positions 3, 5, 7 and 9; everything after #10 follows by heat. When fewer than 10 entries qualify, no recommendation slots are used.
 - **Rotation**: the list changes every 6 hours, four times a day (02:00, 08:00, 14:00, 20:00). While you stay on the page it re-ranks automatically; no manual refresh needed.

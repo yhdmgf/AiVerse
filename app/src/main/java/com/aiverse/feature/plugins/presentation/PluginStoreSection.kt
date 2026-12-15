@@ -257,9 +257,8 @@ internal fun PluginStoreSection(
                                 viewModel.setBrowseQuickFilter(null)
                             },
                             onSelectQuickFilter = { filter ->
-                                viewModel.setBrowseQuickFilter(
-                                    if (selectedQuickFilter == filter) null else filter
-                                )
+                                // 筛选行是单选：再点已选中的胶囊保持选中，不清回「全部」——清除统一走「全部」。
+                                viewModel.setBrowseQuickFilter(filter)
                                 viewModel.setBrowseTag(null)
                             },
                             onSelectTag = { tag ->
@@ -368,7 +367,7 @@ private fun PluginFilterRow(
             StoreFilterChip(
                 text = pluginTagLabel(tag),
                 selected = selectedQuickFilter == null && selectedTag == tag,
-                onClick = { onSelectTag(if (selectedTag == tag) null else tag) }
+                onClick = { onSelectTag(tag) }
             )
         }
     }
