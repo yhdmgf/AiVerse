@@ -25,13 +25,14 @@ data class McpServerConfig(
 
     companion object {
         /**
-         * 名称会拼进 function-calling 工具名（`mcp__{名称}__{工具名}`），只允许 ASCII 字母、数字、下划线与连字符；
-         * 中文等其它 Unicode 字符不符合 provider 的工具命名规范。
+         * 名称只是别名，可以含中文等 Unicode 字母、数字（允许 `_` 与 `-`，不允许空格与符号）。
+         * 它拼进 function-calling 工具名时由 [McpTool.buildNamespacedName] 转写成 ASCII 并补短哈希，
+         * 所以中文名不会再被拒绝，也不会因为转写后同名而互相覆盖。
          */
         const val TRANSPORT_SSE = "sse"
         const val TRANSPORT_HTTP = "http"
 
-        private val NAME_REGEX = Regex("[a-zA-Z0-9_-]+")
+        private val NAME_REGEX = Regex("[\\p{L}\\p{N}_-]+")
 
         fun isValidName(name: String): Boolean = NAME_REGEX.matches(name)
     }

@@ -39,7 +39,7 @@ If you edited `mcp.json` directly inside the container or with an external edito
 
 At the top of the edit page, first choose the **scope** (defaults to "Project" when adding; editing an existing entry keeps its original scope); the "Enable" toggle below controls whether it participates in connections. The remaining fields come in two kinds, depending on the transport type.
 
-**Name** is only an alias, but it is composed into the tool name given to the model (`mcp__name__toolName`), so it can only contain letters, numbers, underscores, and hyphens; entering Chinese or similar characters shows an error and cannot be saved.
+**Name** is only an alias. You can use Chinese (`我的仓库`, `淘宝`) or plain English (`fetch`, `github`); it may contain letters, digits, underscores, and hyphens only — spaces and symbols such as `/` or `:` are rejected. The name is composed into the tool name given to the model (`mcp__name__toolName`); before that it is rewritten into a legal ASCII name plus a short hash, so two Chinese names never collide even when their rewritten forms are identical, and the real call still uses the original tool name on the server.
 
 ### Remote HTTP
 

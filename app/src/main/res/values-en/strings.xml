@@ -48,7 +48,7 @@
     <string name="vision_keys_cooling_down">All API Keys of "%1$s" are cooling down. Please try again later.</string>
     <string name="vision_all_keys_failed">All %2$d API Keys of "%1$s" failed: %3$s</string>
     <string name="tool_mcp_stdio_added">Added local MCP server %2$s (%1$s). The configuration takes effect in the next session; install any required runtime separately.</string>
-    <string name="tool_mcp_invalid_name">MCP server names may contain only ASCII letters, digits, underscores, and hyphens. Current value: %1$s.</string>
+    <string name="tool_mcp_invalid_name">MCP server names may contain only letters, digits, underscores, and hyphens. Current value: %1$s.</string>
     <string name="tool_skill_description">Manage skills (SKILL.md): supports create, edit, delete, disable and list. Changes take effect in the next session; skill names may contain only ASCII letters, digits, underscores and hyphens.</string>
     <string name="tool_skill_invalid_name">Skill names may contain only ASCII letters, digits, underscores and hyphens, up to 64 characters. Current value: %1$s.</string>
     <string name="tool_skill_name_conflict">A skill with this name already exists in this scope: %1$s.</string>
@@ -2350,8 +2350,8 @@
     <string name="mcp_scope_project">Project</string>
     <string name="mcp_basic_settings">Basic Settings</string>
     <string name="mcp_enabled">Enabled</string>
-    <string name="mcp_name_hint">e.g. fetch, github, gitlab</string>
-    <string name="mcp_name_invalid">Name can only contain letters, digits, underscores, and hyphens</string>
+    <string name="mcp_name_hint">e.g. fetch, github, my-repo</string>
+    <string name="mcp_name_invalid">Name can only contain letters, digits, underscores, and hyphens; Chinese is allowed</string>
     <string name="mcp_transport_type">Transport Type</string>
     <string name="mcp_remote_http">Remote HTTP</string>
     <string name="mcp_local_stdio">Local stdio</string>

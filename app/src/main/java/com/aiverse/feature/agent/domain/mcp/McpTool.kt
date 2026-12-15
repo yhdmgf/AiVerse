@@ -34,13 +34,20 @@ class McpTool(
     companion object {
         private const val TAG = "McpTool"
         private const val NAME_PREFIX = "mcp"
+        private const val DISAMBIGUATOR_SEPARATOR = "__"
 
         /**
          * 拼接命名空间名并清洗成 function-calling 合法字符（^[a-zA-Z0-9_-]{1,64}$）。
          * 只能按 ASCII 判定——[Char.isLetterOrDigit] 会把中文等 Unicode 字母当成合法字符放行。
+         *
+         * 中文服务器名 / 工具名会整段被压成 `_`（“淘宝”和“京东”只差长度相同的下划线），
+         * 因此只要原始名里有非 ASCII 字符，就再拼一段基于原始名的短哈希，保证不同名字不撞车；
+         * 真正调用时仍用 [remoteName] 原文，不受这里影响。
          */
         internal fun buildNamespacedName(server: String, tool: String): String {
-            val raw = "${NAME_PREFIX}__${sanitize(server)}__${sanitize(tool)}"
+            val needsDisambiguation = server.any { !isAsciiNameChar(it) } || tool.any { !isAsciiNameChar(it) }
+            val disambiguator = if (needsDisambiguation) DISAMBIGUATOR_SEPARATOR + sha1("$server\u0000$tool").take(6) else ""
+            val raw = "${NAME_PREFIX}__${sanitize(server)}__${sanitize(tool)}$disambiguator"
             if (raw.length <= 64) return raw
 
             val hash = sha1(raw).take(8)
@@ -48,9 +55,10 @@ class McpTool(
             return raw.take(64 - suffix.length).trimEnd('_', '-') + suffix
         }
 
-        private fun sanitize(s: String): String = s.map {
-            if (it in 'a'..'z' || it in 'A'..'Z' || it in '0'..'9' || it == '_' || it == '-') it else '_'
-        }.joinToString("")
+        private fun isAsciiNameChar(c: Char): Boolean =
+            c in 'a'..'z' || c in 'A'..'Z' || c in '0'..'9' || c == '_' || c == '-'
+
+        private fun sanitize(s: String): String = s.map { if (isAsciiNameChar(it)) it else '_' }.joinToString("")
 
         private fun sha1(value: String): String {
             val digest = MessageDigest.getInstance("SHA-1").digest(value.toByteArray(Charsets.UTF_8))

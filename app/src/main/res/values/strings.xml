@@ -50,7 +50,7 @@
     <string name="vision_keys_cooling_down">「%1$s」的 Key 均在冷却中，请稍后重试</string>
     <string name="vision_all_keys_failed">「%1$s」的 %2$d 个 Key 均失败：%3$s</string>
     <string name="tool_mcp_stdio_added">已添加本地 MCP 服务「%2$s」（%1$s）。配置将在下一次会话生效；所需运行时需另行安装。</string>
-    <string name="tool_mcp_invalid_name">MCP 服务器名称只能包含 ASCII 字母、数字、下划线和连字符，当前为：%1$s。</string>
+    <string name="tool_mcp_invalid_name">MCP 服务器名称只能包含字母、数字、下划线和连字符，当前为：%1$s。</string>
     <string name="tool_skill_description">管理技能（SKILL.md）：支持创建、编辑、删除、禁用与列表查询。修改技能配置，下一次会话生效；技能名只能包含 ASCII 字母、数字、下划线和连字符。</string>
     <string name="tool_skill_invalid_name">技能名称只能包含 ASCII 字母、数字、下划线和连字符，且不超过 64 个字符。当前为：%1$s。</string>
     <string name="tool_skill_name_conflict">该作用域下已存在同名技能：%1$s。</string>
@@ -2349,8 +2349,8 @@
     <string name="mcp_scope_project">项目</string>
     <string name="mcp_basic_settings">基础设置</string>
     <string name="mcp_enabled">是否启用</string>
-    <string name="mcp_name_hint">例如：fetch、github、gitlab</string>
-    <string name="mcp_name_invalid">名称只能包含字母、数字、下划线和连字符</string>
+    <string name="mcp_name_hint">例如：fetch、github、我的仓库</string>
+    <string name="mcp_name_invalid">名称只能包含字母、数字、下划线和连字符，可用中文</string>
     <string name="mcp_transport_type">传输类型</string>
     <string name="mcp_remote_http">远程 HTTP</string>
     <string name="mcp_local_stdio">本地 stdio</string>

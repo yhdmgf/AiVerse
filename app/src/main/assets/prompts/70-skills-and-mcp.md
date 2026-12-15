@@ -38,7 +38,7 @@
 - 安装后确认 `SKILL.md` 存在、frontmatter 正确；告知用户新开会话以刷新可用技能清单（清单为会话级缓存）。技能名需合法（字母/数字/连字符/下划线）。
 
 ## MCP
-- MCP 接入外部 server 的工具，命名 `mcp__<server名>__<工具名>`；server 名只能含 ASCII 字母、数字、下划线与连字符。
+- MCP 接入外部 server 的工具，命名 `mcp__<server名>__<工具名>`；server 名与工具名可含中文，对外暴露时会被转写成 ASCII 并补一段短哈希（如 `mcp__server__tool__ab12cd`），真正调用仍用 server 上的原始工具名。
 - 配置分全局（`~/.aiverse/mcp.json`）与项目级（`<projectRoot>/.aiverse/mcp.json`），项目级优先。
 - 用 `manageMcp` 安装、移除或列出（`scope` 指定 global 或 project）；不要手动编辑 mcp.json。
 - 支持远程 HTTP（`url`，可选 `headers` 鉴权）与本地 stdio（`command`，可选 `args`）。新增或移除后下一次会话生效。

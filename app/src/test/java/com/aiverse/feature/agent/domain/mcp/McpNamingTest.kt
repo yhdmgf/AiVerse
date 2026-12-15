@@ -2,6 +2,7 @@ package com.aiverse.feature.agent.domain.mcp
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -35,11 +36,38 @@ class McpNamingTest {
     }
 
     @Test
-    fun serverNameValidation_rejectsNonAscii() {
+    fun serverNameValidation_acceptsChineseAndAscii() {
         assertTrue(McpServerConfig.isValidName("github"))
         assertTrue(McpServerConfig.isValidName("my-server_1"))
-        assertFalse(McpServerConfig.isValidName("淘宝"))
+        assertTrue(McpServerConfig.isValidName("淘宝"))
+        assertTrue(McpServerConfig.isValidName("我的-服务器_1"))
         assertFalse(McpServerConfig.isValidName("my server"))
         assertFalse(McpServerConfig.isValidName(""))
+    }
+
+    @Test
+    fun chineseNames_withSameSanitizedForm_stillGetDistinctToolNames() {
+        val taobao = McpTool.buildNamespacedName("淘宝", "查询")
+        val jd = McpTool.buildNamespacedName("京东", "查询")
+        assertTrue(taobao, functionCallingName.matches(taobao))
+        assertTrue(jd, functionCallingName.matches(jd))
+        assertNotEquals(taobao, jd)
+    }
+
+    @Test
+    fun chineseToolNames_onSameServer_areDistinct() {
+        val a = McpTool.buildNamespacedName("myserver", "读取文件")
+        val b = McpTool.buildNamespacedName("myserver", "写入文件")
+        assertNotEquals(a, b)
+        assertTrue(a, functionCallingName.matches(a))
+        assertTrue(b, functionCallingName.matches(b))
+    }
+
+    @Test
+    fun chineseNames_areDeterministic() {
+        assertEquals(
+            McpTool.buildNamespacedName("淘宝", "查询"),
+            McpTool.buildNamespacedName("淘宝", "查询")
+        )
     }
 }
