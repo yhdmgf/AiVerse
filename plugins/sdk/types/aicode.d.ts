@@ -777,6 +777,36 @@ export interface OverlayMessage {
   [key: string]: JsonValue;
 }
 
+/**
+ * 宿主组件纯装饰外观令牌，与清单 `contributes.styleTokens` 同一套字段。
+ *
+ * 圆角为 dp（0–48）；透明度为百分比（10–100）；`chatInputMinHeight` 为 dp（0–160）；
+ * `chatInputShadow` 为 dp（0–40，0 表示无阴影）；颜色取语义令牌名
+ * （`primary`、`surface`、`onSurfaceVariant` 等 16 个之一）或 `#RRGGBB` / `#AARRGGBB`。
+ */
+export interface PluginStyleTokens {
+  chatInputRadius?: number;
+  cardRadius?: number;
+  buttonRadius?: number;
+  fieldRadius?: number;
+  bubbleRadius?: number;
+  imageRadius?: number;
+  userBubbleOpacity?: number;
+  assistantBubbleOpacity?: number;
+  chatPanelOpacity?: number;
+  topBarOpacity?: number;
+  drawerOpacity?: number;
+  bubbleUserColor?: string;
+  bubbleUserTextColor?: string;
+  topBarColor?: string;
+  topBarTextColor?: string;
+  drawerColor?: string;
+  drawerTextColor?: string;
+  iconColor?: string;
+  chatInputMinHeight?: number;
+  chatInputShadow?: number;
+}
+
 /** 宿主注入的页面桥；页面脚本加载 `/__aicode/aicode.js` 后可用。 */
 export interface AicodeBridge {
   /** 读取当前页面上下文；未使用的字段不出现。 */
@@ -1003,6 +1033,25 @@ export interface AicodeBridge {
     read(): Promise<{ text: string }>;
     write(text: string): Promise<{ ok: boolean }>;
   };
+
+  /**
+   * 运行时外观令牌：用滑块改宿主组件的圆角、透明度、颜色、输入框高度与阴影。
+   *
+   * 字段名、取值范围与清单 `contributes.styleTokens` 完全一致；写进来的值按字段压过本插件
+   * 清单里的声明，没写的字段继续用清单值，两边都没写才回落到使用者自己的外观设置。
+   * 值落盘在插件自己的数据目录（`data://appearance.json`），停用插件即恢复原样。
+   *
+   * 需要宿主 1.0.8 及以上；更低版本调用会 reject（`METHOD_UNKNOWN`），页面应先探测再放滑块。
+   */
+  style: {
+    /** 读当前生效的覆盖值；没写过时 `tokens` 为空对象。 */
+    getTokens(): Promise<{ tokens: PluginStyleTokens }>;
+    /** 写入覆盖值；传空对象等价于清除。字段非法或越界会 reject `PARAM_INVALID` 并指出字段名。 */
+    setTokens(tokens: PluginStyleTokens): Promise<{ ok: boolean; tokens: PluginStyleTokens }>;
+    /** 清除覆盖值，回到只用清单声明。 */
+    clearTokens(): Promise<{ ok: boolean }>;
+  };
+
 
   share: {
     text(text: string, options?: { title?: string }): Promise<{ ok: boolean }>;

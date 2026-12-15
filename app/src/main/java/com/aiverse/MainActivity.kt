@@ -264,6 +264,10 @@ class MainActivity : ComponentActivity() {
     @Inject
     lateinit var pluginManager: com.aiverse.feature.plugins.domain.PluginManager
 
+    /** 插件配置页写入的外观覆盖值：与清单声明按字段合并后，覆盖值优先。 */
+    @Inject
+    lateinit var pluginStyleOverrides: com.aiverse.feature.plugins.data.PluginStyleOverrideStore
+
     /** 环境安装是否成功：本地容器读 /.provisioned 标记（版本匹配才算完成）；远程模式用户自装，恒 true。 */
     private fun isContainerProvisioned(): Boolean =
         if (executionModeHolder.currentMode() == com.aiverse.feature.settings.data.repository.ExecutionMode.REMOTE_SSH) true
@@ -390,13 +394,20 @@ class MainActivity : ComponentActivity() {
             val imageCorner by appearanceSettings.imageCornerFlow.collectAsStateWithLifecycle(initialValue = AppearanceSettingsRepository.DEFAULT_IMAGE_CORNER)
             // 已启用插件的外观令牌：按插件 id 排序后合并（字段取第一个非 null 声明者），保证结果稳定可复现。
             val installedPlugins by pluginManager.plugins.collectAsStateWithLifecycle()
-            val pluginStyleTokens = remember(installedPlugins) {
+            // 配置页写入的运行时覆盖值：按字段压过同一插件的清单声明，清单声明再作为兜底。
+            val styleOverrides by pluginStyleOverrides.tokens.collectAsStateWithLifecycle()
+            val pluginStyleTokens = remember(installedPlugins, styleOverrides) {
                 val merged = com.aiverse.feature.plugins.domain.PluginStyleTokensRef.mergeStyleTokens(
                     installedPlugins
                         .asSequence()
                         .filter { it.isActive }
                         .sortedBy { it.id }
-                        .map { it.manifest?.styleTokens }
+                        .map { plugin ->
+                            com.aiverse.feature.plugins.domain.PluginStyleTokenCodec.mergeOver(
+                                base = plugin.manifest?.styleTokens,
+                                override = styleOverrides[plugin.id]
+                            ).takeUnless { com.aiverse.feature.plugins.domain.PluginStyleTokenCodec.isBlank(it) }
+                        }
                         .toList()
                 )
                 com.aiverse.core.theme.PluginStyleOverride(

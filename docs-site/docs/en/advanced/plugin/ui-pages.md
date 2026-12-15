@@ -106,6 +106,7 @@ TypeScript pages can use the SDK's `@jieapi/plugin-sdk/page` entry, which declar
 | `aicode.ui.setOverlay(visible, rect)` | Opens or closes an in-page fullscreen layer and reports its rectangle; the host punches that hole in the global background |
 | `aicode.ui.onBack(handler)` | Takes over in-page back; `handler` returns `true` synchronously when handled, and the promise resolves to an unregister function |
 | `aicode.applyTheme(variables)` | Sets CSS variables and emits an `aicode:theme` event |
+| `aicode.style.getTokens()` / `setTokens(tokens)` / `clearTokens()` | Read and write this plugin's runtime appearance tokens (radii, opacity, colors); changes apply to host components immediately — see [style tokens](/en/advanced/plugin/contributions#style-runtime-appearance-tokens-since-108) |
 
 Ordinary pages use the `AicodePageContext` type; overlay pages return `AicodeOverlayContext` with only `pluginId`, `overlayId`, `pageId`, `version`, `density`. In TypeScript, `'overlayId' in context` distinguishes them; overlay capabilities are in [overlay pages](/en/advanced/plugin/overlay#overlay-pages).
 

@@ -281,6 +281,30 @@ Numeric fields accept integers only (not strings); out-of-range or wrong types i
 { "styleTokens": { "bubbleRadius": 22, "bubbleUserColor": "cardSurface", "userBubbleOpacity": 85, "topBarOpacity": 90 } }
 ```
 
+### style.* — runtime appearance tokens (**since 1.0.8**)
+
+`styleTokens` lives in the manifest and is fixed once installed. To let users drag sliders themselves, use the three page-bridge methods:
+
+| Method | Purpose |
+| --- | --- |
+| `aicode.style.getTokens()` | Read this plugin's current override; `tokens` is an empty object when none was written |
+| `aicode.style.setTokens(tokens)` | Write an override — takes effect immediately and is persisted |
+| `aicode.style.clearTokens()` | Drop the override and fall back to the manifest declaration |
+
+Field names and ranges match `styleTokens` exactly: six radii 0–48, five opacities 10–100, `chatInputMinHeight` 0–160, `chatInputShadow` 0–40, seven colors (semantic token names or `#RRGGBB` / `#AARRGGBB`). Precedence is **override > manifest declaration > user setting > default**, merged per field: writing only `{ "cardRadius": 24 }` keeps the manifest value for every other field.
+
+- The override is persisted in the plugin's own data directory as `data://appearance.json`; disabling the plugin restores the previous look at once, and uninstalling removes the file with the data directory.
+- No extra permission is needed: it only changes how host components **look**, never data, layout or behavior.
+- An empty object is equivalent to `clearTokens`; a misspelled field, out-of-range integer or invalid color rejects with `PARAM_INVALID` naming the field instead of being silently dropped.
+- When several enabled plugins declare the same field, the first by plugin ID still wins — the override is merged into that plugin's entry before ordering.
+- Requires host 1.0.8 or newer; older bridges reject the calls with `METHOD_UNKNOWN`, so probe before showing sliders.
+
+```js
+const { tokens } = await aicode.style.getTokens();
+// Send the whole token set back when a slider settles: fields you omit keep the manifest value.
+await aicode.style.setTokens({ ...tokens, cardRadius: 24, topBarOpacity: 90 });
+```
+
 ### configPage
 
 A single in-package `.html` / `.htm` path (≤ 512 KiB), at the top level or as `contributes.configPage`. It appears only under "Settings → Plugins → plugin detail → Config" and never in the main settings menu; it loads only when the plugin is enabled and the Config tab is first opened. A config page is a regular plugin page with the full page bridge. Disabling, uninstalling or replacing the plugin invalidates the old page bridge and cancels its in-flight work; after re-enabling, the page must be reopened.

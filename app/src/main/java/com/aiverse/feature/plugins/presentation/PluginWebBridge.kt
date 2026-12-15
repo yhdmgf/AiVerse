@@ -11,7 +11,9 @@ import com.aiverse.feature.agent.domain.session.AgentRunEvent
 import com.aiverse.feature.agent.domain.session.AgentRunStateStore
 import com.aiverse.feature.plugins.domain.PluginHostException
 import com.aiverse.feature.plugins.domain.PluginHostPaths
+import com.aiverse.feature.plugins.data.PluginStyleOverrideStore
 import com.aiverse.feature.plugins.domain.PluginManager
+import com.aiverse.feature.plugins.domain.PluginStyleTokenCodec
 import com.aiverse.feature.plugins.domain.newmodel.PluginPage
 import com.aiverse.feature.plugins.overlay.AppForegroundMonitor
 import com.aiverse.feature.plugins.overlay.PluginOverlayException
@@ -103,6 +105,8 @@ class PluginWebBridge(
     private val sessionSourceService: com.aiverse.feature.plugins.runtime.PluginSessionHostService,
     private val httpService: PluginHttpService,
     private val providerService: PluginProviderService? = null,
+    /** 配置页写入的运行时外观覆盖值（`style.setTokens`）；由 [PluginStyleOverrideStore] 统一落盘与合并。 */
+    private val styleOverrideStore: PluginStyleOverrideStore,
     private val environment: PluginPageEnvironment,
     @Volatile private var theme: () -> String,
     @Volatile private var onClosePage: () -> Unit,
@@ -402,6 +406,29 @@ class PluginWebBridge(
                 ?: throw PluginHostException("PARAM_INVALID", "visible required")
             val rect = (params["rect"] as? JsonObject)?.let { readOverlayRect(it) }
             updateOverlay(visible, rect)
+            buildJsonObject { put("ok", true) }
+        }
+
+        // 运行时外观令牌：配置页用滑块改宿主组件的圆角/透明度/颜色，落盘在插件自己的数据目录。
+        // 只影响宿主「长什么样」，碰不到数据与功能，因此不需要额外授权。
+        "style.getTokens" -> buildJsonObject {
+            val current = styleOverrideStore.current(page.pluginId)
+            put("tokens", current?.let { PluginStyleTokenCodec.toJson(it) } ?: JsonObject(emptyMap()))
+        }
+
+        "style.setTokens" -> {
+            val raw = params["tokens"] as? JsonObject
+                ?: throw PluginHostException("PARAM_MISSING", "tokens required")
+            val tokens = PluginStyleTokenCodec.fromJson(raw)
+            styleOverrideStore.save(page.pluginId, tokens)
+            buildJsonObject {
+                put("ok", true)
+                put("tokens", PluginStyleTokenCodec.toJson(tokens))
+            }
+        }
+
+        "style.clearTokens" -> {
+            styleOverrideStore.save(page.pluginId, null)
             buildJsonObject { put("ok", true) }
         }
 

@@ -352,6 +352,7 @@ export interface PickerOption {
 export type PickerAnswer =
   | { selected: string }
   | { canceled: true }
+  | { status: 'UNSUPPORTED' };
 
 /** 工作流附件分块（上游形状；AiVerse 暂不支持，调用会抛 `UNSUPPORTED`）。 */
 export interface WorkflowAttachmentChunk {
@@ -439,7 +440,6 @@ export interface PluginQuestionCancelResult {
   status: PluginQuestionStatus | 'not_found';
   cancelled: boolean;
 }
-  | { status: 'UNSUPPORTED' };
 
 export interface UserQuestionItem {
   question: string;

@@ -281,6 +281,30 @@
 { "styleTokens": { "bubbleRadius": 22, "bubbleUserColor": "cardSurface", "userBubbleOpacity": 85, "topBarOpacity": 90 } }
 ```
 
+### style.* —— 运行时外观令牌（**1.0.8 起**）
+
+`styleTokens` 写在清单里，装上那一刻就定死。要让使用者自己拖滑块调，用页面桥的三个方法：
+
+| 方法 | 作用 |
+| --- | --- |
+| `aicode.style.getTokens()` | 读本插件当前生效的覆盖值；没写过时 `tokens` 为空对象 |
+| `aicode.style.setTokens(tokens)` | 写入覆盖值，立刻生效并落盘 |
+| `aicode.style.clearTokens()` | 清除覆盖值，回到只用清单声明 |
+
+字段名与取值范围和 `styleTokens` 完全一致：6 个圆角 0–48、5 个透明度 10–100、`chatInputMinHeight` 0–160、`chatInputShadow` 0–40、7 个颜色（语义令牌名或 `#RRGGBB` / `#AARRGGBB`）。生效优先级是**覆盖值 > 清单声明 > 使用者设置 > 默认值**，按字段合并：只写 `{ "cardRadius": 24 }` 时，其余字段继续用清单里的值。
+
+- 覆盖值落盘在插件自己的数据目录 `data://appearance.json`，停用插件立刻恢复原样，卸载时随数据目录一起清掉。
+- 不需要额外授权：它只能改宿主组件「长什么样」，碰不到数据、布局与功能。
+- 传空对象等价于 `clearTokens`；字段名拼错、整数越界、颜色非法会 reject `PARAM_INVALID` 并指出字段名，不会静默丢弃。
+- 同一个字段被多个已启用插件声明时，仍按插件 ID 排序取第一个——覆盖值与清单声明先在同一条目里合并，再参与排序。
+- 需要宿主 1.0.8 及以上；更低版本的页面桥没有这三个方法，调用会 reject `METHOD_UNKNOWN`，页面应先探测再放滑块。
+
+```js
+const { tokens } = await aicode.style.getTokens();
+// 滑块松手时把整份令牌交回去：宿主按字段覆盖，没写的字段继续用清单值。
+await aicode.style.setTokens({ ...tokens, cardRadius: 24, topBarOpacity: 90 });
+```
+
 ### configPage —— 配置页
 
 顶层或 `contributes.configPage` 写一个包内 `.html` / `.htm` 路径（≤ 512 KiB）。它只出现在「设置 → 插件 → 插件详情 → 配置」标签，不会混入设置主菜单；仅在插件启用且首次切到配置标签时加载。配置页是普通插件页面，可用页面桥全部能力。停用、卸载或替换安装会使旧页面桥失效并取消其在途任务；重新启用后需重新打开页面。

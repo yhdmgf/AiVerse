@@ -106,6 +106,7 @@ TypeScript 页面可直接使用 SDK 的 `@jieapi/plugin-sdk/page` 入口：它�
 | `aicode.ui.setOverlay(visible, rect)` | 打开或关闭页面内全屏弹层并上报矩形；宿主在全局背景图上按矩形挖孔 |
 | `aicode.ui.onBack(handler)` | 接管页面内返回；`handler` 同步返回 `true` 表示已处理，Promise 解析为注销函数 |
 | `aicode.applyTheme(variables)` | 设置 CSS 变量并派发 `aicode:theme` 事件 |
+| `aicode.style.getTokens()` / `setTokens(tokens)` / `clearTokens()` | 读写本插件的运行时外观令牌（圆角、透明度、颜色等），改完立刻作用于宿主组件；见[样式令牌](/advanced/plugin/contributions#style-运行时外观令牌) |
 
 普通页面的上下文类型为 `AicodePageContext`；浮层页面返回 `AicodeOverlayContext`，仅含 `pluginId`、`overlayId`、`pageId`、`version`、`density`。TypeScript 中可用 `'overlayId' in context` 区分两者，浮层能力见[浮层页面](/advanced/plugin/overlay#浮层页面)。
 

@@ -177,6 +177,21 @@
         });
       }
     },
+    // 运行时外观令牌：配置页用滑块改宿主组件「长什么样」（圆角、透明度、颜色、输入框高度与阴影）。
+    // 只影响纯装饰外观，不改功能与布局；写入的值按字段压过本插件清单里的 styleTokens 声明。
+    // 宿主 < 1.0.8 没有这三个方法，调用会被 reject（METHOD_NOT_FOUND），页面应提示升级后再用。
+    style: {
+      getTokens: function () {
+        return call('style.getTokens');
+      },
+      // tokens 用清单 styleTokens 的同一套字段名与取值范围；传空对象等价于清除。
+      setTokens: function (tokens) {
+        return call('style.setTokens', { tokens: tokens || {} });
+      },
+      clearTokens: function () {
+        return call('style.clearTokens');
+      }
+    },
     // 监听插件进程与宿主事件；返回取消订阅函数。
     events: {
       on: function (handler) {
