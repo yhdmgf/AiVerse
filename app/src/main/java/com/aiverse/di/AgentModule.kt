@@ -70,7 +70,9 @@ import com.aiverse.feature.agent.domain.tool.skill.ManageSkillTool
 import com.aiverse.feature.agent.domain.tool.question.AskUserQuestionTool
 import com.aiverse.feature.agent.domain.tool.todo.TodoTool
 import com.aiverse.feature.agent.domain.tool.scheduler.SchedulerCreateTaskTool
+import com.aiverse.feature.agent.domain.tool.subagent.ManageAgentTool
 import com.aiverse.feature.agent.domain.tool.subagent.TaskTool
+import com.aiverse.feature.plugins.domain.tool.ManagePluginTool
 import com.aiverse.feature.agent.domain.tool.subagent.MessageParentTool
 import com.aiverse.feature.agent.domain.tool.subagent.MessagePeerTool
 import com.aiverse.feature.agent.domain.subagent.SubAgentEventBus
@@ -433,6 +435,8 @@ object AgentModule {
         sshUploadTool: SshUploadTool,
         loadSkillTool: LoadSkillTool,
         manageSkillTool: ManageSkillTool,
+        manageAgentTool: ManageAgentTool,
+        managePluginTool: ManagePluginTool,
         askUserQuestionTool: AskUserQuestionTool,
         manageMcpTool: ManageMcpTool,
         mcpSearchTool: McpSearchTool,
@@ -485,6 +489,8 @@ object AgentModule {
             register("sshUpload", sshUploadTool)
             register("loadSkill", loadSkillTool)
             register("manageSkill", manageSkillTool)
+            register("manageAgent", manageAgentTool)
+            register("managePlugin", managePluginTool)
             register("askUserQuestion", askUserQuestionTool)
             register("manageMcp", manageMcpTool)
             // MCP 元工具：按需加载开启时作为唯一的 MCP 入口；始终注册，顺序固定。

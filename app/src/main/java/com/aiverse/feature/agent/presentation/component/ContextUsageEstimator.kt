@@ -60,7 +60,7 @@ object ContextUsageEstimator {
         "readFile", "list", "search", "sendFile", "writeFile", "editFile",
         "generateImage", "editImage", "viewImage", "Bash", "terminal", "Shizuku", "PhoneControl",
         "sshList", "sshRead", "sshExec", "sshRm", "sshMv", "sshDownload", "sshTail", "sshUpload",
-        "loadSkill", "askUserQuestion", "manageMcp", "manageSkill", "planMode", "goalStatus", "todo", "memory",
+        "loadSkill", "askUserQuestion", "manageMcp", "manageSkill", "manageAgent", "managePlugin", "planMode", "goalStatus", "todo", "memory",
         "task", "browser", "review"
     )
 
