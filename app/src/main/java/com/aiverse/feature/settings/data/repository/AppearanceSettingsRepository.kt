@@ -54,7 +54,7 @@ class AppearanceSettingsRepository @Inject constructor(
 
     /** 界面密度档（紧凑/标准/舒适），作用于间距、圆角、组件高度（dp）缩放。默认标准档。 */
     val uiDensityFlow: Flow<UIDensity> = context.appearanceDataStore.data.map { prefs ->
-        UIDensity.fromId(prefs[UI_DENSITY_KEY] ?: UIDensity.COMPACT.id)
+        UIDensity.fromId(prefs[UI_DENSITY_KEY] ?: UIDensity.STANDARD.id)
     }
 
     /** 卡片圆角（dp，0~28），默认 12；与密度档叠加（标准档不缩放）。 */
