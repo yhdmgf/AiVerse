@@ -566,8 +566,11 @@ private fun SafeMarkdownHighlightedCode(
     val canFold = autoFold && lineCount > CODE_FOLD_THRESHOLD_LINES
     var expanded by rememberSaveable(code) { mutableStateOf(false) }
     val folded = canFold && !expanded
-    val maxLines = if (folded) CODE_FOLD_THRESHOLD_LINES else Int.MAX_VALUE
     val visibleLines = if (folded) min(lineCount, CODE_FOLD_THRESHOLD_LINES) else lineCount
+    // 折叠时直接按行截取文本，而不是给 BasicText 传 maxLines + TextOverflow.Ellipsis：
+    // 非换行代码块位于 horizontalScroll 的无限宽约束里，这个组合会让文本整体不绘制
+    // （只剩行号列）；展开态用的是 Clip，所以正常。截取同时保证行号与内容逐行对齐。
+    val displayed = if (folded) highlighted.firstLines(CODE_FOLD_THRESHOLD_LINES) else highlighted
     // 行号与代码同字号同字高才能逐行对齐；颜色取代码文字色降透明度，同色系弱化不抢正文。
     val lineNumberStyle = style.copy(color = style.color.copy(alpha = 0.45f))
 
@@ -604,11 +607,9 @@ private fun SafeMarkdownHighlightedCode(
                         .then(if (!wrapEnabled) Modifier.horizontalScroll(rememberScrollState()) else Modifier)
                 ) {
                     MarkdownBasicText(
-                        text = highlighted,
+                        text = displayed,
                         style = style,
-                        maxLines = maxLines,
                         softWrap = wrapEnabled,
-                        overflow = if (folded) TextOverflow.Ellipsis else TextOverflow.Clip,
                         modifier = Modifier.padding(
                             start = if (showLineNumber) 0.dp else t.sm,
                             end = t.sm,
@@ -632,6 +633,19 @@ private fun SafeMarkdownHighlightedCode(
             }
         }
     }
+}
+
+/** 取前 [count] 行文本（不含第 count 行行尾的换行符），保留高亮 span。 */
+private fun AnnotatedString.firstLines(count: Int): AnnotatedString {
+    if (count <= 0) return subSequence(0, 0)
+    var remaining = count
+    for (i in indices) {
+        if (this[i] == '\n') {
+            remaining--
+            if (remaining == 0) return subSequence(0, i)
+        }
+    }
+    return this
 }
 
 private fun buildHighlightedText(
