@@ -3,6 +3,7 @@ package com.aiverse.feature.agent.presentation.component
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.view.ViewTreeObserver
 import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
@@ -313,21 +314,35 @@ internal fun ChatInputBar(
     val clipboardManager = remember(inputContext) {
         inputContext.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
     }
-    // 监听器只在 focus / manager 变化时重建，用 rememberUpdatedState 保证回调不捕获陈旧 lambda。
+    // 应用窗口是否持有焦点：从别的 App 复制图片切回来时输入框可能一直保持焦点，
+    // 只监听 hasInputFocus 不会重读剪贴板（Android 10+ 还要求窗口有焦点才能读到）。
+    var windowHasFocus by remember(view) { mutableStateOf(view.hasWindowFocus()) }
+    DisposableEffect(view) {
+        val listener = ViewTreeObserver.OnWindowFocusChangeListener { windowHasFocus = it }
+        view.viewTreeObserver.addOnWindowFocusChangeListener(listener)
+        // 监听器注册前窗口焦点可能刚变化过，补一次真实状态。
+        windowHasFocus = view.hasWindowFocus()
+        onDispose { view.viewTreeObserver.removeOnWindowFocusChangeListener(listener) }
+    }
+    val canReadClipboard = hasInputFocus && windowHasFocus
+    // 监听器只在可读取剪贴板时注册，用 rememberUpdatedState 保证回调不捕获陈旧 lambda。
     val currentOnClipboardImageChanged by rememberUpdatedState(onClipboardImageChanged)
-    DisposableEffect(clipboardManager, hasInputFocus) {
-        if (clipboardManager == null || !hasInputFocus) return@DisposableEffect onDispose { }
+    DisposableEffect(clipboardManager, canReadClipboard) {
+        if (clipboardManager == null || !canReadClipboard) return@DisposableEffect onDispose { }
         // 兜底入口：覆盖直接粘贴 / Ctrl+V 的肌肉记忆；是否真为图片由宿主判定。
         val listener = ClipboardManager.OnPrimaryClipChangedListener {
             clipboardImageReady = clipboardManager.primaryHasImage(inputContext)
             currentOnClipboardImageChanged()
         }
         clipboardManager.addPrimaryClipChangedListener(listener)
+        // 监听器注册前后剪贴板可能已变化（尤其在后台复制后切回），注册时主动同步一次状态。
+        clipboardImageReady = clipboardManager.primaryHasImage(inputContext)
         onDispose { clipboardManager.removePrimaryClipChangedListener(listener) }
     }
-    // 剪贴板是否含图片：只在聚焦时读取（Android 12+ 后台读剪贴板会被系统拦）。
-    LaunchedEffect(hasInputFocus, clipboardManager) {
-        if (hasInputFocus) clipboardImageReady = clipboardManager?.primaryHasImage(inputContext) == true
+    // 剪贴板是否含图片：输入框聚焦且窗口有焦点时才读取（后台读剪贴板会被系统拦）；
+    // 切回前台/重新聚焦都会重新读取，避免粘贴入口偶尔不出现。
+    LaunchedEffect(canReadClipboard, clipboardManager) {
+        if (canReadClipboard) clipboardImageReady = clipboardManager?.primaryHasImage(inputContext) == true
     }
     // TextField 的 String 重载在整串替换时会保留旧 selection 下标（点快捷命令补全时光标会停在中间），
     // 这里自持 TextFieldValue：外部改值时把光标移到末尾。
@@ -1406,9 +1421,16 @@ private fun FullScreenInputDialog(
         val dialogClipboard = remember(dialogContext) {
             dialogContext.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
         }
-        // 弹窗打开即聚焦，直接读一次（后台读剪贴板会被系统拦）。
-        LaunchedEffect(Unit) {
-            clipboardImageReady = dialogClipboard?.primaryHasImage(dialogContext) == true
+        // 弹窗打开即聚焦，等窗口拿到焦点后再读（后台读剪贴板会被系统拦）。
+        var dialogWindowHasFocus by remember(view) { mutableStateOf(view.hasWindowFocus()) }
+        DisposableEffect(view) {
+            val listener = ViewTreeObserver.OnWindowFocusChangeListener { dialogWindowHasFocus = it }
+            view.viewTreeObserver.addOnWindowFocusChangeListener(listener)
+            dialogWindowHasFocus = view.hasWindowFocus()
+            onDispose { view.viewTreeObserver.removeOnWindowFocusChangeListener(listener) }
+        }
+        LaunchedEffect(dialogWindowHasFocus, dialogClipboard) {
+            if (dialogWindowHasFocus) clipboardImageReady = dialogClipboard?.primaryHasImage(dialogContext) == true
         }
 
         Surface(
