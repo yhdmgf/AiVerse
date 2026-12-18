@@ -1449,7 +1449,13 @@ class BackupManagerImpl @Inject constructor(
         keyCooldownMinutes = keyCooldownMinutes,
         scriptParams = KeystoreCipher.decryptString(scriptParams),
         keySwitchStatusCodes = keySwitchStatusCodes,
-        maxConcurrentRequests = maxConcurrentRequests
+        maxConcurrentRequests = maxConcurrentRequests,
+        subscriptionAccessToken = KeystoreCipher.decryptString(subscriptionAccessToken),
+        subscriptionRefreshToken = KeystoreCipher.decryptString(subscriptionRefreshToken),
+        subscriptionExpiresAt = subscriptionExpiresAt,
+        subscriptionAccountId = subscriptionAccountId,
+        subscriptionEmail = subscriptionEmail,
+        subscriptionPlan = subscriptionPlan
     )
 
     private fun ProviderDto.toEntity() = AIProviderEntity(
@@ -1479,7 +1485,13 @@ class BackupManagerImpl @Inject constructor(
         scriptParams = KeystoreCipher.encryptString(scriptParams ?: ""),
         keySwitchStatusCodes = keySwitchStatusCodes ?: "",
         maxConcurrentRequests = (maxConcurrentRequests ?: DEFAULT_PROVIDER_MAX_CONCURRENT_REQUESTS)
-            .coerceAtLeast(0)
+            .coerceAtLeast(0),
+        subscriptionAccessToken = KeystoreCipher.encryptString(subscriptionAccessToken ?: ""),
+        subscriptionRefreshToken = KeystoreCipher.encryptString(subscriptionRefreshToken ?: ""),
+        subscriptionExpiresAt = subscriptionExpiresAt ?: 0L,
+        subscriptionAccountId = subscriptionAccountId ?: "",
+        subscriptionEmail = subscriptionEmail ?: "",
+        subscriptionPlan = subscriptionPlan ?: ""
     )
 
     private fun RemoteConnectionEntity.toDto() = RemoteConnectionDto(
