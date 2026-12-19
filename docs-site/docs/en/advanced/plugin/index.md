@@ -56,7 +56,7 @@ The host runs build output only and the developer owns the source. For skills, s
 | Custom tools / actions | `contributes.tools`, `contributes.uiEntries[].handler` | The plugin process implements tools or entry actions | On-demand process start, JSON-RPC calls, timeouts and circuit breaking |
 | Declarative resources | `contributes.skills`, `agents`, `mcp`, `languages`, `completions`, `languageServers` | Provide skills, subagents, MCP configs, grammars and completions | Install validation, registration and plugin-scoped namespacing |
 
-The manifest also provides `contributes.executionBackends` (plugin execution backends) and `contributes.workflows` (plugin agent workflows); `host.workspaces.*` and `host.workflows.readAttachment` are backed by those subsystems. The legacy `sessions` contribution type is not provided; external session sources use `sessionSources`.
+The manifest also provides `contributes.executionBackends` (plugin execution backends) and `contributes.workflows` (plugin agent workflows); `host.workspaces.*` and `host.workflows.readAttachment` are backed by those subsystems (see the [runtime protocol](/en/advanced/plugin/runtime) for current capability boundaries and SDK 0.2.0 routing limits). The legacy `sessions` contribution type is not provided; external session sources use `sessionSources`.
 
 ## Reading Path
 

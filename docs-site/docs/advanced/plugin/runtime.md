@@ -26,13 +26,17 @@ description: "AiVerse 文档「运行时进程协议与委托执行」：宿主�
 插件 → 宿主：{"jsonrpc":"2.0","method":"plugin.event","params":{"name":"...","payload":...}}   （通知，无 id）
 ```
 
-宿主只会向插件下发三种 `method`，都按 `params.handler` 路由到进程的 handlers 表：
+宿主会向插件下发五种 `method`，都按 `params.handler` 路由到进程的 handlers 表：
 
 | method | 触发 | `params.args` |
 | --- | --- | --- |
 | `tool.invoke` | AI 调用工具；槽位动作；会话源 handler；浮层消息；tip 按钮回调；委托执行 | 工具参数 / 入口上下文 / 会话源请求 / `{overlayId, payload}` / 委托操作 |
 | `hook.invoke` | 事件派发 | 事件载荷 |
 | `ui.invoke` | 槽位动作入口、会话源 handler、`sessionSource.follow` / `unfollow` | 见各节 |
+| `backend.invoke` | 插件执行后端 `executionBackends` 的文件、命令、终端与工作区 handler | 后端调用参数（如 `backendId`、`path`、`command` 等） |
+| `workflow.invoke` | 插件工作流 `workflows` 的 `startTurn` / `cancelTurn` / `compact` / `generateTitle` | 轮次上下文、会话请求或取消原因 |
+
+> **SDK 0.2.0 限制**：`@jieapi/plugin-sdk` 0.2.0 的 `definePlugin()` 内置分流只放行 `tool.invoke` / `hook.invoke` / `ui.invoke`，收到 `backend.invoke` / `workflow.invoke` 会回 `METHOD_UNKNOWN`。编写执行后端或工作流插件时，目前需要像下面「最小 runtime」一样自行读取 stdin JSON-RPC 并按 `params.handler` 分发，等待后续 SDK 版本支持。
 
 handler 返回值序列化为 `result`；返回 `undefined` 时宿主收到 `null`；抛错转成 `error`。进程写到 stderr 的内容会转入应用日志；handler 还可返回 `logs` 数组（≤ 50 行、单行 500 字符）主动写日志。
 

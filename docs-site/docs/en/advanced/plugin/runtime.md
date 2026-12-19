@@ -26,13 +26,17 @@ host → plugin: {"jsonrpc":"2.0","id":"host-1","result":{...}}
 plugin → host: {"jsonrpc":"2.0","method":"plugin.event","params":{"name":"...","payload":...}}   (notification, no id)
 ```
 
-The host sends only three `method` values to the plugin, all routed by `params.handler` into the process handlers table:
+The host sends five `method` values to the plugin, all routed by `params.handler` into the process handlers table:
 
 | method | Triggered by | `params.args` |
 | --- | --- | --- |
 | `tool.invoke` | AI tool calls; slot actions; session-source handlers; overlay messages; tip button callbacks; delegated execution | tool arguments / entry context / session-source request / `{overlayId, payload}` / delegation operation |
 | `hook.invoke` | event dispatch | event payload |
 | `ui.invoke` | slot action entries, session-source handlers, `sessionSource.follow` / `unfollow` | see each section |
+| `backend.invoke` | plugin execution backend `executionBackends` handlers for files, commands, terminals and workspaces | backend arguments (for example `backendId`, `path`, `command`) |
+| `workflow.invoke` | plugin workflow `workflows` handlers `startTurn` / `cancelTurn` / `compact` / `generateTitle` | turn context, session request or cancellation reason |
+
+> **SDK 0.2.0 limitation**: `definePlugin()` in `@jieapi/plugin-sdk` 0.2.0 only dispatches `tool.invoke` / `hook.invoke` / `ui.invoke`; it replies `METHOD_UNKNOWN` to `backend.invoke` / `workflow.invoke`. Plugin authors building execution backends or workflows must currently read stdin JSON-RPC directly and dispatch by `params.handler` (see the minimal runtime below) until a later SDK version supports it.
 
 The handler's return value is serialized as `result`; returning `undefined` yields `null` on the host side; a thrown error becomes `error`. Anything the process writes to stderr is forwarded to the app log; a handler may also return a `logs` array (≤ 50 lines, 500 characters each) to write log lines explicitly.
 

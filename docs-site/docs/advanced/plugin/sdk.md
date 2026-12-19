@@ -38,7 +38,7 @@ definePlugin({
 
 | 导出 | 作用 |
 | --- | --- |
-| `definePlugin({ handlers })` | 启动 stdin 消息循环，按 `params.handler` 路由 `tool.invoke` / `hook.invoke` / `ui.invoke`；每进程只能调用一次 |
+| `definePlugin({ handlers })` | 启动 stdin 消息循环，按 `params.handler` 路由 `tool.invoke` / `hook.invoke` / `ui.invoke`；每进程只能调用一次。**0.2.0 尚不支持 `backend.invoke` / `workflow.invoke`**，收到会回 `METHOD_UNKNOWN`，执行后端/工作流插件需自行处理 stdin JSON-RPC |
 | `hostCall(method, params)` | 调用宿主方法，入参与返回值按 `HostMethodMap` 自动推导 |
 | `emit(name, payload)` | 向同插件已打开页面推送事件（`plugin.event`） |
 | `log(message)` | 写 stderr，宿主转入应用日志 |

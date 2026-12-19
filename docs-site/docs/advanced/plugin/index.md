@@ -58,7 +58,7 @@ plugin.zip
 | 自定义工具 / 动作 | `contributes.tools`、`contributes.uiEntries[].handler` | 插件进程实现工具或入口动作 | 进程按需启动、JSON-RPC 调用、超时与熔断 |
 | 声明式资源 | `contributes.skills`、`agents`、`mcp`、`languages`、`completions`、`languageServers` | 提供技能、子代理、MCP 配置、语法与词表 | 安装校验、注册与按插件隔离命名 |
 
-此外，清单还提供 `contributes.executionBackends`（插件执行后端）与 `contributes.workflows`（插件 Agent 工作流）两个贡献类型；`host.workspaces.*` 与 `host.workflows.readAttachment` 已接入对应子系统，旧版 `sessions` 贡献类型不再提供，外部会话源统一使用 `sessionSources`。
+此外，清单还提供 `contributes.executionBackends`（插件执行后端）与 `contributes.workflows`（插件 Agent 工作流）两个贡献类型；`host.workspaces.*` 与 `host.workflows.readAttachment` 已接入对应子系统（当前能力边界与 SDK 0.2.0 路由限制见[运行时协议](/advanced/plugin/runtime)），旧版 `sessions` 贡献类型不再提供，外部会话源统一使用 `sessionSources`。
 
 ## 阅读路径
 

@@ -26,7 +26,7 @@ Use `aicode.bash` for short commands and a shared terminal for long-running work
 
 ### Slot entries
 
-`contributes.uiEntries` attaches pages or actions to fixed host positions. `page` opens HTML, `handler` calls the runtime's `ui.invoke`; slot values, entry counts and combination rules are in [slot fields](/en/advanced/plugin/manifest#uientries). `backup.data` is a host-rendered backup data switch, described in [backup and restore events](/en/advanced/plugin/hooks#backup-and-restore-events).
+`contributes.uiEntries` attaches pages or actions to fixed host positions. `page` opens HTML, `handler` calls the runtime's `ui.invoke`; slot values, entry counts and combination rules are in [slot fields](/en/advanced/plugin/manifest#uientries). `backup.data` is a data slot reserved for the backup page: manifest parsing and install validation support it, but the host currently has no mounted export item, so declaring it shows nothing; see [backup and restore events](/en/advanced/plugin/hooks#backup-and-restore-events) for limitations.
 
 Actions in `editor.selection.menu` may declare `when` to show only for certain file extensions or names; JSON formatting, for example, only appears for `.json` / `.jsonc` files. Filter fields are in [slot fields](/en/advanced/plugin/manifest#uientries), and actions without `when` always show.
 

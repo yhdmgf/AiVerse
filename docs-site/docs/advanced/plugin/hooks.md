@@ -44,7 +44,7 @@ Hooks 使插件可在 AI 运行的固定节点接收通知，或在工具执行�
 备份事件用于读写该插件自己的备份区段，区段内容由插件决定，可能包含敏感配置或记录：
 
 - 插件必须声明 `contributes.backup`（用途说明），并由使用者在插件详情的「权限」中单独开启「备份与还原事件」；未授权不会派发。
-- 插件还要在 `backup.data` 槽位声明一个数据选项（`id` / `title` / `icon`，不能写 `page` 或 `handler`）。宿主在备份页「选择导出数据」渲染开关；勾选后该插件参与本次导出与还原。
+- 插件需在 `backup.data` 槽位声明一个数据选项（`id` / `title` / `icon`，不能写 `page` 或 `handler`），且同时声明 `contributes.backup` 并提供 `backup.export.before` hook；清单解析与安装校验支持该槽位，但宿主目前还没有可挂载的导出项，声明后不会显示在备份页。
 - 导出前宿主调用 `backup.export.before`，payload 的 `dir` 是 `data://backup-export`；插件把额外数据写入其中（建议用 `global/…` 与 `project/…` 两个子目录）。宿主将其打包为归档内的 `plugins/<pluginId>/…` 区段。
 - 导入时宿主先把该区段解到 `data://backup-import`，还原完主数据后再调用 `backup.import.finished`；插件从 `dir` 把数据写回真实路径。
 - 暂存目录由宿主在操作结束后清理；如果宿主本次已经恢复了 MCP（`stats.mcpServers > 0`），插件应跳过自己区段里的 `mcp.json`，避免覆盖宿主版本。

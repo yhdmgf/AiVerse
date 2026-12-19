@@ -218,7 +218,7 @@ description: "AiVerse 文档「贡献与授权声明」：介绍插件清单中 
 | --- | --- | --- |
 | `shizuku` | 进程 `host.shizuku.exec`、页面 `aicode.shizuku.exec` | 使用者在插件详情单独开启；且系统 Shizuku 服务须处于就绪状态 |
 | `ssh` | 进程 `host.ssh.list` / `host.ssh.exec`、页面 `aicode.ssh.*` | 使用者单独开启；只能在**使用者已配置**的 SSH 服务器上执行 |
-| `backup` | `backup.export.before` / `backup.import.finished` 事件；`backup.data` 槽位 | 使用者单独开启 |
+| `backup` | `backup.export.before` / `backup.import.finished` 事件；`backup.data` 槽位（当前仅解析校验，尚未挂载导出项） | 使用者单独开启 |
 | `modelAccess` | 进程 `host.model.*`、页面 `aicode.model.*` | **无需单独授权**，声明即可；未声明调用返回 `MODEL_ACCESS_NOT_DECLARED` |
 | `overlay` | 宿主托管的系统浮层 | 使用者单独开启，且 App 须有「显示在其他应用上层」权限 |
 

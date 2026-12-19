@@ -117,9 +117,13 @@ description: "AiVerse 文档「plugin.json 清单参考」：plugin.json 是插�
 
 每项声明一个执行后端：`id`、`title`（兼容 `name`）、`description?`、`capabilities?` 与必填 `handlers`。`capabilities` 支持 `filesystem`（默认 true）、`command`（默认 true）、`terminal`、`fileWatch`、`portForward`、`isRemoteEnvironment`（默认 true）、`workspaceDiscovery`（`scan` / `register` / `hybrid`）和 `projectConfigLocation`（`workspaceDir` / `appPrivateDir`）；启用 `filesystem` / `command` / `terminal` 时必须分别提供 `handlers.fs` / `handlers.exec` / `handlers.terminal`。`handlers` 还支持 `execStream`、`execHealth`、`workspaceList`、`workspaceCreate`、`workspaceDelete`、`workspaceSelect`。
 
+> **当前支持范围**：`fileWatch` / `portForward` 即使声明为 `true`，宿主适配器也不会启用；`execStream` / `execHealth` 以及 `workspaceCreate` / `workspaceDelete` / `workspaceSelect` 会被清单解析，但宿主暂未调用。另外 `@jieapi/plugin-sdk` 0.2.0 的 `definePlugin()` 暂不路由 `backend.invoke`，实现执行后端插件需自行处理 stdin JSON-RPC。
+
 ### workflows
 
 每项声明一个插件 Agent 工作流：`id`、`title`、`description?`、`capabilities?` 与必填 `handlers.startTurn` / `handlers.cancelTurn`。`capabilities` 支持 `streaming`（默认 true）、`tools`（默认 true）、`compaction`、`titleGeneration`、`attachments`（按需在 `handlers` 提供 `compact` / `generateTitle`）。
+
+> **当前支持范围**：`@jieapi/plugin-sdk` 0.2.0 的 `definePlugin()` 暂不路由 `workflow.invoke`，实现工作流插件需自行处理 stdin JSON-RPC。附件暂存目前只收集本轮用户输入的图片（`inputImages`），不收集普通文件附件；`startTurn` 返回并结束本轮后附件句柄即失效，再读取会抛 `ATTACHMENT_EXPIRED`。
 
 ### completions
 
@@ -504,7 +508,7 @@ if (result.decision === 'allow') {
 | `chat.session.menu` | 会话长按菜单，删除项之前 |
 | `files.tree.menu` | 文件树文件/目录长按菜单，插件项在删除之前 |
 | `editor.selection.menu` | 代码编辑器选中文本后的浮动菜单 |
-| `backup.data` | 备份页「选择导出数据」组末尾，只接受数据选项 |
+| `backup.data` | 备份页「选择导出数据」组末尾（当前尚未挂载导出项），只接受数据选项 |
 
 同一插件在每个槽位最多声明 2 个入口（`backup.data` 最多 1 个）；超出会在安装时拒绝。入口顺序由宿主决定：宿主自己的项始终在前，插件项按插件显示名与声明顺序排列，插件不能指定排序或插入位置。
 
@@ -601,7 +605,7 @@ if (result.decision === 'allow') {
 
 声明不会自动获得授权。使用者需在插件详情中单独开启「备份与还原事件」授权，停用期间不派发，重新启用后恢复；卸载插件会撤销授权。
 
-使用者在备份页勾选 `backup.data` 数据选项后，插件参与导出。暂存目录、备份区段与事件 payload 见[备份与还原事件](/advanced/plugin/hooks#备份与还原事件)。
+`backup.data` 槽位目前只完成清单解析与安装校验，宿主尚未提供可挂载的导出项，因此声明后不会显示在备份页；后续接入导出项后才会出现勾选开关并参与导出。暂存目录、备份区段与事件 payload 见[备份与还原事件](/advanced/plugin/hooks#备份与还原事件)。
 
 ## 会被拒绝的声明方式
 

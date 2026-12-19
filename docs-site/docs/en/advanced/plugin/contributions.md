@@ -218,7 +218,7 @@ Effect: a group for this source appears in the sidebar; the host calls the handl
 | --- | --- | --- |
 | `shizuku` | Process `host.shizuku.exec`, page `aicode.shizuku.exec` | User toggles it in the plugin detail; the system Shizuku service must also be ready |
 | `ssh` | Process `host.ssh.list` / `host.ssh.exec`, page `aicode.ssh.*` | User toggles it; commands run only on servers the **user has already configured** |
-| `backup` | `backup.export.before` / `backup.import.finished` events; the `backup.data` slot | User toggles it |
+| `backup` | `backup.export.before` / `backup.import.finished` events; the `backup.data` slot (currently parsed/validated only; no export item is mounted) | User toggles it |
 | `modelAccess` | Process `host.model.*`, page `aicode.model.*` | **No separate grant**; declaring is enough. Calling without it returns `MODEL_ACCESS_NOT_DECLARED` |
 | `overlay` | Host-managed system overlays | User toggles it, and the app needs the "display over other apps" permission |
 

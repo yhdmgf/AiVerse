@@ -38,7 +38,7 @@ definePlugin({
 
 | Export | Purpose |
 | --- | --- |
-| `definePlugin({ handlers })` | starts the stdin loop and routes `tool.invoke` / `hook.invoke` / `ui.invoke` by `params.handler`; once per process |
+| `definePlugin({ handlers })` | starts the stdin loop and routes `tool.invoke` / `hook.invoke` / `ui.invoke` by `params.handler`; once per process. **0.2.0 does not yet support `backend.invoke` / `workflow.invoke`** and replies `METHOD_UNKNOWN`; execution-backend/workflow plugins must handle stdin JSON-RPC themselves |
 | `hostCall(method, params)` | calls a host method; params and return type inferred from `HostMethodMap` |
 | `emit(name, payload)` | pushes an event to the same plugin's open pages (`plugin.event`) |
 | `log(message)` | writes to stderr, forwarded to the app log |

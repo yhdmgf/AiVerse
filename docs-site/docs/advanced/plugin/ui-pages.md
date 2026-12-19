@@ -26,7 +26,7 @@ description: "AiVerse 文档「插件页面与宿主接口」：推荐使用 Vue
 
 ### 槽位入口
 
-使用 `contributes.uiEntries` 将页面或动作挂到宿主固定位置。`page` 打开 HTML，`handler` 调用 runtime 的 `ui.invoke`；槽位取值、入口数量及组合规则见[槽位字段](/advanced/plugin/manifest#uientries)。`backup.data` 是宿主渲染的备份数据开关，流程见[备份与还原事件](/advanced/plugin/hooks#备份与还原事件)。
+使用 `contributes.uiEntries` 将页面或动作挂到宿主固定位置。`page` 打开 HTML，`handler` 调用 runtime 的 `ui.invoke`；槽位取值、入口数量及组合规则见[槽位字段](/advanced/plugin/manifest#uientries)。`backup.data` 是预留给备份页的数据槽：清单解析与安装校验支持，但宿主当前尚未挂载导出项，声明后不会显示；限制见[备份与还原事件](/advanced/plugin/hooks#备份与还原事件)。
 
 `editor.selection.menu` 的动作可以声明 `when`，按当前文件的扩展名或文件名决定是否显示；例如 JSON 格式化只在 `.json` / `.jsonc` 文件里出现。过滤字段见[槽位字段](/advanced/plugin/manifest#uientries)，未声明时始终显示。
 
