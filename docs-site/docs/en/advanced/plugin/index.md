@@ -43,7 +43,7 @@ plugin.zip
 | Part | Recommendation | Deliverable |
 | --- | --- | --- |
 | Plugin logic | TypeScript + plugin SDK | esbuild produces the JavaScript runtime entry |
-| Page interface | Vue 3 single-file components + TypeScript, preferring host `aicode-*` components | Vite produces HTML, JavaScript and CSS |
+| Page interface | Vue 3 single-file components + TypeScript, using `@jieapi/plugin-sdk/ui` components bundled with the plugin | Vite produces HTML, JavaScript and CSS |
 | Starting point | The standalone `plugins/template/` in the repository | Manifest, runtime and pages packaged together |
 
 The host runs build output only and the developer owns the source. For skills, subagents or MCP configuration alone, plain Markdown / JSON is enough and neither a runtime nor a page is needed.

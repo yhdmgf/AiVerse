@@ -18,9 +18,6 @@ Page CSP: scripts only from the package or inline; styles, images and fonts may 
 
 ```html
 <script src="/__aicode/aicode.js"></script>
-<script src="/__aicode/vue.global.prod.js"></script>
-<script src="/__aicode/aicode-ui-vue.js"></script>
-<link rel="stylesheet" href="/__aicode/ui.css">
 ```
 
 The host exposes `window.aicode`. Bridge calls return a Promise (except subscription APIs that return an unsubscribe/subscription function such as `events.on`, `ui.onBack`, and `fs.watch`, and the synchronous `applyTheme`); the low-level entry is `window.aicode.call(method, params)`, which also reaches branches without a dedicated wrapper such as `webview.login`. Rejections carry an Error with a `code` identical to the process-side codes.
@@ -38,16 +35,13 @@ window.aicode.events.on((event) => console.log(event.name, event.payload));
 | Asset | Purpose |
 | --- | --- |
 | `aicode.js` | page bridge script |
-| `vue.global.prod.js` | global Vue build |
-| `aicode-ui-vue.js` | host UI component library (load Vue first) |
-| `ui.css` | host UI styles |
 | `theme.css` | Virtual path `/__aicode/theme.css`: CSS variables generated live from the current theme (see the next section) |
 | `eruda.min.js` | in-page debug console |
 | `markdown/` | Markdown rendering assets |
 
 ### Page Styling and Theme Variables
 
-After loading `ui.css`, the class set below gives pages the same look as the app's settings screens (sizes match the Compose components, so you do not have to invent indentation or box sizes):
+After importing `@jieapi/plugin-sdk/ui.css` in the page entry, the class set below gives pages the same look as the app's settings screens (sizes match the Compose components, so you do not have to invent indentation or box sizes):
 
 | Layer | Class | Styles provided by the host |
 | --- | --- | --- |

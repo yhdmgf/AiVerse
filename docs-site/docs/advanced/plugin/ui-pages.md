@@ -71,20 +71,24 @@ description: "AiVerse 文档「插件页面与宿主接口」：推荐使用 Vue
 
 ## 加载资源
 
-HTML 壳的完整写法见[页面构建](/advanced/plugin/source-build#html-壳)。`/__aicode/theme.css` 提供主题变量，`/__aicode/aicode.js` 注入页面桥，`/__aicode/vue.global.prod.js` 提供 Vue 运行时（存量页面兼容）；组件库与样式随插件产物发布，引入方式见[Vue 组件库](/advanced/plugin/ui-components#vue-组件库)。
+HTML 壳的完整写法见[页面构建](/advanced/plugin/source-build#html-壳)。`/__aicode/theme.css` 提供主题变量，`/__aicode/aicode.js` 注入页面桥；Vue、Vue Router、组件库与样式全部随插件产物发布，引入方式见[Vue 组件库](/advanced/plugin/ui-components#vue-组件库)。
 
 页面入口使用包内 `.html` / `.htm`，资源经宿主虚拟域加载；页面大小限制见[安装限制](/advanced/plugin/packaging#安装限制)。
 
 ## 页面路由
 
-宿主还提供 `/__aicode/vue-router.global.prod.js`（Vue Router 4.x 的官方 global prod 构建）。需要路由的页面在 Vue 之后引入它：
+需要路由的页面自行安装并打包 `vue-router`：
 
-```html
-<script src="/__aicode/vue.global.prod.js"></script>
-<script src="/__aicode/vue-router.global.prod.js"></script>
+```ts
+import { createRouter, createWebHashHistory } from 'vue-router';
+
+const router = createRouter({
+  history: createWebHashHistory(),
+  routes: [{ path: '/', component: HomeView }]
+});
 ```
 
-通过 `VueRouter.createRouter({history: VueRouter.createWebHashHistory(), routes})` 创建路由，并在组件中放置 `<router-view>`。必须使用 hash 模式：`createWebHistory()` 生成的路径会被 WebView 主框架导航拦截。页面的返回处理见[返回键](#返回键)。
+在组件中放置 `<router-view>`。必须使用 hash 模式：`createWebHistory()` 生成的路径会被 WebView 主框架导航拦截。页面的返回处理见[返回键](#返回键)。
 
 ## 安全边界与资源缓存
 

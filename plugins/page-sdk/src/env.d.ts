@@ -1,12 +1,10 @@
 /**
  * 页面 SDK 运行的宿主环境：WebView 注入的桥对象与宿主反向调用的全局钩子。
- * `window.aicode` / `window.AicodeUI` 由各自入口文件声明。
+ * `window.aicode` 由页面桥入口声明。
  */
 
 declare global {
   interface Window {
-    /** /__aicode/vue.global.prod.js 提供的 Vue 运行时；组件库不打包 Vue。 */
-    Vue: typeof import('vue');
     /** 宿主注入的原生桥，见 PluginWebBridgeInstaller。 */
     __aicodeBridge?: { postMessage(message: string): void };
     /** 宿主回传调用结果：payload 为 `{ ok, data | error }` JSON。 */
