@@ -97,9 +97,11 @@ internal fun rankedStoreCatalog(
     item.matchesStoreRanking(ranking)
 }
 
-/** 热榜里的一条：条目 key + 它在榜单上的位置（趋势位 / 推荐位），无徽标为 null。 */
+/** 热榜里的一条：条目 key + 热榜名次（从 1 开始）+ 它在榜单上的位置（趋势位 / 推荐位）。 */
 data class PluginStoreTrendingEntry internal constructor(
     val itemKey: String,
+    /** 热榜名次，从 1 开始。 */
+    val rank: Int,
     internal val slot: PluginStoreRankSlot? = null
 )
 
@@ -132,8 +134,8 @@ internal fun computeTrendingEntries(
         scores[id] = ranking.scores.getValue(id)
         if (period >= 0) priorities[id] = ranking.recommendationPriorities.getValue(id)[period]
     }
-    return rankPluginStore(scores, priorities, recommendations).map { entry ->
-        PluginStoreTrendingEntry(itemKeys.getValue(entry.pluginId), entry.slot)
+    return rankPluginStore(scores, priorities, recommendations).mapIndexed { index, entry ->
+        PluginStoreTrendingEntry(itemKeys.getValue(entry.pluginId), index + 1, entry.slot)
     }
 }
 

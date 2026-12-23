@@ -714,8 +714,6 @@
     <string name="plugins_store_changelog_empty">No changelog yet</string>
     <string name="plugins_store_changelog_cached">Offline: showing cached content</string>
     <string name="plugins_store_changelog_prerelease">Pre-release</string>
-    <string name="plugins_store_badge_trend">Trend</string>
-    <string name="plugins_store_badge_recommendation">Recommended</string>
     <string name="plugins_store_trending_empty_title">No trending data yet</string>
     <string name="plugins_store_trending_empty_hint">Pull to refresh, or switch back to All to browse plugins.</string>
 

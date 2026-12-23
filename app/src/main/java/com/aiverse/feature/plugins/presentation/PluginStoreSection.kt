@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -48,6 +49,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -167,11 +169,9 @@ internal fun PluginStoreSection(
     val visibleItems = remember(state.items, state.trendingEntries, trendingSelected) {
         if (trendingSelected) state.trendingItems else state.items
     }
-    val trendingSlots = remember(trendingSelected, state.trendingEntries) {
+    val trendingRanks = remember(trendingSelected, state.trendingEntries) {
         if (trendingSelected) {
-            state.trendingEntries.mapNotNull { entry ->
-                entry.slot?.let { entry.itemKey to it }
-            }.toMap()
+            state.trendingEntries.associateBy { it.itemKey }
         } else {
             emptyMap()
         }
@@ -304,7 +304,7 @@ internal fun PluginStoreSection(
                             LazyGroupItem {
                                 StorePluginRow(
                                     item = item,
-                                    rankSlot = trendingSlots[item.storeItemKey()],
+                                    rankEntry = trendingRanks[item.storeItemKey()],
                                     languageTag = languageTag,
                                     onClick = { onOpenDetail(item) }
                                 )
@@ -432,19 +432,40 @@ private fun pluginTagText(tags: List<String>): String {
     return labels.joinToString(" · ")
 }
 
-/** 热榜徽标：趋势位用主色容器，推荐位用次色容器，与作者胶囊同一版式。 */
+/** 热榜名次勋章：统一 `#名次` 编号；前 10 名按趋势位 / 推荐位着色，其余用中性色。 */
 @Composable
-private fun RankBadge(
-    text: String,
-    background: androidx.compose.ui.graphics.Color,
-    foreground: androidx.compose.ui.graphics.Color
-) {
-    McpPill(
-        text = text,
-        textColor = foreground,
-        backgroundColor = background,
-        modifier = Modifier.padding(start = Spacing.xs)
-    )
+private fun TrendRankMedal(entry: PluginStoreTrendingEntry, modifier: Modifier = Modifier) {
+    val t = LocalUIDensityTokens.current
+    val container: Color
+    val content: Color
+    when (entry.slot) {
+        PluginStoreRankSlot.RECOMMENDATION -> {
+            container = MaterialTheme.colorScheme.tertiaryContainer
+            content = MaterialTheme.colorScheme.onTertiaryContainer
+        }
+        PluginStoreRankSlot.TREND -> {
+            container = MaterialTheme.colorScheme.primaryContainer
+            content = MaterialTheme.colorScheme.onPrimaryContainer
+        }
+        null -> {
+            container = MaterialTheme.semanticColors.capsuleSurface
+            content = MaterialTheme.colorScheme.onSurfaceVariant
+        }
+    }
+    Box(
+        modifier = modifier
+            .defaultMinSize(minWidth = t.scale(24))
+            .background(container, RoundedCornerShape(Radius.pill))
+            .padding(horizontal = t.scale(6), vertical = t.scale(2)),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = "#${entry.rank}",
+            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+            color = content,
+            maxLines = 1
+        )
+    }
 }
 
 @Composable
@@ -475,7 +496,7 @@ private fun OfficialBadge(official: Boolean) {
 @Composable
 private fun StorePluginRow(
     item: PluginStoreItem,
-    rankSlot: PluginStoreRankSlot?,
+    rankEntry: PluginStoreTrendingEntry?,
     languageTag: String,
     onClick: () -> Unit
 ) {
@@ -508,34 +529,22 @@ private fun StorePluginRow(
         Spacer(modifier = Modifier.width(Spacing.md))
 
         Column(modifier = Modifier.weight(1f)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = item.plugin.name.resolve(languageTag),
-                    style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false)
-                )
-                when (rankSlot) {
-                    PluginStoreRankSlot.TREND -> RankBadge(
-                        text = stringResource(R.string.plugins_store_badge_trend),
-                        background = MaterialTheme.colorScheme.primaryContainer,
-                        foreground = MaterialTheme.colorScheme.onPrimaryContainer
-                    )
-                    PluginStoreRankSlot.RECOMMENDATION -> RankBadge(
-                        text = stringResource(R.string.plugins_store_badge_recommendation),
-                        background = MaterialTheme.colorScheme.secondaryContainer,
-                        foreground = MaterialTheme.colorScheme.onSecondaryContainer
-                    )
-                    null -> Unit
-                }
-            }
+            Text(
+                text = item.plugin.name.resolve(languageTag),
+                style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
             Spacer(modifier = Modifier.height(t.scale(3)))
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                rankEntry?.let { entry ->
+                    TrendRankMedal(entry = entry)
+                    Spacer(modifier = Modifier.width(Spacing.xs))
+                }
                 McpPill(
                     text = item.plugin.author,
                     textColor = if (item.official) {
