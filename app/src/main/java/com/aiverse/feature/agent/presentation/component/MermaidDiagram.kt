@@ -57,7 +57,7 @@ import compose.icons.feathericons.X
 import java.io.ByteArrayInputStream
 
 internal const val MERMAID_ASSET_HOST = "appassets.androidplatform.net"
-private const val MERMAID_ASSET_BASE = "https://$MERMAID_ASSET_HOST/assets/markdown/"
+private const val MERMAID_ASSET_BASE = "https://$MERMAID_ASSET_HOST/assets/plugin-ui/markdown/"
 private const val TAG = "MermaidDiagram"
 
 /**
