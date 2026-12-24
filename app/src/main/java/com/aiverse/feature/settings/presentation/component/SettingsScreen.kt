@@ -331,6 +331,10 @@ fun SettingsScreen(
     directEntry: Boolean = true,
     /** 插件页初始 tab：`installed` 定位到已安装；空串沿用上次停留位置。 */
     initialPluginTab: String = "",
+    /** 从插件更新提示直接进入某个插件详情时传入插件 ID。 */
+    initialPluginId: String = "",
+    /** 直接打开该插件的「插件配置」tab，而不是「插件管理」。 */
+    initialPluginConfig: Boolean = false,
     onStopAllAndCloseTerminal: () -> Unit = {},
     onRerunOnboarding: () -> Unit = {},
     onboardingStep: OnboardingStep? = null,
@@ -2271,7 +2275,8 @@ fun SettingsScreen(
                     onImport = { pluginImportTrigger = it },
                     onOpenSettings = { pluginSettingsTrigger = it },
                     onDetailVisibilityChanged = { pluginDetailOpen = it },
-                    initialDetailPluginId = pluginDetailReturnId,
+                    initialDetailPluginId = pluginDetailReturnId ?: initialPluginId.takeIf { it.isNotBlank() },
+                    initialDetailTab = if (initialPluginConfig) 1 else 0,
                     onDetailPluginChanged = { pluginDetailReturnId = it },
                     onOpenLogs = { pluginId ->
                         logReturnSection = SettingsSection.Plugins

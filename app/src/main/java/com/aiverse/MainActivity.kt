@@ -1501,7 +1501,14 @@ fun AppNavigation(
                                     },
                                     pluginUpdateCount = pendingPluginUpdates.size,
                                     onOpenPlugins = {
-                                        navController.navigate("settings?section=plugins&from=chat&tab=installed")
+                                        // 只有一个待更新插件时直接打开它的「插件配置」页；多个时仍进已安装列表。
+                                        val target = pendingPluginUpdates.singleOrNull()
+                                        val pluginParam = target?.pluginId?.let { Uri.encode(it) }.orEmpty()
+                                        val pluginTabParam = if (target != null) "config" else ""
+                                        navController.navigate(
+                                            "settings?section=plugins&from=chat&tab=installed&direct=1" +
+                                                "&plugin=$pluginParam&pluginTab=$pluginTabParam"
+                                        )
                                         if (modalDrawerOpen) scope.launch { drawerState.close() }
                                     },
                                     onDismissPluginUpdate = { pluginUpdateNotifier.dismiss() },
@@ -1555,18 +1562,22 @@ fun AppNavigation(
                 )
             }
             composable(
-                route = "settings?section={section}&from={from}&tab={tab}&direct={direct}",
+                route = "settings?section={section}&from={from}&tab={tab}&direct={direct}&plugin={plugin}&pluginTab={pluginTab}",
                 arguments = listOf(
                     navArgument("section") { type = NavType.StringType; defaultValue = "" },
                     navArgument("from") { type = NavType.StringType; defaultValue = "" },
                     navArgument("tab") { type = NavType.StringType; defaultValue = "" },
-                    navArgument("direct") { type = NavType.StringType; defaultValue = "1" }
+                    navArgument("direct") { type = NavType.StringType; defaultValue = "1" },
+                    navArgument("plugin") { type = NavType.StringType; defaultValue = "" },
+                    navArgument("pluginTab") { type = NavType.StringType; defaultValue = "" }
                 )
             ) { backStackEntry ->
                 val sectionArg = backStackEntry.arguments?.getString("section").orEmpty()
                 val fromChat = backStackEntry.arguments?.getString("from") == "chat"
                 val pluginTabArg = backStackEntry.arguments?.getString("tab").orEmpty()
                 val directEntry = backStackEntry.arguments?.getString("direct") != "0"
+                val detailPluginId = backStackEntry.arguments?.getString("plugin").orEmpty()
+                val detailPluginTab = backStackEntry.arguments?.getString("pluginTab").orEmpty()
                 // 设置页主菜单按系统返回：与顶栏返回一致（回聊天页；聊天快捷入口进来的直接回聊天不弹抽屉）。
                 // 子 section 的返回由 SettingsScreen 内部 BackHandler 优先处理（回父菜单）。
                 BackHandler {
@@ -1582,6 +1593,8 @@ fun AppNavigation(
                     fromChat = fromChat,
                     directEntry = directEntry,
                     initialPluginTab = pluginTabArg,
+                    initialPluginId = detailPluginId,
+                    initialPluginConfig = detailPluginTab == "config",
                     onNavigateBack = {
                         navController.popBackStack()
                         // 从聊天快捷入口进设置页时，返回直接回聊天页，不弹抽屉。

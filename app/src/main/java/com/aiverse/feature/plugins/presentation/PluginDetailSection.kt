@@ -107,6 +107,8 @@ import compose.icons.feathericons.User
 @Composable
 internal fun PluginDetailSection(
     plugin: InstalledPlugin,
+    /** 初始 tab：0=插件管理，1=插件配置（插件没有 configPage 时仍停在 0）。 */
+    initialTab: Int = 0,
     onToggleEnabled: (Boolean) -> Unit,
     pendingToggle: Boolean? = null,
     bridgeFactory: ((page: PluginPage, post: (String) -> Unit, onClosePage: () -> Unit) -> PluginWebBridge)? = null,
@@ -133,7 +135,9 @@ internal fun PluginDetailSection(
     val languageTag = currentLanguageTag()
     val configPage = plugin.content?.configPage
     val hasConfigPage = plugin.isActive && configPage != null && bridgeFactory != null
-    var selectedTab by remember(plugin.id, plugin.isActive) { mutableIntStateOf(0) }
+    var selectedTab by remember(plugin.id, plugin.isActive, initialTab) {
+        mutableIntStateOf(if (initialTab == 1 && hasConfigPage) 1 else 0)
+    }
 
     Column(modifier = Modifier.fillMaxSize()) {
         if (hasConfigPage) {

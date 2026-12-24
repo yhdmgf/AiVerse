@@ -95,8 +95,10 @@ internal fun PluginSettingsSection(
     onOpenSettings: (() -> Unit) -> Unit = {},
     /** 详情页是否占屏：为 true 时 SettingsScreen 隐藏外层分区顶栏，避免与外层「插件」栏叠成两条。 */
     onDetailVisibilityChanged: (Boolean) -> Unit = {},
-    /** 从日志页返回时恢复详情页的插件 id。 */
+    /** 从日志页返回或从插件更新提示进入时恢复详情页的插件 id。 */
     initialDetailPluginId: String? = null,
+    /** 初始打开的详情 tab：0=插件管理，1=插件配置。 */
+    initialDetailTab: Int = 0,
     /** 同步当前正在查看的插件详情 id；离开分区去日志页后据此返回。 */
     onDetailPluginChanged: (String?) -> Unit = {},
     /** 打开该插件的日志筛选页。 */
@@ -340,6 +342,7 @@ internal fun PluginSettingsSection(
             )
             PluginDetailSection(
                 plugin = selectedPlugin,
+                initialTab = initialDetailTab,
                 onToggleEnabled = { viewModel.setEnabled(selectedPlugin.id, it) },
                 pendingToggle = pendingToggles[selectedPlugin.id],
                 bridgeFactory = { page, post, onClose ->
