@@ -30,7 +30,6 @@ import androidx.compose.ui.Alignment
 import com.aiverse.R
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.font.FontWeight
@@ -44,7 +43,6 @@ import compose.icons.FeatherIcons
 
 /**
  * 单条会话行：短按选中，长按弹出功能菜单（置顶/重命名/导出/删除）。供侧边栏历史记录列表复用。
- * 置顶会话显示浅蓝背景（primaryContainer）。
  * [trailing] 用于行尾额外控件（如子代理展开箭头），它自己的点击不应触发整行选中。
  * [triState] 非空时勾选框渲染为三态（主代理行按子代理选中比例显示 On/Indeterminate/Off），
  * 为空时退回二态 [checked]/[onCheckedChange]。
@@ -57,7 +55,6 @@ fun ChatSessionRow(
     isExecuting: Boolean = false,
     awaitingPermission: Boolean = false,
     awaitingQuestion: Boolean = false,
-    pinned: Boolean = false,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
     trailing: (@Composable () -> Unit)? = null,
@@ -71,7 +68,6 @@ fun ChatSessionRow(
             .fillMaxWidth()
             .heightIn(min = 40.dp)
             .clip(RoundedCornerShape(10.dp))
-            .background(if (pinned) MaterialTheme.colorScheme.primaryContainer else Color.Transparent)
             .combinedClickable(
                 onClick = onClick,
                 onLongClick = onLongClick
