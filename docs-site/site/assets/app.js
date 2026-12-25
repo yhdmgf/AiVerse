@@ -61,7 +61,7 @@
     function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]; }); }
     function avatar(c) {
       var login = c.login || c.name || '';
-      var url = c.avatarUrl || ('/assets/avatars/' + encodeURIComponent(login) + '.png');
+      var url = login ? ('/avatar.php?u=' + encodeURIComponent(login)) : (c.avatarUrl || '');
       var initial = String(c.name || login || '?').trim().charAt(0).toUpperCase();
       return '<span class="ava"><span>' + esc(initial) + '</span><img src="' + esc(url) + '" alt="' + esc(c.name || login) + '" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.remove()"></span>';
     }
