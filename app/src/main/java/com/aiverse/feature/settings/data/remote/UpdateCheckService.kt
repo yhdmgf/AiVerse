@@ -59,8 +59,10 @@ sealed interface UpdateCheckResult {
 /**
  * 从更新源拉取版本信息并生成更新日志。
  *
- * 优先请求自己的更新源 `update.json`，失败后回退 GitHub Releases API；
- * 两者返回同一套 GitHub Release 结构，解析逻辑共用。资产下载依次尝试：JSON 的
+ * 正式版通道优先请求自有正式版清单 `stable.json`（仅最新正式版），预览版通道优先请求自有预览清单
+ * `rc.json`（仅最新 1 个发布：最新是正式版则返回该正式版，否则返回最新 RC）；
+ * 任一自有源失败（网络/HTTP/解析）后才回退 GitHub Releases API；两者返回同一套 GitHub Release
+ * 结构，解析逻辑共用。自有源返回合法数组（包括仅 1 条）即视为成功，不回退 GitHub。资产下载依次尝试：JSON 的
  * `mirror_download_url`（若有）→ 按 GitHub 资产地址推导的内置 GitCode 镜像 →
  * `browser_download_url` 官方直链，前一个失败或超时才尝试下一个。
  *
@@ -75,7 +77,7 @@ class UpdateCheckService @Inject constructor(
     suspend fun checkForUpdate(currentVersion: String, channel: UpdateChannel): UpdateCheckResult =
         withContext(Dispatchers.IO) {
             runCatching {
-                val (array, fetchError) = fetchReleases()
+                val (array, fetchError) = fetchReleases(channel)
                 if (array == null) {
                     return@runCatching UpdateCheckResult.Error(
                         fetchError ?: context.getString(R.string.about_parse_version_failed)
@@ -116,13 +118,14 @@ class UpdateCheckService @Inject constructor(
         }
 
     /**
-     * 依次尝试 [UPDATE_FEED_URLS]：自己的更新源 `update.json`（单次总超时 10 秒）→
-     * GitHub Releases API（单次总超时 10 秒）。任一源返回合法 JSON 数组即成功；
-     * 网络异常、超时、非 2xx、解析失败都会换下一个源。
+     * 按更新通道依次尝试自有源与 GitHub Releases API（各自单次总超时 10 秒）：
+     * 正式版通道先查 `stable.json`，预览版通道先查 `rc.json`；两者失败后再回退 GitHub API。
+     * 任一自有源返回合法 JSON 数组即成功——即使数组只有 1 条（例如只保留了 1 个正式版）
+     * 也直接信任，不会再回退 GitHub；只有网络异常、超时、非 2xx、解析失败才换下一个源。
      */
-    private fun fetchReleases(): Pair<JsonArray?, String?> {
+    private fun fetchReleases(channel: UpdateChannel): Pair<JsonArray?, String?> {
         var lastError: String? = null
-        for ((index, feedUrl) in UPDATE_FEED_URLS.withIndex()) {
+        for ((index, feedUrl) in updateFeedUrls(channel).withIndex()) {
             val req = okhttp3.Request.Builder()
                 .url(feedUrl)
                 .header("Accept", "application/vnd.github+json")
@@ -134,7 +137,7 @@ class UpdateCheckService @Inject constructor(
                         return@use null
                     }
                     val body = resp.body?.string().orEmpty()
-                    val parsed = runCatching { JsonParser.parseString(body).asJsonArray }.getOrNull()
+                    val parsed = parseReleaseFeed(body)
                     if (parsed == null) {
                         lastError = context.getString(R.string.about_parse_version_failed)
                     }
@@ -201,15 +204,10 @@ class UpdateCheckService @Inject constructor(
         } ?: emptyList()
 
     private companion object {
-        /** 自己的更新源：`dl.aivapp.cn/update.json` 清单；下载依次用 JSON 镜像、内置 GitCode、GitHub。 */
-        const val UPDATE_FEED_URL = "https://dl.aivapp.cn/update.json"
-        const val GITHUB_RELEASES_API = "https://api.github.com/repos/yhdmgf/AiVerse/releases"
         const val GITHUB_DOWNLOAD_PREFIX = "https://github.com/yhdmgf/AiVerse/releases/download/"
         const val GITCODE_DOWNLOAD_PREFIX = "https://gitcode.com/aiverse/aiverse/releases/download/"
 
-        /** 先自己的源，失败再回退 GitHub API；两者返回同一套 Release 数组结构。 */
-        val UPDATE_FEED_URLS = listOf(UPDATE_FEED_URL, "$GITHUB_RELEASES_API?per_page=50")
-        /** 各更新清单地址的单次总超时：自有源与 GitHub API 均为 10 秒。 */
+        /** 自有源与 GitHub API 的单次总超时：两个源均为 10 秒。 */
         val UPDATE_FEED_TIMEOUT_SECONDS = listOf(10L, 10L)
         val FEED_CLIENTS by lazy {
             UPDATE_FEED_TIMEOUT_SECONDS.map { seconds ->
@@ -231,6 +229,24 @@ class UpdateCheckService @Inject constructor(
         }
     }
 }
+
+/** 正式版通道只读仅含最新正式版的 stable.json；预览版通道读 rc.json（仅最新 1 个发布）。 */
+internal const val STABLE_UPDATE_FEED_URL = "https://dl.aivapp.cn/stable.json"
+internal const val RC_UPDATE_FEED_URL = "https://dl.aivapp.cn/rc.json"
+internal const val GITHUB_RELEASES_API_URL = "https://api.github.com/repos/yhdmgf/AiVerse/releases?per_page=50"
+
+/** 自有源按通道分开，只有自有源失败时才回退 GitHub Releases API。 */
+internal fun updateFeedUrls(channel: UpdateChannel): List<String> = when (channel) {
+    UpdateChannel.STABLE -> listOf(STABLE_UPDATE_FEED_URL, GITHUB_RELEASES_API_URL)
+    UpdateChannel.LATEST -> listOf(RC_UPDATE_FEED_URL, GITHUB_RELEASES_API_URL)
+}
+
+/**
+ * 解析自有更新源的数组。单对象（非数组）会解析失败并触发下一个源；
+ * 只有 1 条 release 的数组是合法结果，不能因为条目少就回退到 GitHub。
+ */
+internal fun parseReleaseFeed(body: String): JsonArray? =
+    runCatching { JsonParser.parseString(body).asJsonArray }.getOrNull()
 
 /** 去掉 GitHub Release 正文末尾的「APK 说明」章节（标题及后续包体表格），只保留公告。 */
 internal fun stripApkSummarySection(notes: String): String {
