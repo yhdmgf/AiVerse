@@ -116,7 +116,7 @@ class UpdateCheckService @Inject constructor(
         }
 
     /**
-     * 依次尝试 [UPDATE_FEED_URLS]：自己的更新源 `update.json`（单次总超时 5 秒）→
+     * 依次尝试 [UPDATE_FEED_URLS]：自己的更新源 `update.json`（单次总超时 7 秒）→
      * GitHub Releases API（单次总超时 10 秒）。任一源返回合法 JSON 数组即成功；
      * 网络异常、超时、非 2xx、解析失败都会换下一个源。
      */
@@ -209,8 +209,8 @@ class UpdateCheckService @Inject constructor(
 
         /** 先自己的源，失败再回退 GitHub API；两者返回同一套 Release 数组结构。 */
         val UPDATE_FEED_URLS = listOf(UPDATE_FEED_URL, "$GITHUB_RELEASES_API?per_page=50")
-        /** 各更新清单地址的单次总超时：自有源 5 秒，GitHub API 10 秒。 */
-        val UPDATE_FEED_TIMEOUT_SECONDS = listOf(5L, 10L)
+        /** 各更新清单地址的单次总超时：自有源 7 秒，GitHub API 10 秒。 */
+        val UPDATE_FEED_TIMEOUT_SECONDS = listOf(7L, 10L)
         val FEED_CLIENTS by lazy {
             UPDATE_FEED_TIMEOUT_SECONDS.map { seconds ->
                 SHARED_CLIENT.newBuilder()
