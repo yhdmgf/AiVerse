@@ -745,7 +745,9 @@ fun AIChatPanel(
     // Idle/Result（如工具执行间隙、轮次边界），此时仅靠 isBusy 会误判本轮已结束。
     // 只要仍有流式文本、运行中/准备中的工具或压缩在途，本轮就未真正收尾；
     // 以「busy 或 仍有在途工作」作为整轮进行中信号，保证本轮结束前所有朗读按钮都不出现。
-    val turnInProgress = isBusy || slotsState.isNotEmpty() || hasRunningTool ||
+    // 用已剔除落库消息的 slots 而不是原始 slotsState：落库消息和流式占位短暂并存时，
+    // 原始 slotsState 会残留，导致回答结束后输入框仍显示停止按钮与排队提示。
+    val turnInProgress = isBusy || slots.isNotEmpty() || hasRunningTool ||
         preparingTool != null || isCompacting
     // 自动朗读：整轮回复真正完成（turnInProgress 下降沿）且开关开启时，朗读最后一条助手消息。
     val autoRead by viewModel.ttsController.autoReadFlow.collectAsStateWithLifecycle(initialValue = false)
