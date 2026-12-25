@@ -10,7 +10,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.graphics.Color
@@ -251,6 +250,9 @@ import com.aiverse.feature.settings.presentation.loadAllModelMetadata
 import com.aiverse.feature.settings.presentation.refreshProviderDashboard
 import com.aiverse.feature.settings.presentation.resolveModelMetadata
 import com.aiverse.feature.settings.presentation.runModelTest
+
+private const val MESSAGE_HIGHLIGHT_TOTAL_MS = 1_000L
+private const val MESSAGE_HIGHLIGHT_FADE_MS = 300
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -1732,10 +1734,10 @@ fun AIChatPanel(
         }
     }
 
-    // 高亮消息短暂展示后自动清除（定位跳转后方便确认）。
+    // 高亮消息短暂展示后自动清除（定位跳转后方便确认）：淡入 + 停留 + 淡出合计 1 秒。
     LaunchedEffect(highlightedMessageId) {
         if (highlightedMessageId != null) {
-            delay(2600)
+            delay(MESSAGE_HIGHLIGHT_TOTAL_MS - MESSAGE_HIGHLIGHT_FADE_MS)
             viewModel.clearHighlightedMessage()
         }
     }
@@ -1960,22 +1962,24 @@ fun AIChatPanel(
                 } else {
                     null
                 }
-                // 定位跳转后的短暂高亮：命中消息背景渐变淡出，方便确认位置。
+                // 定位跳转后的短暂高亮：只动画 alpha，避免从半透明主题色插值到黑色 Transparent
+                // 时中间帧发黑，出现「蓝色 → 黑 → 白」的闪黑。
                 val highlighted = message.id == highlightedMessageId
-                val highlightColor by animateColorAsState(
+                val highlightBase = MaterialTheme.colorScheme.primaryContainer
+                val highlightAlpha by animateFloatAsState(
                     targetValue = if (highlighted) {
-                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.30f)
+                        0.30f
                     } else {
-                        Color.Transparent
+                        0f
                     },
-                    animationSpec = tween(durationMillis = 300),
+                    animationSpec = tween(durationMillis = MESSAGE_HIGHLIGHT_FADE_MS),
                     label = "message-highlight"
                 )
                 // 用 Column 让回复正文与错误气泡上下顺序排列（Box 会层叠导致错误卡片压住正文，issue #86），高亮背景保留。
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(highlightColor, RoundedCornerShape(Radius.md))
+                        .background(highlightBase.copy(alpha = highlightAlpha), RoundedCornerShape(Radius.md))
                 ) {
                 CompositionLocalProvider(LocalTtsController provides viewModel.ttsController) {
                 AgentMessageItem(
