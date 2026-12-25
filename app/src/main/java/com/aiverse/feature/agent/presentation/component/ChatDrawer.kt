@@ -80,7 +80,6 @@ import com.aiverse.core.theme.FileTreeDisplayPrefs
 import com.aiverse.core.theme.ThemeIcon
 import com.aiverse.core.theme.semanticColors
 import com.aiverse.core.ui.SegmentedTabs
-import com.aiverse.core.ui.SessionListSkeleton
 import com.aiverse.core.ui.rememberImeBottomInset
 import com.aiverse.core.ui.RoleAvatar
 import com.aiverse.feature.settings.presentation.component.ModelSearchField
@@ -160,7 +159,6 @@ private val DrawerPluginListMaxHeight = 240.dp
 @Composable
 fun ChatDrawerContent(
     sessions: List<ChatSession>,
-    sessionsLoading: Boolean = false,
     currentSessionId: String?,
     pluginSessionGroups: List<PluginSessionGroup> = emptyList(),
     currentPluginSessionId: String? = null,
@@ -468,7 +466,6 @@ fun ChatDrawerContent(
             when (selectedTab) {
                 0 -> SessionListTab(
                     sessions = sessions,
-                    sessionsLoading = sessionsLoading,
                     currentSessionId = currentSessionId,
                     pluginSessionGroups = pluginSessionGroups,
                     currentPluginSessionId = currentPluginSessionId,
@@ -857,7 +854,6 @@ fun ChatDrawerContent(
 @Composable
 private fun SessionListTab(
     sessions: List<ChatSession>,
-    sessionsLoading: Boolean,
     currentSessionId: String?,
     pluginSessionGroups: List<PluginSessionGroup>,
     currentPluginSessionId: String?,
@@ -880,7 +876,6 @@ private fun SessionListTab(
     if (searchQuery.isBlank()) {
         SessionListContent(
             sessions = sessions,
-            sessionsLoading = sessionsLoading,
             currentSessionId = currentSessionId,
             pluginSessionGroups = pluginSessionGroups,
             currentPluginSessionId = currentPluginSessionId,
@@ -906,7 +901,6 @@ private fun SessionListTab(
 @Composable
 private fun SessionListContent(
     sessions: List<ChatSession>,
-    sessionsLoading: Boolean,
     currentSessionId: String?,
     pluginSessionGroups: List<PluginSessionGroup>,
     currentPluginSessionId: String?,
@@ -924,11 +918,6 @@ private fun SessionListContent(
     onLongClick: (ChatSession) -> Unit
 ) {
     val t = LocalUIDensityTokens.current
-    if (sessionsLoading && sessions.isEmpty() && pluginSessionGroups.isEmpty()) {
-        // 首次加载用与真实行同构的骨架屏占位，比居中转圈更能预示即将出现的内容。
-        SessionListSkeleton(rows = 6, modifier = Modifier.fillMaxSize())
-        return
-    }
     if (sessions.isEmpty() && pluginSessionGroups.isEmpty()) {
         Box(
             modifier = Modifier.fillMaxSize(),
