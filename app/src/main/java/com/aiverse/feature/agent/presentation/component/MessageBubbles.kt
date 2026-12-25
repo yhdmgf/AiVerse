@@ -49,6 +49,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -674,7 +675,7 @@ internal fun AgentMessageItem(
                                     if (completionTimeText != null) {
                                         if (metaEmitted) Spacer(Modifier.width(t.sm))
                                         Icon(
-                                            FeatherIcons.Clock,
+                                            painterResource(R.drawable.ic_badge_check),
                                             contentDescription = stringResource(R.string.chat_completed_at, completionTimeText),
                                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                             modifier = Modifier.size(13.dp)
