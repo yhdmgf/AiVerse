@@ -31,6 +31,29 @@ class UpdateFeedSelectionTest {
     }
 
     @Test
+    fun mirrorOffLoadsGithubFirstThenMirror() {
+        assertEquals(
+            listOf(
+                "https://api.github.com/repos/yhdmgf/AiVerse/releases?per_page=50",
+                "https://dl.aivapp.cn/stable.json"
+            ),
+            updateFeedUrls(UpdateChannel.STABLE, useMirror = false)
+        )
+        assertEquals(
+            listOf(
+                "https://api.github.com/repos/yhdmgf/AiVerse/releases?per_page=50",
+                "https://dl.aivapp.cn/rc.json"
+            ),
+            updateFeedUrls(UpdateChannel.LATEST, useMirror = false)
+        )
+    }
+
+    @Test
+    fun bothFeedSourcesUseFifteenSecondTimeout() {
+        assertEquals(15L, UPDATE_FEED_TIMEOUT_SECONDS)
+    }
+
+    @Test
     fun singleEntryManifestIsAcceptedWithoutFallback() {
         val body = """[{"tag_name":"v1.0.7","name":"v1.0.7","body":"## 1.0.7","prerelease":false,"assets":[]}]"""
         val parsed = parseReleaseFeed(body)

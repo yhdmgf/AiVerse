@@ -307,6 +307,7 @@ import com.aiverse.feature.settings.presentation.setUiFontPath
 import com.aiverse.feature.settings.presentation.setUiFontScale
 import com.aiverse.feature.settings.presentation.setUpdateCheckChannel
 import com.aiverse.feature.settings.presentation.setUpdateCheckEnabled
+import com.aiverse.feature.settings.presentation.setUpdateCheckUseMirror
 import com.aiverse.feature.settings.presentation.setUserBubbleStyle
 import com.aiverse.feature.settings.presentation.setVisionModel
 import com.aiverse.feature.settings.presentation.setWelcomeEntryEnabled
@@ -445,6 +446,7 @@ fun SettingsScreen(
     val tokenStats by viewModel.tokenStats.collectAsStateWithLifecycle()
     val updateCheckEnabled by viewModel.updateCheckEnabled.collectAsStateWithLifecycle()
     val updateCheckChannel by viewModel.updateCheckChannel.collectAsStateWithLifecycle()
+    val updateCheckUseMirror by viewModel.updateCheckUseMirror.collectAsStateWithLifecycle()
     val containerAnnouncementText by viewModel.containerAnnouncementText.collectAsStateWithLifecycle()
     val containerAnnouncementOutdated by viewModel.containerAnnouncementOutdated.collectAsStateWithLifecycle()
     val promptsAnnouncementText by viewModel.promptsAnnouncementText.collectAsStateWithLifecycle()
@@ -2319,8 +2321,10 @@ fun SettingsScreen(
                     AboutSection(
                         updateCheckEnabled = updateCheckEnabled,
                         updateCheckChannel = updateCheckChannel,
+                        updateCheckUseMirror = updateCheckUseMirror,
                         onToggleUpdateCheck = { viewModel.setUpdateCheckEnabled(it) },
                         onSelectChannel = { viewModel.setUpdateCheckChannel(it) },
+                        onToggleMirror = { viewModel.setUpdateCheckUseMirror(it) },
                         onCheckUpdate = { viewModel.checkUpdate(manual = true) },
                         isTestPackage = viewModel.isTestPackage,
                         contributorWallService = aboutViewModel.contributorWallService

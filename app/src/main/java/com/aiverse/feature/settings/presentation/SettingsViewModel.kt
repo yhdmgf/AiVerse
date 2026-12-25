@@ -666,6 +666,9 @@ class SettingsViewModel @Inject constructor(
     internal val _updateCheckChannel = MutableStateFlow(updateCheckSettingsRepository.channel)
     val updateCheckChannel: StateFlow<UpdateChannel> = _updateCheckChannel.asStateFlow()
 
+    internal val _updateCheckUseMirror = MutableStateFlow(updateCheckSettingsRepository.useMirror)
+    val updateCheckUseMirror: StateFlow<Boolean> = _updateCheckUseMirror.asStateFlow()
+
     /** 更新包下载协程；重试前先顶掉上一个，避免两路并发写同一状态。 */
     internal var apkDownloadJob: Job? = null
 

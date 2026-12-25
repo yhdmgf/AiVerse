@@ -40,6 +40,16 @@ class UpdateCheckSettingsRepository @Inject constructor(
         }
 
     /**
+     * 更新检查是否优先使用自有镜像源（dl.aivapp.cn）。
+     * 默认开启；关闭时优先直连 GitHub，失败仍会切换另一个源。
+     */
+    var useMirror: Boolean
+        get() = prefs.getBoolean(KEY_USE_MIRROR, true)
+        set(value) {
+            prefs.edit().putBoolean(KEY_USE_MIRROR, value).apply()
+        }
+
+    /**
      * 把版本与更新信息写入 `~/.aiverse/update-info.json`（宿主 filesDir/aiverse/），
      * 供容器内 AI 读取（当前版本、更新通道、最近检查时间、最新版本与逐版本更新日志）。
      * 写入失败静默，不影响检测流程。
@@ -79,5 +89,6 @@ class UpdateCheckSettingsRepository @Inject constructor(
     private companion object {
         const val KEY_ENABLED = "auto_check_enabled"
         const val KEY_CHANNEL = "update_channel"
+        const val KEY_USE_MIRROR = "update_use_mirror"
     }
 }
