@@ -25,6 +25,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -281,13 +282,15 @@ internal fun PluginDevDetailSection(
     project: PluginDevProject,
     plugins: List<InstalledPlugin>,
     devRootPath: String,
-    onInstall: () -> Unit
+    onInstall: () -> Unit,
+    onUninstall: () -> Unit
 ) {
     val t = LocalUIDensityTokens.current
     val languageTag = currentLanguageTag()
     val installed = plugins.firstOrNull { it.id == project.pluginId }
     val isInstalled = installed != null || project.installed
     val isEnabled = installed?.enabled ?: project.enabled
+    var pendingUninstall by remember(project.dirName) { mutableStateOf(false) }
 
     Column(
         modifier = Modifier
@@ -354,25 +357,77 @@ internal fun PluginDevDetailSection(
             )
         }
 
-        Button(
-            onClick = onInstall,
-            enabled = project.error == null,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = Spacing.lg)
-        ) {
-            Text(
-                stringResource(
-                    if (isInstalled) R.string.plugins_dev_reload
-                    else R.string.plugins_dev_install
-                )
-            )
+        if (isInstalled) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = Spacing.lg),
+                horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
+            ) {
+                Button(
+                    onClick = onInstall,
+                    enabled = project.error == null,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text(stringResource(R.string.plugins_dev_reload))
+                }
+                OutlinedButton(
+                    onClick = { pendingUninstall = true },
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text(
+                        text = stringResource(R.string.plugins_uninstall),
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+            }
+        } else {
+            Button(
+                onClick = onInstall,
+                enabled = project.error == null,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = Spacing.lg)
+            ) {
+                Text(stringResource(R.string.plugins_dev_install))
+            }
         }
         Text(
             text = stringResource(R.string.plugins_dev_detail_hint, devRootPath),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(top = Spacing.sm, start = Spacing.xs, end = Spacing.xs)
+        )
+    }
+
+    if (pendingUninstall) {
+        AlertDialog(
+            onDismissRequest = { pendingUninstall = false },
+            title = { Text(stringResource(R.string.plugins_confirm_uninstall_title)) },
+            text = {
+                Text(
+                    stringResource(
+                        R.string.plugins_dev_uninstall_message,
+                        project.displayName(languageTag)
+                    )
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    pendingUninstall = false
+                    onUninstall()
+                }) {
+                    Text(
+                        text = stringResource(R.string.plugins_uninstall),
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingUninstall = false }) {
+                    Text(stringResource(R.string.common_cancel))
+                }
+            }
         )
     }
 }
