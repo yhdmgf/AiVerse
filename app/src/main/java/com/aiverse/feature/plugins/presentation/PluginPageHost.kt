@@ -21,7 +21,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.aiverse.core.ui.AdaptiveModalBottomSheet
-import com.aiverse.core.ui.enterFade
 import com.aiverse.feature.plugins.domain.newmodel.PluginPage
 import com.aiverse.feature.plugins.domain.newmodel.PluginSheetHeight
 
@@ -43,7 +42,7 @@ fun PluginPageHost(
     onSheetHeight: (Float) -> Unit = {}
 ) {
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-    Surface(color = MaterialTheme.colorScheme.background, modifier = modifier.fillMaxSize().enterFade(page.cacheKey)) {
+    Surface(color = MaterialTheme.colorScheme.background, modifier = modifier.fillMaxSize()) {
         PluginWebPanelScreen(
             page = page,
             onClosePage = onClose,

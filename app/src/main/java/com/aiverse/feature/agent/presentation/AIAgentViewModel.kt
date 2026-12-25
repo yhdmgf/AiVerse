@@ -561,16 +561,6 @@ class AIAgentViewModel @Inject constructor(
         }
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
-    /** 当前工作区会话列表是否仍在首次读取：读取完成前侧栏显示骨架屏而不是「暂无会话」。 */
-    val sessionsLoading: StateFlow<Boolean> = _currentWorkspace
-        .flatMapLatest { path ->
-            if (path.isBlank()) flowOf(true)
-            else chatSessionDao.getRootSessionsByWorkspace(path)
-                .map { false }
-                .onStart { emit(true) }
-        }
-        .stateIn(viewModelScope, SharingStarted.Eagerly, true)
-
     /**
      * 所有根会话的子代理，按父会话 id 分组，供侧边栏会话行就地展开。
      * 用全量查询而非逐行惰加载：同一张表一次读完，避开每展开一行开一个 Flow 的订阅风暴。

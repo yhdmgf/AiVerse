@@ -820,7 +820,6 @@ fun AppNavigation(
     }
 
     val sessions by agentViewModel.sessions.collectAsStateWithLifecycle()
-    val sessionsLoading by agentViewModel.sessionsLoading.collectAsStateWithLifecycle()
     val currentSessionId by agentViewModel.currentSessionId.collectAsStateWithLifecycle()
     val agentStates by agentViewModel.agentStates.collectAsStateWithLifecycle()
     val awaitingPermissionSessionIds by agentViewModel.awaitingPermissionSessionIds.collectAsStateWithLifecycle()
@@ -1134,7 +1133,6 @@ fun AppNavigation(
         CompositionLocalProvider(LocalChatAnimationsEnabled provides animationsEnabled) {
         ChatDrawerContent(
             sessions = sessions,
-            sessionsLoading = sessionsLoading,
             currentSessionId = currentSessionId,
             pluginSessionGroups = pluginSessionGroups,
             currentPluginSessionId = activePluginSession?.id,
