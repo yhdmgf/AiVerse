@@ -704,6 +704,7 @@
     <string name="plugins_store_empty_hint">当前索引还没有发布插件，可以在右上角「插件设置」里添加第三方插件源。</string>
     <string name="plugins_store_badge_official">官方</string>
     <string name="plugins_badge_official">官方渠道</string>
+    <string name="plugins_badge_dev">dev</string>
     <string name="plugins_group_builtin">内置插件</string>
     <string name="plugins_group_custom">自定义插件</string>
     <string name="plugins_store_badge_unofficial">非官方</string>
@@ -805,6 +806,7 @@
     <string name="plugins_dev_detail_hint">开启开发者侧载期间，保存项目文件会自动重载。开发目录：%1$s</string>
     <string name="plugins_dev_delete_title">删除开发项目</string>
     <string name="plugins_dev_delete_message">确定删除「%1$s」的开发目录与源码吗？已安装的插件不受影响，此操作不可恢复。</string>
+    <string name="plugins_dev_uninstall_message">确定卸载「%1$s」吗？将移除开发版登记并删除其数据，开发目录源码不受影响。</string>
 
     <!-- 插件工作区工具抽屉 -->
     <string name="project_tools_drawer_title">项目工具</string>

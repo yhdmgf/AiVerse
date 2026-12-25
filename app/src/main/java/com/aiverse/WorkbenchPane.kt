@@ -8,7 +8,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.hilt.navigation.compose.hiltViewModel
-import com.aiverse.core.ui.enterFade
 import com.aiverse.feature.credentials.presentation.CredentialViewModel
 import com.aiverse.feature.credentials.presentation.component.CredentialScreen
 import com.aiverse.feature.editor.presentation.CodeEditorScreen
@@ -46,7 +45,7 @@ internal fun WorkbenchPaneContent(
     editorLeaveGuard: EditorLeaveGuard? = null,
     modifier: Modifier = Modifier
 ) {
-    Box(modifier = modifier.enterFade(kind)) {
+    Box(modifier = modifier) {
         when (kind) {
             WorkbenchPaneKind.NONE -> Unit
 

@@ -71,6 +71,7 @@ import com.aiverse.core.ui.SelectionActionButton
 import com.aiverse.core.ui.rememberListSelectionState
 import com.aiverse.core.ui.selectionListBottomContentPadding
 import com.aiverse.core.ui.SwipeToDeleteRow
+import com.aiverse.feature.plugins.data.SOURCE_DEVELOPMENT
 import com.aiverse.feature.plugins.domain.BuiltinCapability
 import com.aiverse.feature.plugins.domain.InstalledPlugin
 import com.aiverse.feature.plugins.domain.newmodel.PluginMcpServer
@@ -785,6 +786,14 @@ private fun PluginRow(
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f, fill = false)
                     )
+                    if (plugin.record.sourceKind == SOURCE_DEVELOPMENT) {
+                        Spacer(modifier = Modifier.width(t.scale(6)))
+                        McpPill(
+                            text = stringResource(R.string.plugins_badge_dev),
+                            textColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                            backgroundColor = MaterialTheme.colorScheme.primaryContainer
+                        )
+                    }
                     if (update != null) {
                         Spacer(modifier = Modifier.width(t.scale(6)))
                         Text(

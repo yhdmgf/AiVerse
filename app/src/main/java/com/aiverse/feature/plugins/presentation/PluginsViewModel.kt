@@ -306,12 +306,13 @@ class PluginsViewModel @Inject constructor(
     val plugins: StateFlow<List<InstalledPlugin>> =
         combine(manager.plugins, builtinToggles) { installed, toggles ->
             val devPlugins = installed.filter { it.record.sourceKind == SOURCE_DEVELOPMENT }
-            // 开发版登记后接管同名正式插件在「已安装」列表中的展示，开关状态与「开发中」共用同一份记录，
-            // 避免两个列表同名条目一开一关看起来不同步；正式插件本身仍保留在注册表中不受影响。
-            val devBaseIds = devPlugins
+            // 只有启用中的开发版才注入「已安装」列表并接管同名正式插件；
+            // 关掉开发版开关会撤回注入、让同 ID 正式版重新露出，开发版数据仍保留。
+            val activeDevPlugins = devPlugins.filter { it.enabled }
+            val devBaseIds = activeDevPlugins
                 .map { it.id.removePrefix(PluginManifestParser.DEVELOPMENT_ID_PREFIX) }
                 .toSet()
-            val visibleInstalled = devPlugins + installed.filter { plugin ->
+            val visibleInstalled = activeDevPlugins + installed.filter { plugin ->
                 plugin.record.sourceKind != SOURCE_DEVELOPMENT && plugin.id !in devBaseIds
             }
             listOf(
