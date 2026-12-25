@@ -410,7 +410,8 @@ internal fun PluginSettingsSection(
                 project = devProject,
                 plugins = devPlugins,
                 devRootPath = viewModel.devRootPath,
-                onInstall = { viewModel.installDevProject(devProject) }
+                onInstall = { viewModel.installDevProject(devProject) },
+                onUninstall = { viewModel.uninstall(devProject.pluginId) }
             )
         }
         return
