@@ -59,7 +59,8 @@ sealed interface UpdateCheckResult {
 /**
  * 从更新源拉取版本信息并生成更新日志。
  *
- * 正式版通道优先请求自有正式版清单 `update.json`，预览版通道优先请求自有 RC 清单 `rc.json`；
+ * 正式版通道优先请求自有正式版清单 `stable.json`（仅最新正式版），预览版通道优先请求自有预览清单
+ * `rc.json`（仅最新 1 个发布：最新是正式版则返回该正式版，否则返回最新 RC）；
  * 任一自有源失败（网络/HTTP/解析）后才回退 GitHub Releases API；两者返回同一套 GitHub Release
  * 结构，解析逻辑共用。自有源返回合法数组（包括仅 1 条）即视为成功，不回退 GitHub。资产下载依次尝试：JSON 的
  * `mirror_download_url`（若有）→ 按 GitHub 资产地址推导的内置 GitCode 镜像 →
@@ -118,7 +119,7 @@ class UpdateCheckService @Inject constructor(
 
     /**
      * 按更新通道依次尝试自有源与 GitHub Releases API（各自单次总超时 10 秒）：
-     * 正式版通道先查 `update.json`，预览版通道先查 `rc.json`；两者失败后再回退 GitHub API。
+     * 正式版通道先查 `stable.json`，预览版通道先查 `rc.json`；两者失败后再回退 GitHub API。
      * 任一自有源返回合法 JSON 数组即成功——即使数组只有 1 条（例如只保留了 1 个正式版）
      * 也直接信任，不会再回退 GitHub；只有网络异常、超时、非 2xx、解析失败才换下一个源。
      */
@@ -229,8 +230,8 @@ class UpdateCheckService @Inject constructor(
     }
 }
 
-/** 正式版通道只读仅含正式版的 update.json；预览版通道读 RC 清单 rc.json。 */
-internal const val STABLE_UPDATE_FEED_URL = "https://dl.aivapp.cn/update.json"
+/** 正式版通道只读仅含最新正式版的 stable.json；预览版通道读 rc.json（仅最新 1 个发布）。 */
+internal const val STABLE_UPDATE_FEED_URL = "https://dl.aivapp.cn/stable.json"
 internal const val RC_UPDATE_FEED_URL = "https://dl.aivapp.cn/rc.json"
 internal const val GITHUB_RELEASES_API_URL = "https://api.github.com/repos/yhdmgf/AiVerse/releases?per_page=50"
 

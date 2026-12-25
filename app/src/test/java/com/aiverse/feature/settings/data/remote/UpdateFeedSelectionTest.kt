@@ -12,7 +12,7 @@ class UpdateFeedSelectionTest {
     fun stableChannelLoadsStableManifestFirst() {
         assertEquals(
             listOf(
-                "https://dl.aivapp.cn/update.json",
+                "https://dl.aivapp.cn/stable.json",
                 "https://api.github.com/repos/yhdmgf/AiVerse/releases?per_page=50"
             ),
             updateFeedUrls(UpdateChannel.STABLE)
