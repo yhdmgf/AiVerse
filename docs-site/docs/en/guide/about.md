@@ -10,7 +10,7 @@ description: "AiVerse Docs — About and Updates: The card at the top shows the 
 
 The card at the top shows the app icon, app name, and a one-line description; the "Version" row below it shows the current version number.
 
-**Tap the version row to check for updates manually**: depending on the update channel you selected, it first queries our own update feed (waiting up to 10 seconds) — the stable channel reads `https://dl.aivapp.cn/stable.json` (latest stable release only), and the latest/preview channel reads `https://dl.aivapp.cn/rc.json` (latest release only: the latest stable release when stable is newest, otherwise the latest RC release). It falls back to the GitHub release list only if that request times out, fails, or cannot be parsed (waiting up to 10 seconds; filtered by the update channel you selected). A valid feed array is trusted even if it contains only one entry, so the app will not fall back to GitHub in that case. When a new version is found, a dialog pops up saying "New version found" and lists **the complete changelog from your current version to the latest version**; tapping "Download and install" downloads the package matching your device's architecture inside the app (trying the JSON `mirror_download_url` mirror first, then the app's built-in GitCode mirror, then the official GitHub link, switching only on failure or timeout), and once verified it directly launches the system installer — the first time you need to allow the app to "install unknown apps"; after granting, return to the app and tap "Install" once more. The package is already downloaded and won't be downloaded again.
+**Tap the version row to check for updates manually**: depending on the mirror source and update channel in Update settings, it queries the two sources in order, waiting up to 15 seconds for each — with the mirror source enabled (default) it queries our update feed first, and with it disabled it queries the GitHub release list first; if the first source times out, fails, or cannot be parsed, it immediately switches to the other one, and only reports an error when both fail. The stable channel reads `https://dl.aivapp.cn/stable.json` (latest stable release only), and the latest/preview channel reads `https://dl.aivapp.cn/rc.json` (latest release only: the latest stable release when stable is newest, otherwise the latest RC release); when switching to GitHub, the list is filtered by the update channel you selected. A valid feed array is trusted even if it contains only one entry, so the app stops there without trying the other source. When a new version is found, a dialog pops up saying "New version found" and lists **the complete changelog from your current version to the latest version**; tapping "Download and install" downloads the package matching your device's architecture inside the app (trying the JSON `mirror_download_url` mirror first, then the app's built-in GitCode mirror, then the official GitHub link, switching only on failure or timeout), and once verified it directly launches the system installer — the first time you need to allow the app to "install unknown apps"; after granting, return to the app and tap "Install" once more. The package is already downloaded and won't be downloaded again.
 
 Closing the dialog during the download won't interrupt it; tapping the "Version" row again returns to the progress screen. If the download fails, the dialog explains the reason, and you can tap "Retry" or switch to "Download in browser" to fetch the package yourself from the Release page.
 
@@ -20,7 +20,7 @@ If it says **the package signature doesn't match the current app**, the package 
 
 ## Automatic Update Checks
 
-"Automatic update checks", "Update channel", and "Download mirror source" now live under the "Update settings" row on the About page, collapsed by default; tap once to expand.
+"Automatic update checks", "Update channel", and "Mirror source" now live under the "Update settings" row on the About page, collapsed by default; tap once to expand.
 
 Enabled by default. Every time you open the app and reach the home page, it checks asynchronously in the background — **once per launch, with no interval throttling**. When a new version is found, the update dialog pops up automatically; on network failure it fails silently without bothering you.
 
@@ -36,6 +36,10 @@ After turning it off, it no longer checks automatically, but tapping the version
 Switch to Latest if you want to try new features early; stay on Stable if you prefer stability.
 
 Whichever channel you choose, what gets downloaded is the package for the version shown in the dialog itself: if the Latest channel detects an RC preview, you get that RC's package, not an older stable one; when you tap "Download in browser" it also jumps straight to the corresponding Release page by that version's tag.
+
+## Mirror Source
+
+Enabled by default, including for existing users after upgrading. When enabled, update checks prefer `https://dl.aivapp.cn`; when disabled, they prefer GitHub directly. Turning it off does not disable the mirror — it only moves the mirror to the second source tried. Both sources use a **15-second** timeout, and a timeout or error on the first source immediately switches to the other one instead of waiting out the full 15 seconds.
 
 ## Update Package Download URL
 

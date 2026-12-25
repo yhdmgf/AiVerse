@@ -207,7 +207,8 @@ import kotlinx.coroutines.CancellationException
             }
             val result = updateCheckService.checkForUpdate(
                 currentVersion = currentVersionName(),
-                channel = updateCheckSettingsRepository.channel
+                channel = updateCheckSettingsRepository.channel,
+                useMirror = updateCheckSettingsRepository.useMirror
             )
             _updateCheckState.value = when (result) {
                 is UpdateCheckResult.UpToDate -> {
@@ -413,6 +414,12 @@ import kotlinx.coroutines.CancellationException
     internal fun SettingsViewModel.setUpdateCheckChannel(channel: UpdateChannel) {
         updateCheckSettingsRepository.channel = channel
         _updateCheckChannel.value = channel
+    }
+
+    /** 更新检查镜像源：开启优先 dl.aivapp.cn，关闭优先 GitHub；失败始终回退另一个。 */
+    internal fun SettingsViewModel.setUpdateCheckUseMirror(enabled: Boolean) {
+        updateCheckSettingsRepository.useMirror = enabled
+        _updateCheckUseMirror.value = enabled
     }
 
     internal fun SettingsViewModel.currentVersionName(): String = runCatching {

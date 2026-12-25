@@ -70,11 +70,12 @@ import compose.icons.feathericons.GitBranch
 import compose.icons.feathericons.Globe
 import compose.icons.feathericons.MessageCircle
 import compose.icons.feathericons.RefreshCw
+import compose.icons.feathericons.Server
 import compose.icons.feathericons.Tag
 import compose.icons.feathericons.Users
 
 /**
- * 关于页：顶部应用信息、版本号（点击手动检查更新）、自动检查更新开关、更新通道、
+ * 关于页：顶部应用信息、版本号（点击手动检查更新）、自动检查更新开关、更新通道、镜像源、
  * GitHub 仓库、开源许可证、用户协议与隐私政策。检查更新逻辑与弹窗由全局 [SettingsViewModel]
  * 承载，本页只负责触发与展示设置项。
  */
@@ -83,8 +84,10 @@ import compose.icons.feathericons.Users
 internal fun AboutSection(
     updateCheckEnabled: Boolean,
     updateCheckChannel: UpdateChannel,
+    updateCheckUseMirror: Boolean,
     onToggleUpdateCheck: (Boolean) -> Unit,
     onSelectChannel: (UpdateChannel) -> Unit,
+    onToggleMirror: (Boolean) -> Unit,
     onCheckUpdate: () -> Unit,
     isTestPackage: Boolean,
     contributorWallService: ContributorWallService? = null
@@ -214,6 +217,24 @@ internal fun AboutSection(
                                 ),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.semanticColors.subtleText
+                            )
+                        }
+                    )
+                    SettingsDivider()
+                    SettingsRow(
+                        icon = FeatherIcons.Server,
+                        title = stringResource(R.string.about_update_mirror),
+                        subtitle = stringResource(
+                            if (updateCheckUseMirror) {
+                                R.string.about_update_mirror_on_desc
+                            } else {
+                                R.string.about_update_mirror_off_desc
+                            }
+                        ),
+                        trailing = {
+                            AppSwitch(
+                                checked = updateCheckUseMirror,
+                                onCheckedChange = onToggleMirror
                             )
                         }
                     )

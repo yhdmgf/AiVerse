@@ -61,8 +61,10 @@ sealed interface UpdateCheckResult {
  *
  * 正式版通道优先请求自有正式版清单 `stable.json`（仅最新正式版），预览版通道优先请求自有预览清单
  * `rc.json`（仅最新 1 个发布：最新是正式版则返回该正式版，否则返回最新 RC）；
- * 任一自有源失败（网络/HTTP/解析）后才回退 GitHub Releases API；两者返回同一套 GitHub Release
- * 结构，解析逻辑共用。自有源返回合法数组（包括仅 1 条）即视为成功，不回退 GitHub。资产下载依次尝试：JSON 的
+ * 两个源的单次总超时均为 15 秒，按更新设置的镜像源开关决定先查哪个：
+ * 开启优先 dl.aivapp.cn、关闭优先 GitHub；任一源超时、网络/HTTP/解析失败都会立即切换另一个源，
+ * 两个源都失败才报错。两者返回同一套 GitHub Release 结构，解析逻辑共用。任一源返回合法数组
+ * （包括仅 1 条）即视为成功，不再尝试另一个源。资产下载依次尝试：JSON 的
  * `mirror_download_url`（若有）→ 按 GitHub 资产地址推导的内置 GitCode 镜像 →
  * `browser_download_url` 官方直链，前一个失败或超时才尝试下一个。
  *
@@ -74,10 +76,14 @@ sealed interface UpdateCheckResult {
 class UpdateCheckService @Inject constructor(
     @param:ApplicationContext private val context: Context
 ) {
-    suspend fun checkForUpdate(currentVersion: String, channel: UpdateChannel): UpdateCheckResult =
+    suspend fun checkForUpdate(
+        currentVersion: String,
+        channel: UpdateChannel,
+        useMirror: Boolean = true
+    ): UpdateCheckResult =
         withContext(Dispatchers.IO) {
             runCatching {
-                val (array, fetchError) = fetchReleases(channel)
+                val (array, fetchError) = fetchReleases(channel, useMirror)
                 if (array == null) {
                     return@runCatching UpdateCheckResult.Error(
                         fetchError ?: context.getString(R.string.about_parse_version_failed)
@@ -118,20 +124,21 @@ class UpdateCheckService @Inject constructor(
         }
 
     /**
-     * 按更新通道依次尝试自有源与 GitHub Releases API（各自单次总超时 10 秒）：
-     * 正式版通道先查 `stable.json`，预览版通道先查 `rc.json`；两者失败后再回退 GitHub API。
-     * 任一自有源返回合法 JSON 数组即成功——即使数组只有 1 条（例如只保留了 1 个正式版）
-     * 也直接信任，不会再回退 GitHub；只有网络异常、超时、非 2xx、解析失败才换下一个源。
+     * 按更新通道依次尝试自有源与 GitHub Releases API（每个源单次总超时均为 15 秒）：
+     * 镜像源开启时先查 `stable.json`/`rc.json`，关闭时先查 GitHub API；任一源超时、返回错误
+     * 或解析失败会立即切换另一个源，两个源都失败才返回错误。
+     * 任一源返回合法 JSON 数组即成功——即使数组只有 1 条（例如清单固定只输出最新 1 个版本）
+     * 也直接信任，不会再继续尝试下一个源；只有网络异常、超时、非 2xx、解析失败才换下一个源。
      */
-    private fun fetchReleases(channel: UpdateChannel): Pair<JsonArray?, String?> {
+    private fun fetchReleases(channel: UpdateChannel, useMirror: Boolean): Pair<JsonArray?, String?> {
         var lastError: String? = null
-        for ((index, feedUrl) in updateFeedUrls(channel).withIndex()) {
+        for (feedUrl in updateFeedUrls(channel, useMirror)) {
             val req = okhttp3.Request.Builder()
                 .url(feedUrl)
                 .header("Accept", "application/vnd.github+json")
                 .build()
             val array = runCatching {
-                FEED_CLIENTS[index].newCall(req).execute().use { resp ->
+                FEED_CLIENT.newCall(req).execute().use { resp ->
                     if (!resp.isSuccessful) {
                         lastError = "HTTP ${resp.code}"
                         return@use null
@@ -207,16 +214,13 @@ class UpdateCheckService @Inject constructor(
         const val GITHUB_DOWNLOAD_PREFIX = "https://github.com/yhdmgf/AiVerse/releases/download/"
         const val GITCODE_DOWNLOAD_PREFIX = "https://gitcode.com/aiverse/aiverse/releases/download/"
 
-        /** 自有源与 GitHub API 的单次总超时：两个源均为 10 秒。 */
-        val UPDATE_FEED_TIMEOUT_SECONDS = listOf(10L, 10L)
-        val FEED_CLIENTS by lazy {
-            UPDATE_FEED_TIMEOUT_SECONDS.map { seconds ->
-                SHARED_CLIENT.newBuilder()
-                    .callTimeout(seconds, TimeUnit.SECONDS)
-                    .connectTimeout(seconds, TimeUnit.SECONDS)
-                    .readTimeout(seconds, TimeUnit.SECONDS)
-                    .build()
-            }
+        /** 自有源与 GitHub API 共用同一套单次总超时（15 秒）。 */
+        val FEED_CLIENT by lazy {
+            SHARED_CLIENT.newBuilder()
+                .callTimeout(UPDATE_FEED_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+                .connectTimeout(UPDATE_FEED_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+                .readTimeout(UPDATE_FEED_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+                .build()
         }
 
         /** 裸 `#123` / `GH-123` 自动链接需要仓库坐标。 */
@@ -234,11 +238,20 @@ class UpdateCheckService @Inject constructor(
 internal const val STABLE_UPDATE_FEED_URL = "https://dl.aivapp.cn/stable.json"
 internal const val RC_UPDATE_FEED_URL = "https://dl.aivapp.cn/rc.json"
 internal const val GITHUB_RELEASES_API_URL = "https://api.github.com/repos/yhdmgf/AiVerse/releases?per_page=50"
+internal const val UPDATE_FEED_TIMEOUT_SECONDS = 15L
 
-/** 自有源按通道分开，只有自有源失败时才回退 GitHub Releases API。 */
-internal fun updateFeedUrls(channel: UpdateChannel): List<String> = when (channel) {
-    UpdateChannel.STABLE -> listOf(STABLE_UPDATE_FEED_URL, GITHUB_RELEASES_API_URL)
-    UpdateChannel.LATEST -> listOf(RC_UPDATE_FEED_URL, GITHUB_RELEASES_API_URL)
+/**
+ * 按通道与镜像源开关生成查询顺序：开关只决定哪个源先查，另一个源始终保留为失败回退。
+ * - 镜像源开启：先 dl.aivapp.cn，失败再 GitHub；
+ * - 镜像源关闭：先 GitHub，失败再 dl.aivapp.cn。
+ */
+internal fun updateFeedUrls(channel: UpdateChannel, useMirror: Boolean = true): List<String> {
+    val mirrorUrl = if (channel == UpdateChannel.STABLE) STABLE_UPDATE_FEED_URL else RC_UPDATE_FEED_URL
+    return if (useMirror) {
+        listOf(mirrorUrl, GITHUB_RELEASES_API_URL)
+    } else {
+        listOf(GITHUB_RELEASES_API_URL, mirrorUrl)
+    }
 }
 
 /**
