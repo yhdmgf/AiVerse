@@ -302,6 +302,8 @@ internal fun AgentMessageItem(
     turnUsage: TurnUsage? = null,
     /** 本轮任务的首字耗时与平均速度：仅轮末助手消息非空，见 [computeTurnSpeeds]。 */
     turnSpeed: TurnSpeed? = null,
+    /** 本轮任务总耗时（ms，用户发送到本轮 AI 收工）：仅轮末助手消息非空，见 [computeTaskDurations]。 */
+    taskDurationMs: Long? = null,
     /** 新消息入场动画延迟（ms）：null 表示历史消息直接显示；非 null 时首次组合延迟后淡入展开。 */
     entryDelayMs: Long? = null,
     /** 长消息分块渲染：非 null 时正文 MarkdownContent 只渲染该片段。
@@ -599,14 +601,11 @@ internal fun AgentMessageItem(
                         else -> null
                     }
                 }
-                // 助手消息完成时刻：仅结论消息显示，格式 HH:mm:ss，不跨天补日期。
-                val completionTimeText = if (!isUser && showActions) {
-                    formatClockTime(message.timestamp)
-                } else {
-                    null
-                }
+                // 助手消息底部显示本轮任务总耗时（用户发送到本轮 AI 收工），与上游 AiCode 一致，
+                // 不再显示回复完成时刻。
+                val durationText = taskDurationMs?.takeIf { it > 0 }?.let { formatTaskDuration(it) }
                 val hasAssistantMeta = tokenStats != null || cacheHitRate != null ||
-                    completionTimeText != null || turnSpeedText != null
+                    durationText != null || turnSpeedText != null
                 val hasMeta = isUser || hasAssistantMeta
                 // 图片 / 视频消息即使不是最新一条助手回复，也要保留「更多」入口：
                 // 保存 / 分享 / 插入聊天已收进更多菜单（#304），历史图片不能因此失去操作入口。
@@ -706,16 +705,16 @@ internal fun AgentMessageItem(
                                         ChatMetaText(text = cacheHitRate)
                                         metaEmitted = true
                                     }
-                                    if (completionTimeText != null) {
+                                    if (durationText != null) {
                                         if (metaEmitted) Spacer(Modifier.width(t.sm))
                                         Icon(
                                             FeatherIcons.Clock,
-                                            contentDescription = stringResource(R.string.chat_completed_at, completionTimeText),
+                                            contentDescription = stringResource(R.string.chat_task_duration, durationText),
                                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                             modifier = Modifier.size(13.dp)
                                         )
                                         Spacer(Modifier.width(t.scale(2)))
-                                        ChatMetaText(text = completionTimeText)
+                                        ChatMetaText(text = durationText)
                                         metaEmitted = true
                                     }
                                     if (turnSpeedText != null) {

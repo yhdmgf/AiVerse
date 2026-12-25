@@ -1795,7 +1795,6 @@
     <string name="chat_copied">Copied</string>
     <string name="chat_copy">Copy</string>
     <string name="chat_task_duration">Total time %1$s</string>
-    <string name="chat_completed_at">Completed at %1$s</string>
     <string name="chat_cache_hit_rate">Cache hit rate %1$s</string>
     <string name="chat_turn_first_token">%1$s</string>
     <string name="chat_turn_speed">%1$s t/s</string>

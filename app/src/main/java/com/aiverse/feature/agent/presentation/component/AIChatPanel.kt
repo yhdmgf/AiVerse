@@ -1997,6 +1997,7 @@ fun AIChatPanel(
                     },
                     reasoningDurationMs = reasoningDurations[message.id],
                     turnUsage = turnUsages[message.id],
+                    taskDurationMs = taskDurations[message.id],
                     turnSpeed = if (showTurnSpeedStats) turnSpeeds[message.id] else null,
                     entryDelayMs = messageEntryDelays[message.id]
                 )
