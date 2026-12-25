@@ -7,13 +7,13 @@ import org.junit.Test
 class ContributorAvatarCacheTest {
 
     @Test
-    fun expiresContributorAvatarAfterSevenDays() {
+    fun expiresContributorAvatarAfterOneDay() {
         val day = 24L * 60 * 60 * 1000
         val now = 1_800_000_000_000L
-        assertTrue(isContributorAvatarCacheFresh(now - 6 * day, now))
-        assertTrue(isContributorAvatarCacheFresh(now - 7 * day + 1, now))
-        assertFalse(isContributorAvatarCacheFresh(now - 7 * day, now))
-        assertFalse(isContributorAvatarCacheFresh(now - 8 * day, now))
+        assertTrue(isContributorAvatarCacheFresh(now - 23 * 60 * 60 * 1000L, now))
+        assertTrue(isContributorAvatarCacheFresh(now - day + 1, now))
+        assertFalse(isContributorAvatarCacheFresh(now - day, now))
+        assertFalse(isContributorAvatarCacheFresh(now - 2 * day, now))
         assertFalse(isContributorAvatarCacheFresh(0L, now))
     }
 }

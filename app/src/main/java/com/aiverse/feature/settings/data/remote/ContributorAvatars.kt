@@ -21,8 +21,8 @@ import java.net.URL
 import java.security.MessageDigest
 import java.util.concurrent.ConcurrentHashMap
 
-/** 贡献者头像磁盘缓存有效期：7 天。 */
-internal const val CONTRIBUTOR_AVATAR_CACHE_TTL_MS = 7L * 24 * 60 * 60 * 1000
+/** 贡献者头像磁盘缓存有效期：1 天。 */
+internal const val CONTRIBUTOR_AVATAR_CACHE_TTL_MS = 1L * 24 * 60 * 60 * 1000
 
 /** 上次写入距今是否仍在头像缓存有效期内。 */
 internal fun isContributorAvatarCacheFresh(lastModified: Long, now: Long): Boolean =
