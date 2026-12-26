@@ -26,10 +26,10 @@ class PluginDependencyStoreTest {
     )
 
     @Test
-    fun packageManager_defaultsToNpm_forMissingOrInvalidValue() {
-        assertEquals(PluginPackageManager.NPM, PluginPackageManager.fromId(null))
-        assertEquals(PluginPackageManager.NPM, PluginPackageManager.fromId(""))
-        assertEquals(PluginPackageManager.NPM, PluginPackageManager.fromId("yarn"))
+    fun packageManager_defaultsToPnpm_forMissingOrInvalidValue() {
+        assertEquals(PluginPackageManager.PNPM, PluginPackageManager.fromId(null))
+        assertEquals(PluginPackageManager.PNPM, PluginPackageManager.fromId(""))
+        assertEquals(PluginPackageManager.PNPM, PluginPackageManager.fromId("yarn"))
         assertEquals(PluginPackageManager.PNPM, PluginPackageManager.fromId("pnpm"))
         assertEquals(PluginPackageManager.NPM, PluginPackageManager.fromId(" NPM "))
     }
@@ -41,7 +41,7 @@ class PluginDependencyStoreTest {
         val store = PluginDependencyStore(tmp.root)
         val runtime = runtime(manifest)
 
-        assertEquals("默认 npm 指纹应保持旧值", store.fingerprint(runtime), store.fingerprint(runtime, "npm"))
+        assertEquals("npm 指纹应保持旧值", store.fingerprint(runtime), store.fingerprint(runtime, "npm"))
         assertNotEquals("pnpm 必须使用独立缓存指纹", store.fingerprint(runtime, "npm"), store.fingerprint(runtime, "pnpm"))
     }
 
@@ -58,6 +58,46 @@ class PluginDependencyStoreTest {
 
         assertEquals("npm 不应受 pnpm-lock 变化影响", npmBefore, store.fingerprint(runtime, "npm"))
         assertNotEquals("pnpm 应随 pnpm-lock 变化", pnpmBefore, store.fingerprint(runtime, "pnpm"))
+    }
+
+
+    @Test
+    fun installPnpmResult_movesNodeModulesIntoPluginDir_andMarksFingerprint() {
+        val store = PluginDependencyStore(tmp.root)
+        val pluginDir = File(tmp.root, "installed/aiverse.demo").apply { mkdirs() }
+        val staging = File(tmp.root, "staging").apply { mkdirs() }
+        val packageDir = File(staging, "node_modules/is-number").apply { mkdirs() }
+        File(packageDir, "index.js").writeText("module.exports = 7")
+
+        store.installPnpmResult(pluginDir, staging, "fp-1")
+
+        val nodeModules = File(pluginDir, "node_modules")
+        assertTrue(nodeModules.isDirectory)
+        assertTrue(File(nodeModules, "is-number/index.js").isFile)
+        assertEquals("fp-1", File(nodeModules, PluginDependencyStore.PNPM_FINGERPRINT_FILE).readText().trim())
+        assertFalse(staging.exists())
+        assertTrue(store.isPnpmReady(pluginDir, "fp-1"))
+        assertFalse(store.isPnpmReady(pluginDir, "fp-2"))
+        assertFalse("pnpm 不写入宿主依赖缓存", store.directory("aiverse.demo", "fp-1").exists())
+    }
+
+    @Test
+    fun installPnpmResult_replacesLegacyNodeModulesSymlink() {
+        val store = PluginDependencyStore(tmp.root)
+        val pluginDir = File(tmp.root, "installed/aiverse.demo").apply { mkdirs() }
+        val legacyCache = File(tmp.root, "legacy-node_modules").apply { mkdirs() }
+        java.nio.file.Files.createSymbolicLink(
+            File(pluginDir, "node_modules").toPath(),
+            legacyCache.toPath()
+        )
+        val staging = File(tmp.root, "staging").apply { mkdirs() }
+        File(staging, "node_modules/pkg").mkdirs()
+
+        store.installPnpmResult(pluginDir, staging, "fp-2")
+
+        assertTrue("旧软链应被真实目录替换", File(pluginDir, "node_modules").isDirectory)
+        assertFalse(File(pluginDir, "node_modules").toPath().let { java.nio.file.Files.isSymbolicLink(it) })
+        assertTrue("旧缓存目录不应被误删", legacyCache.isDirectory)
     }
 
     @Test

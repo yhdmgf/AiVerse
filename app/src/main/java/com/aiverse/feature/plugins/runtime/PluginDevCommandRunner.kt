@@ -45,13 +45,17 @@ class PluginDevCommandRunner @Inject constructor(
 
     suspend fun installDependencies(dir: File, pluginId: String): PluginDevCommandResult {
         val packageManager = storeSettingsRepository.packageManager.first()
-        val missing = missingCommands("node", packageManager.executable)
+        val missing = PluginPackageManagerSupport.ensureAvailable(engine, packageManager)
         if (missing.isNotEmpty()) {
             return failed(missingToolsMessage(missing, packageManager))
         }
         val install = when (packageManager) {
             PluginPackageManager.NPM -> "npm install --no-audit --no-fund"
-            PluginPackageManager.PNPM -> "pnpm install --no-frozen-lockfile"
+            PluginPackageManager.PNPM -> (
+                "if [ -f package-lock.json ] && [ ! -f pnpm-lock.yaml ]; then " +
+                    "pnpm import >/dev/null 2>&1 || true; fi; " +
+                    "pnpm install --no-frozen-lockfile"
+                )
         }
         return run(
             "cd ${shellQuote(containerPathFor(dir))} && $install",
@@ -61,7 +65,7 @@ class PluginDevCommandRunner @Inject constructor(
 
     suspend fun build(dir: File, pluginId: String, skipPages: Boolean): PluginDevCommandResult {
         val packageManager = storeSettingsRepository.packageManager.first()
-        val missing = missingCommands("node", packageManager.executable)
+        val missing = PluginPackageManagerSupport.ensureAvailable(engine, packageManager)
         if (missing.isNotEmpty()) {
             return failed(missingToolsMessage(missing, packageManager))
         }
@@ -103,14 +107,6 @@ class PluginDevCommandRunner @Inject constructor(
 
     private fun failed(message: String): PluginDevCommandResult = PluginDevCommandResult.Failed(message)
 
-    private suspend fun missingCommands(vararg commands: String): List<String> =
-        commands.filter { name ->
-            val result = runCatching {
-                engine.runCommandSyncWithExit("command -v ${shellQuote(name)}", projectPath = null, timeoutMs = CHECK_TIMEOUT_MS)
-            }.getOrNull()
-            result == null || result.exitCode != 0
-        }
-
     /** 宿主文件 → 容器内路径；仅对 aiverseDir 下的文件有效（与依赖准备同一映射）。 */
     private fun containerPathFor(file: File): String {
         val base = installer.aiverseDir
@@ -123,7 +119,6 @@ class PluginDevCommandRunner @Inject constructor(
 
     private companion object {
         const val COMMAND_TIMEOUT_MS = 10 * 60_000L
-        const val CHECK_TIMEOUT_MS = 30_000L
         const val MAX_TAIL_LINES = 30
         const val MAX_TAIL_CHARS = 2_000
         private const val TAG = "PluginDevCmd"

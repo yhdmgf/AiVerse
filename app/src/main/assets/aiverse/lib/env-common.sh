@@ -264,26 +264,26 @@ ask_yn() {
     done
 }
 
-# ── 可选安装 pnpm：仅在已装 npm 且用户明确确认时执行；失败不影响 npm 与主流程 ──
-install_pnpm_optional() {
+# ── 安装 pnpm：默认包管理器，随 Node 自动安装；失败不影响 npm 与主流程 ──
+install_pnpm() {
     if command -v pnpm >/dev/null 2>&1; then
         echo "pnpm 已安装：$(pnpm --version 2>/dev/null | head -1)"
         return 0
     fi
     if ! command -v npm >/dev/null 2>&1; then
-        echo "未检测到 npm，跳过 pnpm。"
-        return 0
-    fi
-    if ! ask_yn "是否安装可选的 pnpm？" n; then
-        echo "已跳过 pnpm；需要时可在终端执行：npm install -g pnpm"
+        echo "未检测到 npm，跳过 pnpm；可继续使用 npm。"
         return 0
     fi
     echo "正在通过 npm 安装 pnpm（可能需要联网）..."
-    if npm install -g pnpm; then
+    if npm install -g pnpm --no-audit --no-fund; then
         echo "pnpm 安装完成：$(pnpm --version 2>/dev/null | head -1)"
-    else
-        echo "${C_YELLOW}pnpm 安装失败，不影响 npm；可稍后手动执行 npm install -g pnpm。${C_RESET}"
+        return 0
     fi
+    if command -v corepack >/dev/null 2>&1 && corepack enable pnpm >/dev/null 2>&1; then
+        echo "pnpm 已通过 corepack 启用：$(pnpm --version 2>/dev/null | head -1)"
+        return 0
+    fi
+    echo "${C_YELLOW}pnpm 安装失败，不影响 npm；可在插件设置中切回 npm，或稍后手动执行 npm install -g pnpm。${C_RESET}"
     return 0
 }
 
@@ -406,7 +406,7 @@ install_custom() {
     done
     [ -z "$pkgs" ] || pkg_add $pkgs || return 1
     case " $runtimes " in
-        *" node "*) install_pnpm_optional ;;
+        *" node "*) install_pnpm ;;
     esac
     return 0
 }
@@ -693,5 +693,8 @@ install_light_runtimes() {
         pkgs="$pkgs $(runtime_install "$r")"
     done
     [ -z "$pkgs" ] || pkg_add $pkgs || return 1
+    case " $runtimes " in
+        *" node "*) install_pnpm ;;
+    esac
     return 0
 }

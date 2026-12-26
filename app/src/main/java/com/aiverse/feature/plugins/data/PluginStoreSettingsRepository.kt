@@ -37,7 +37,7 @@ class PluginStoreSettingsRepository @Inject constructor(
         it[UPDATE_NOTIFY_KEY] ?: true
     }
 
-    /** 插件依赖与开发构建使用的 Node.js 包管理器；默认 npm，旧用户没有该键也按 npm。 */
+    /** 插件依赖与开发构建使用的 Node.js 包管理器；默认 pnpm，旧用户没有该键也按 pnpm。 */
     val packageManager: Flow<PluginPackageManager> = context.pluginStoreSettingsDataStore.data.map {
         PluginPackageManager.fromId(it[PACKAGE_MANAGER_KEY])
     }
