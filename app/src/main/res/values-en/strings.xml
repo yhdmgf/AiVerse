@@ -1378,6 +1378,10 @@
     <string name="about_update_mirror">Mirror source</string>
     <string name="about_update_mirror_on_desc">Prefer dl.aivapp.cn; fall back to GitHub on failure</string>
     <string name="about_update_mirror_off_desc">Prefer GitHub; fall back to dl.aivapp.cn on failure</string>
+    <string name="about_update_mirror_value_mirror">Mirror first</string>
+    <string name="about_update_mirror_value_github">GitHub first</string>
+    <string name="about_update_mirror_use_mirror">Prefer mirror source</string>
+    <string name="about_update_mirror_use_github">Prefer direct GitHub</string>
     <string name="update_channel_stable">Stable</string>
     <string name="update_channel_stable_desc">Stable releases only</string>
     <string name="update_channel_latest">Preview</string>

@@ -1377,6 +1377,10 @@
     <string name="about_update_mirror">镜像源</string>
     <string name="about_update_mirror_on_desc">优先使用 dl.aivapp.cn，失败自动切换 GitHub</string>
     <string name="about_update_mirror_off_desc">优先直连 GitHub，失败自动切换 dl.aivapp.cn</string>
+    <string name="about_update_mirror_value_mirror">镜像源优先</string>
+    <string name="about_update_mirror_value_github">GitHub 优先</string>
+    <string name="about_update_mirror_use_mirror">优先使用镜像源</string>
+    <string name="about_update_mirror_use_github">优先直连 GitHub</string>
     <string name="update_channel_stable">稳定版</string>
     <string name="update_channel_stable_desc">仅检测正式版更新</string>
     <string name="update_channel_latest">预览版</string>
