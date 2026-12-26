@@ -21,6 +21,9 @@ data class PluginStyleTokensRef(
     // 颜色类：语义令牌名或 #RRGGBB / #AARRGGBB
     val bubbleUserColor: String? = null,
     val bubbleUserTextColor: String? = null,
+    // 气泡样式类：ChatBubbleStyle 的样式 id（如 comic、no_bubble），两侧各自独立
+    val userBubbleStyle: String? = null,
+    val assistantBubbleStyle: String? = null,
     val topBarColor: String? = null,
     val topBarTextColor: String? = null,
     val drawerColor: String? = null,
@@ -68,6 +71,8 @@ data class PluginStyleTokensRef(
                 drawerOpacity = firstRadius { it.drawerOpacity },
                 bubbleUserColor = firstColor { it.bubbleUserColor },
                 bubbleUserTextColor = firstColor { it.bubbleUserTextColor },
+                userBubbleStyle = firstColor { it.userBubbleStyle },
+                assistantBubbleStyle = firstColor { it.assistantBubbleStyle },
                 topBarColor = firstColor { it.topBarColor },
                 topBarTextColor = firstColor { it.topBarTextColor },
                 drawerColor = firstColor { it.drawerColor },

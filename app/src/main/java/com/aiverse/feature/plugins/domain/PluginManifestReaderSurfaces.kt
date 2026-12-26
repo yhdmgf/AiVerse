@@ -1,5 +1,6 @@
 package com.aiverse.feature.plugins.domain
 
+import com.aiverse.core.theme.ChatBubbleStyle
 import com.aiverse.core.theme.PluginStyleColorTokens
 import com.aiverse.feature.plugins.domain.newmodel.PluginPage
 import com.aiverse.feature.plugins.domain.newmodel.PluginSheetHeight
@@ -252,6 +253,8 @@ import kotlinx.serialization.json.intOrNull
         var drawerOpacity: Int? = null
         var bubbleUser: String? = null
         var bubbleUserText: String? = null
+        var userBubbleStyle: String? = null
+        var assistantBubbleStyle: String? = null
         var topBar: String? = null
         var topBarText: String? = null
         var drawer: String? = null
@@ -282,6 +285,18 @@ import kotlinx.serialization.json.intOrNull
                             "drawerOpacity" -> drawerOpacity = value
                             "chatInputMinHeight" -> inputMinHeight = value
                             "chatInputShadow" -> inputShadow = value
+                        }
+                    }
+                }
+                key in STYLE_TOKEN_BUBBLE_STYLE_KEYS -> {
+                    val value = (element as? JsonPrimitive)?.takeIf { it.isString }?.contentOrNull
+                    if (value == null || !ChatBubbleStyle.isValidId(value)) {
+                        invalid(fieldPath)
+                        ok = false
+                    } else {
+                        when (key) {
+                            "userBubbleStyle" -> userBubbleStyle = value
+                            "assistantBubbleStyle" -> assistantBubbleStyle = value
                         }
                     }
                 }
@@ -318,6 +333,8 @@ import kotlinx.serialization.json.intOrNull
             drawerOpacity = drawerOpacity,
             bubbleUserColor = bubbleUser,
             bubbleUserTextColor = bubbleUserText,
+            userBubbleStyle = userBubbleStyle,
+            assistantBubbleStyle = assistantBubbleStyle,
             topBarColor = topBar,
             topBarTextColor = topBarText,
             drawerColor = drawer,

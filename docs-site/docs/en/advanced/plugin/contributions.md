@@ -287,13 +287,15 @@ Write it at the top level or as `contributes.styleTokens` (the latter wins). It 
 | `chatInputShadow` | shadow dp | 0–40 | Chat input shadow strength; declaring it overrides the host shadow, `0` means no shadow |
 | `bubbleUserColor` | color | token / hex | User bubble background |
 | `bubbleUserTextColor` | color | same | User bubble text color |
+| `userBubbleStyle` | bubble style | 9 style ids | User message bubble style, e.g. `comic` |
+| `assistantBubbleStyle` | bubble style | same | Assistant reply bubble style, e.g. `no_bubble` |
 | `topBarColor` | color | same | Chat top bar background |
 | `topBarTextColor` | color | same | Chat top bar title color |
 | `drawerColor` | color | same | Sidebar background |
 | `drawerTextColor` | color | same | Sidebar item text color |
 | `iconColor` | color | same | Icon color |
 
-Numeric fields accept integers only (not strings); out-of-range or wrong types invalidate the whole manifest. Colors are one of 16 semantic tokens (`primary`, `onPrimary`, `secondary`, `tertiary`, `surface`, `surfaceVariant`, `background`, `onSurface`, `onSurfaceVariant`, `outline`, `error`, `success`, `warning`, `info`, `cardSurface`, `pageBackground`) or `#RRGGBB` / `#AARRGGBB`; tokens follow the light/dark theme automatically.
+Numeric fields accept integers only (not strings); out-of-range or wrong types invalidate the whole manifest. Colors are one of 16 semantic tokens (`primary`, `onPrimary`, `secondary`, `tertiary`, `surface`, `surfaceVariant`, `background`, `onSurface`, `onSurfaceVariant`, `outline`, `error`, `success`, `warning`, `info`, `cardSurface`, `pageBackground`) or `#RRGGBB` / `#AARRGGBB`; tokens follow the light/dark theme automatically. Bubble styles (`userBubbleStyle` / `assistantBubbleStyle`) take one of the same 9 style ids offered by the App's "Chat bubbles" setting — `no_bubble`, `classic_outline`, `soft_shadow`, `minimal_white`, `dark_mode`, `comic`, `fresh_green`, `heartbeat`, `original`; an invalid id invalidates the whole manifest.
 
 ```json
 { "styleTokens": { "bubbleRadius": 22, "bubbleUserColor": "cardSurface", "userBubbleOpacity": 85, "topBarOpacity": 90 } }
@@ -309,7 +311,7 @@ Numeric fields accept integers only (not strings); out-of-range or wrong types i
 | `aicode.style.setTokens(tokens)` | Write an override — takes effect immediately and is persisted |
 | `aicode.style.clearTokens()` | Drop the override and fall back to the manifest declaration |
 
-Field names and ranges match `styleTokens` exactly: six radii 0–48, five opacities 10–100, `chatInputMinHeight` 0–160, `chatInputShadow` 0–40, seven colors (semantic token names or `#RRGGBB` / `#AARRGGBB`). Precedence is **override > manifest declaration > user setting > default**, merged per field: writing only `{ "cardRadius": 24 }` keeps the manifest value for every other field.
+Field names and ranges match `styleTokens` exactly: six radii 0–48, five opacities 10–100, `chatInputMinHeight` 0–160, `chatInputShadow` 0–40, seven colors (semantic token names or `#RRGGBB` / `#AARRGGBB`), two bubble styles (one of the 9 style ids). Precedence is **override > manifest declaration > user setting > default**, merged per field: writing only `{ "cardRadius": 24 }` keeps the manifest value for every other field.
 
 - The override is persisted in the plugin's own data directory as `data://appearance.json`; disabling the plugin restores the previous look at once, and uninstalling removes the file with the data directory.
 - No extra permission is needed: it only changes how host components **look**, never data, layout or behavior.

@@ -28,7 +28,12 @@ enum class ChatBubbleStyle(val id: String, @androidx.annotation.StringRes val la
         fun fromId(id: String?): ChatBubbleStyle = fromId(id, CLASSIC_OUTLINE)
 
         fun fromId(id: String?, default: ChatBubbleStyle): ChatBubbleStyle =
-            entries.firstOrNull { it.id == id } ?: default
+            fromIdOrNull(id) ?: default
+
+        /** 样式 id 是否合法；插件声明里的气泡样式 id 用它校验，非法即拒绝，不做静默回退。 */
+        fun isValidId(id: String?): Boolean = fromIdOrNull(id) != null
+
+        fun fromIdOrNull(id: String?): ChatBubbleStyle? = entries.firstOrNull { it.id == id }
     }
 }
 
@@ -73,6 +78,9 @@ data class PluginStyleOverride(
     /** 颜色文本：语义令牌名或 `#RRGGBB` / `#AARRGGBB`，由主题按当前配色方案解析。 */
     val bubbleUserColor: String? = null,
     val bubbleUserTextColor: String? = null,
+    /** 插件指定的聊天气泡样式（用户 / AI 两侧各自独立），null 表示保留使用者设置。 */
+    val userBubbleStyle: ChatBubbleStyle? = null,
+    val assistantBubbleStyle: ChatBubbleStyle? = null,
     val topBarColor: String? = null,
     val topBarTextColor: String? = null,
     val drawerColor: String? = null,

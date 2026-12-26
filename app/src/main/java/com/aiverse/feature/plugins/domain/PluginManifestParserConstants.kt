@@ -46,6 +46,7 @@ internal val STYLE_TOKEN_KEYS = setOf(
     "topBarOpacity", "drawerOpacity",
     "bubbleUserColor", "bubbleUserTextColor", "topBarColor", "topBarTextColor",
     "drawerColor", "drawerTextColor", "iconColor",
+    "userBubbleStyle", "assistantBubbleStyle",
     "chatInputMinHeight", "chatInputShadow"
 )
 internal val PLUGIN_ID = Regex("^[\\p{L}][\\p{L}\\p{N}_-]{0,31}\\.[\\p{L}][\\p{L}\\p{N}_-]{0,31}$")
@@ -122,4 +123,7 @@ internal val STYLE_TOKEN_RANGES = mapOf(
 internal val STYLE_TOKEN_COLOR_KEYS = setOf(
     "bubbleUserColor", "bubbleUserTextColor", "topBarColor", "topBarTextColor",
     "drawerColor", "drawerTextColor", "iconColor"
+)
+internal val STYLE_TOKEN_BUBBLE_STYLE_KEYS = setOf(
+    "userBubbleStyle", "assistantBubbleStyle"
 )

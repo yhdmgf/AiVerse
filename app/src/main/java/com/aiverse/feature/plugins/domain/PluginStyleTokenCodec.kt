@@ -1,5 +1,6 @@
 package com.aiverse.feature.plugins.domain
 
+import com.aiverse.core.theme.ChatBubbleStyle
 import com.aiverse.core.theme.PluginStyleColorTokens
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -63,8 +64,14 @@ object PluginStyleTokenCodec {
         "iconColor"
     )
 
+    /** 气泡样式字段：取 ChatBubbleStyle 的样式 id（如 `comic`、`no_bubble`）。 */
+    val BUBBLE_STYLE_KEYS: Set<String> = setOf(
+        "userBubbleStyle",
+        "assistantBubbleStyle"
+    )
+
     /** 覆盖文件与桥参数允许出现的全部键。 */
-    val ALL_KEYS: Set<String> = NUMERIC_KEYS.keys + COLOR_KEYS
+    val ALL_KEYS: Set<String> = NUMERIC_KEYS.keys + COLOR_KEYS + BUBBLE_STYLE_KEYS
 
     /** 一个字段都没填：等价于「没有覆盖」，调用方应清除落盘文件。 */
     fun isBlank(tokens: PluginStyleTokensRef): Boolean = toJson(tokens).isEmpty()
@@ -92,6 +99,8 @@ object PluginStyleTokenCodec {
             drawerOpacity = pick(base.drawerOpacity, override.drawerOpacity),
             bubbleUserColor = pickText(base.bubbleUserColor, override.bubbleUserColor),
             bubbleUserTextColor = pickText(base.bubbleUserTextColor, override.bubbleUserTextColor),
+            userBubbleStyle = pickText(base.userBubbleStyle, override.userBubbleStyle),
+            assistantBubbleStyle = pickText(base.assistantBubbleStyle, override.assistantBubbleStyle),
             topBarColor = pickText(base.topBarColor, override.topBarColor),
             topBarTextColor = pickText(base.topBarTextColor, override.topBarTextColor),
             drawerColor = pickText(base.drawerColor, override.drawerColor),
@@ -117,6 +126,8 @@ object PluginStyleTokenCodec {
         tokens.drawerOpacity?.let { put("drawerOpacity", it) }
         tokens.bubbleUserColor?.let { put("bubbleUserColor", it) }
         tokens.bubbleUserTextColor?.let { put("bubbleUserTextColor", it) }
+        tokens.userBubbleStyle?.let { put("userBubbleStyle", it) }
+        tokens.assistantBubbleStyle?.let { put("assistantBubbleStyle", it) }
         tokens.topBarColor?.let { put("topBarColor", it) }
         tokens.topBarTextColor?.let { put("topBarTextColor", it) }
         tokens.drawerColor?.let { put("drawerColor", it) }
@@ -160,6 +171,18 @@ object PluginStyleTokenCodec {
             return value
         }
 
+        fun readBubbleStyle(key: String): String? {
+            val element = obj[key] ?: return null
+            val value = (element as? JsonPrimitive)?.takeIf { it.isString }?.contentOrNull
+            if (value == null || !ChatBubbleStyle.isValidId(value)) {
+                throw PluginHostException(
+                    "PARAM_INVALID",
+                    "$key 必须是有效的聊天气泡样式 id（${ChatBubbleStyle.entries.joinToString("、") { it.id }}）: ${value ?: ""}"
+                )
+            }
+            return value
+        }
+
         return PluginStyleTokensRef(
             chatInputRadius = readInt("chatInputRadius"),
             cardRadius = readInt("cardRadius"),
@@ -174,6 +197,8 @@ object PluginStyleTokenCodec {
             drawerOpacity = readInt("drawerOpacity"),
             bubbleUserColor = readColor("bubbleUserColor"),
             bubbleUserTextColor = readColor("bubbleUserTextColor"),
+            userBubbleStyle = readBubbleStyle("userBubbleStyle"),
+            assistantBubbleStyle = readBubbleStyle("assistantBubbleStyle"),
             topBarColor = readColor("topBarColor"),
             topBarTextColor = readColor("topBarTextColor"),
             drawerColor = readColor("drawerColor"),
