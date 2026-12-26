@@ -89,7 +89,7 @@ internal fun AboutSection(
     onSelectChannel: (UpdateChannel) -> Unit,
     onToggleMirror: (Boolean) -> Unit,
     onCheckUpdate: () -> Unit,
-    isTestPackage: Boolean,
+    updateCheckSupported: Boolean,
     contributorWallService: ContributorWallService? = null
 ) {
     val context = LocalContext.current
@@ -154,11 +154,11 @@ internal fun AboutSection(
         AboutHeaderCard(appName = stringResource(R.string.app_name))
 
         SettingsGroup {
-            // 版本：正式包点击手动检查更新；测试包仅展示版本号（不参与检查更新）
+            // 版本：点击手动检查更新（正式包与 debug 包可检查，beta 不参与）
             SettingsRow(
                 icon = FeatherIcons.Tag,
                 title = stringResource(R.string.about_version),
-                onClick = if (isTestPackage) null else onCheckUpdate,
+                onClick = if (updateCheckSupported) onCheckUpdate else null,
                 trailing = {
                     Text(
                         text = "v${appInfo.name}",
@@ -168,9 +168,8 @@ internal fun AboutSection(
                 }
             )
             SettingsDivider()
-            // 测试包（debug/beta）不参与检查更新：包名与正式版不同，应用内升级会导向正式包。
-            // 更新设置默认收起，避免自动检查、通道、镜像三项把关于页首屏撑满。
-            if (!isTestPackage) {
+            if (updateCheckSupported) {
+                // 更新设置默认收起，避免自动检查、通道、镜像三项把关于页首屏撑满。
                 SettingsRow(
                     icon = FeatherIcons.RefreshCw,
                     title = stringResource(R.string.about_update_settings),

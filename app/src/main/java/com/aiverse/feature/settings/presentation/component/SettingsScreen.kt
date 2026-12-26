@@ -2326,7 +2326,7 @@ fun SettingsScreen(
                         onSelectChannel = { viewModel.setUpdateCheckChannel(it) },
                         onToggleMirror = { viewModel.setUpdateCheckUseMirror(it) },
                         onCheckUpdate = { viewModel.checkUpdate(manual = true) },
-                        isTestPackage = viewModel.isTestPackage,
+                        updateCheckSupported = viewModel.updateCheckSupported,
                         contributorWallService = aboutViewModel.contributorWallService
                     )
                 }

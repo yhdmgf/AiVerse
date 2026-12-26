@@ -133,7 +133,7 @@ adb install -r app/build/outputs/apk/universal/debug/app-universal-debug.apk
 - The debug package uses `com.aiverse.debug`, so it can coexist with the stable app, with an isolated data directory;
 - After accepting the agreement on first launch, go to Settings → AI Providers and add your own model API key before chatting or running the AI agent;
 - You can browse the UI and debug local features without a key;
-- The debug version name is fixed at `9.9.9` and does not take part in in-app update checks.
+- The debug version name is derived from git like the other builds, and debug builds take part in in-app update checks.
 
 Nothing needs to be configured for a first build. Without a keystore the debug build uses Android Studio's default debug certificate and installs fine; it just does not share a signature with CI-produced debug builds, so installing one over the other fails with a signature mismatch. Uninstall the local debug build before installing CI's `app-universal-debug.apk`. Release and beta variants do not fall back to the debug certificate; configure the release key as described in section 5.
 
@@ -159,7 +159,7 @@ The flavor only changes the ABI and the bundled container image (`assets/contain
 | `beta` | `com.aiverse.beta` | Nightly test builds | Release certificate | Yes (R8) |
 | `release` | `com.aiverse` | Stable releases and rc previews | Release certificate | Yes (R8) |
 
-The three application IDs differ, so all three can coexist on one device. The debug build's version name is pinned to `9.9.9` so the in-app update check never nudges a development device toward the stable release.
+The three application IDs differ, so all three can coexist on one device. Debug builds use a git-derived version name and support in-app update checks for verifying the update flow; beta test builds still do not take part in update checks.
 
 ---
 

@@ -64,7 +64,7 @@ internal fun UpdateCheckDialog(
                     TextButton(onClick = { onOpenRelease(state.latestTag) }) {
                         Text(stringResource(R.string.about_update_browser))
                     }
-                    // 只有正式包才给应用内安装：beta/debug 变体的包名带后缀，装正式包会变成第二个 App
+                    // 正式包与测试变体（debug/beta）都提供应用内安装，测试变体用于验证更新链路
                     if (canInstallInApp) {
                         TextButton(onClick = onDownload) {
                             Text(stringResource(R.string.about_update_download_install))
