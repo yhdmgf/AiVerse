@@ -40,7 +40,7 @@ description: "contributes.workflows 的 workflow.invoke 协议：startTurn、流
 }
 ```
 
-> SDK 0.2.0 源码已放行 `workflow.invoke`，推荐直接用 SDK 处理器；宿主优先通过二进制 IPC 以异步流方式调用 `startTurn`（30 分钟超时），二进制不可用时自动回退 NDJSON 事件总线（300 秒超时）。两种路径见下文。
+> SDK 0.3.0 已支持 `workflow.invoke`，推荐直接用 SDK 处理器；宿主优先通过二进制 IPC 以异步流方式调用 `startTurn`（30 分钟超时），二进制不可用时自动回退 NDJSON 事件总线（300 秒超时）。两种路径见下文。
 
 ### `handlers.startTurn`
 

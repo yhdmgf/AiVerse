@@ -40,7 +40,7 @@ The host sends a JSON-RPC request:
 }
 ```
 
-> SDK 0.2.0 already accepts `workflow.invoke`; the host prefers a binary IPC stream for `startTurn` (30-minute timeout), falling back to NDJSON event bus (300 seconds).
+> SDK 0.3.0 already accepts `workflow.invoke`; the host prefers a binary IPC stream for `startTurn` (30-minute timeout), falling back to NDJSON event bus (300 seconds).
 
 ### `handlers.startTurn`
 

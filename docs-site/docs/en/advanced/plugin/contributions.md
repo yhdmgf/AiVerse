@@ -332,7 +332,7 @@ Write it at the top level or as `contributes.styleTokens` (the latter wins). It 
 Numeric fields accept integers only (not strings); out-of-range or wrong types invalidate the whole manifest. Colors are one of 16 semantic tokens (`primary`, `onPrimary`, `secondary`, `tertiary`, `surface`, `surfaceVariant`, `background`, `onSurface`, `onSurfaceVariant`, `outline`, `error`, `success`, `warning`, `info`, `cardSurface`, `pageBackground`) or `#RRGGBB` / `#AARRGGBB`; tokens follow the light/dark theme automatically. Bubble styles (`userBubbleStyle` / `assistantBubbleStyle`) take one of the same 9 style ids offered by the App's "Chat bubbles" setting — `no_bubble`, `classic_outline`, `soft_shadow`, `minimal_white`, `dark_mode`, `comic`, `fresh_green`, `heartbeat`, `original`; an invalid id invalidates the whole manifest.
 
 ```json
-{ "styleTokens": { "bubbleRadius": 22, "bubbleUserColor": "cardSurface", "userBubbleOpacity": 85, "topBarOpacity": 90 } }
+{ "styleTokens": { "bubbleRadius": 22, "bubbleUserColor": "cardSurface", "userBubbleOpacity": 85, "topBarOpacity": 90, "userBubbleStyle": "comic", "assistantBubbleStyle": "soft_shadow" } }
 ```
 
 ### style.* — runtime appearance tokens (**since 1.0.8**)

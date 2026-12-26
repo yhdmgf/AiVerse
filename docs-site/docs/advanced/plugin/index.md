@@ -20,7 +20,7 @@ description: "AiVerse 文档「插件开发」：本文按 AiVerse 当前源码�
 | hook 事件 | 34 | 29 个 observe、4 个 transform、1 个 review |
 | 进程侧 `host.*` 方法 | 106 | 插件进程通过 stdout 发起，含 `host.sessions.*` 与 `host.log` 上游兼容别名 |
 | 页面桥分支 | 100 | 含 11 个页面专属能力（其中 3 个为 `style.*` 运行时外观令牌） |
-| 样式令牌字段 | 20 | 6 圆角、5 透明度、1 尺寸、1 阴影、7 颜色 |
+| 样式令牌字段 | 22 | 6 圆角、5 透明度、1 尺寸、1 阴影、7 颜色、2 气泡样式 |
 | 内置示例插件 | 20 | `plugins/samples/` |
 
 一份插件的生命周期：
@@ -43,7 +43,7 @@ plugin.zip
 | 部分 | 推荐方式 | 交付产物 |
 | --- | --- | --- |
 | 插件逻辑 | TypeScript + 插件 SDK | esbuild 生成 JavaScript 运行时入口 |
-| 页面界面 | Vue 3 单文件组件 + TypeScript，优先使用宿主 `aicode-*` 组件 | Vite 生成 HTML、JavaScript 与 CSS |
+| 页面界面 | Vue 3 单文件组件 + TypeScript，使用 `@jieapi/plugin-sdk/ui` 组件随插件打包 | Vite 生成 HTML、JavaScript 与 CSS |
 | 项目起点 | `npm create aicode-plugin@latest` 脚手架生成的 TypeScript + Vue 项目 | 清单、运行时与页面一起打包 |
 
 宿主只运行构建产物，源码由开发者维护。只提供技能、子代理或 MCP 配置时，可以直接写 Markdown / JSON，不需要运行时与页面。

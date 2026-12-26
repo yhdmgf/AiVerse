@@ -8,11 +8,14 @@ Plugin pages can use the host theme, the Vue component library and file subscrip
 
 ## Theme
 
-Reference the theme and component styles in the page HTML shell; for the unified Vue and bridge includes see [page build](/en/advanced/plugin/source-build#html-shell):
+Theme variables are provided by the host through `/__aicode/theme.css`; component library styles are imported in the page entry via `@jieapi/plugin-sdk/ui.css`:
 
 ```html
 <link rel="stylesheet" href="/__aicode/theme.css">
-<link rel="stylesheet" href="/__aicode/ui.css">
+```
+
+```ts
+import '@jieapi/plugin-sdk/ui.css';
 ```
 
 Available CSS variables:
@@ -48,7 +51,26 @@ When the content area must be centered with a maximum width, set `box-sizing: bo
 
 ## Vue component library
 
-After registering `AicodeUI` as shown in the [Vue entry](/en/advanced/plugin/source-build#vue-entry), use `aicode-*` in single-file components:
+The component library ships as an npm package; import and register it in the page entry to use `aicode-*` in single-file components:
+
+```ts
+import { createApp } from 'vue';
+import { AicodeUI } from '@jieapi/plugin-sdk/ui';
+import '@jieapi/plugin-sdk/ui.css';
+import App from './config.vue';
+
+createApp(App).use(AicodeUI).mount('#app');
+```
+
+Component code and styles are bundled into the page output and do not depend on the host's built-in component library. Individual components can also be used directly in script:
+
+```ts
+import { AicodeButton, renderMarkdown } from '@jieapi/plugin-sdk/ui';
+
+const html = renderMarkdown('**bold**');
+```
+
+`AicodeUI` also provides `icons` (the built-in SVG icon table).
 
 ```vue
 <template>
@@ -68,7 +90,7 @@ Component names and prop type hints are in [page type hints](/en/advanced/plugin
 
 ### Built-in component list
 
-The host bundles the full component set in `aicode-ui-vue.js`, shipped with the app and shared by panels, config pages and overlay pages. Load `/__aicode/ui.css` and use them directly; no third-party component library is needed:
+`@jieapi/plugin-sdk/ui` ports the complete component set and works across panels, config pages and overlay pages. Import `AicodeUI` from `@jieapi/plugin-sdk/ui` and `@jieapi/plugin-sdk/ui.css`, then use them directly; no third-party component library is needed (the host-bundled `aicode-ui-vue.js` and `/__aicode/ui.css` are kept only for legacy pages):
 
 | Component | Purpose |
 | --- | --- |
