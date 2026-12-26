@@ -15,7 +15,7 @@ description: "AiVerse 文档「插件开发」：本文按 AiVerse 当前源码�
 | 项目 | 数量 | 说明 |
 | --- | --- | --- |
 | `plugin.json` 顶层允许的键 | 15 | 含可选的 `$schema`、`configPage`、`styleTokens`、`icon` |
-| `contributes` 允许的键 | 24 | 17 个数组 + 6 个对象 + `configPage` 字符串 |
+| `contributes` 允许的键 | 25 | 18 个数组 + 6 个对象 + `configPage` 字符串 |
 | 宿主槽位 `slot` | 14 | 13 个界面槽 + 1 个数据槽 |
 | hook 事件 | 34 | 29 个 observe、4 个 transform、1 个 review |
 | 进程侧 `host.*` 方法 | 106 | 插件进程通过 stdout 发起，含 `host.sessions.*` 与 `host.log` 上游兼容别名 |
@@ -57,6 +57,9 @@ plugin.zip
 | 外部会话源 | `contributes.sessionSources` | 同步会话列表、分页读取历史、推送消息与增量事件 | 侧栏分组与聊天页投影，不绑定具体传输方式 |
 | 自定义工具 / 动作 | `contributes.tools`、`contributes.uiEntries[].handler` | 插件进程实现工具或入口动作 | 进程按需启动、JSON-RPC 调用、超时与熔断 |
 | 声明式资源 | `contributes.skills`、`agents`、`mcp`、`languages`、`completions`、`languageServers` | 提供技能、子代理、MCP 配置、语法与词表 | 安装校验、注册与按插件隔离命名 |
+| 自定义工作模式 | `contributes.modes` | 提供插件模式（名称、图标、系统提示词、基础权限与工具过滤） | 模式菜单分组、会话切换与运行期提示词/工具过滤 |
+
+`contributes.modes` 提供聊天模式菜单里的「插件模式」：权限仍由 `build` / `plan` / `expert` 基础模式决定，插件只定义提示词与工具过滤；不需要 `runtime`，详情见[贡献与授权声明](./contributions)。
 
 此外，清单还提供 `contributes.executionBackends`（插件执行后端）、`contributes.workflows`（插件 Agent 工作流）与 `contributes.themes`（插件主题包）等贡献类型；二进制 IPC、流式命令/健康检查、插件工作区完整生命周期、工作流普通附件与历史上下文均已接入，见[运行时协议](/advanced/plugin/runtime)。外部会话源同时支持 `sessionSources` 与新版 `sessions`（`sessions.invoke`）协议。
 

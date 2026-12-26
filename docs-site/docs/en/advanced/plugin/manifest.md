@@ -75,7 +75,7 @@ Lookup order: full tag (`zh-CN`) → language part (`zh`) → `default` → `en`
 ### version and engines.pluginApi
 
 - `version` must be `major.minor.patch`, optionally with `-prerelease` and `+build` (the latter is dropped when parsed); no leading zeros.
-- `pluginApi` is one or more whitespace-separated comparators; all must match: `^1.1.0`, `~1.1.0`, `>=1.1.0`, `>1.1.0`, `<=2.0.0`, `<2.0.0`, `=1.1.0`, or a bare `1.1.0` (exact). `1.x`, `*`, `||` and hyphen ranges are not supported. The host's plugin API is `1.1.0`; a range that does not include it is rejected with `API_INCOMPATIBLE`. Plugins using `contributes.executionBackends`, `contributes.workflows`, `contributes.languages`, `contributes.completions`, `contributes.languageServers`, `contributes.dashboards`, or `uiEntries[].when` should require `^1.1.0`.
+- `pluginApi` is one or more whitespace-separated comparators; all must match: `^1.1.0`, `~1.1.0`, `>=1.1.0`, `>1.1.0`, `<=2.0.0`, `<2.0.0`, `=1.1.0`, or a bare `1.1.0` (exact). `1.x`, `*`, `||` and hyphen ranges are not supported. The host's plugin API is `1.1.0`; a range that does not include it is rejected with `API_INCOMPATIBLE`. Plugins using `contributes.executionBackends`, `contributes.workflows`, `contributes.modes`, `contributes.languages`, `contributes.completions`, `contributes.languageServers`, `contributes.dashboards`, or `uiEntries[].when` should require `^1.1.0`.
 
 ### Icon
 
@@ -107,7 +107,7 @@ Only these 5 keys are allowed inside `runtime`. `runtime` is mandatory when: `co
 
 ## Contribution types
 
-`contributes` is an object whose allowed keys are **exactly these 24**; any other key is rejected with `UNSUPPORTED_CONTRIBUTION`. Writing `contributes` with all items empty is also invalid.
+`contributes` is an object whose allowed keys are **exactly these 25**; any other key is rejected with `UNSUPPORTED_CONTRIBUTION`. Writing `contributes` with all items empty is also invalid.
 
 | Key | Shape | Purpose | Needs runtime |
 | --- | --- | --- | --- |
@@ -115,6 +115,7 @@ Only these 5 keys are allowed inside `runtime`. `runtime` is mandatory when: `co
 | `skills` | array ≤ 64 | Skill Markdown | no |
 | `agents` | array ≤ 64 | Sub-agent definitions | no |
 | `workspaceTools` | array ≤ 64 | Page entries in the project tools drawer | no |
+| `modes` | array ≤ 16 | Plugin working modes shown in the "Plugin modes" group of the chat mode menu | no |
 | `uiEntries` | array ≤ 64 | Entries mounted into 14 host slots | only entries with a `handler` |
 | `dashboards` | array ≤ 2 | Custom panels above the chat input | yes |
 | `hooks` | array ≤ 64 | Lifecycle hooks | yes |
@@ -137,6 +138,47 @@ Only these 5 keys are allowed inside `runtime`. `runtime` is mandatory when: `co
 | `configPage` | string | Config page inside the plugin detail | no |
 
 Every `id` inside an array is a local ID: regex `^[A-Za-z][A-Za-z0-9_-]{0,63}$`, unique within its array (`DUPLICATE_ID`).
+
+### modes
+
+Each item declares a plugin-defined working mode. A mode adds no new permission semantics: at runtime permissions are still evaluated with the built-in mode mapped from `baseMode`; the plugin only defines the name, icon, prompt and tool filter. Like `configPage`, `modes` needs no `runtime`.
+
+```json
+{
+  "contributes": {
+    "modes": [
+      {
+        "id": "review",
+        "name": { "default": "Code Review", "zh-CN": "代码审查" },
+        "description": { "default": "Read-only review.", "zh-CN": "只读审查。" },
+        "icon": "shield",
+        "baseMode": "plan",
+        "prompt": "content/review.md",
+        "toolsAllow": ["readFile", "list", "search"],
+        "toolsDeny": ["writeFile", "Bash"]
+      }
+    ]
+  }
+}
+```
+
+| Field | Required | Notes |
+| --- | --- | --- |
+| `id` | yes | Local ID, unique within the plugin; the session key is `<pluginId>:<localId>` |
+| `name` | yes | Localized text, ≤ 80 characters |
+| `description` | no | Localized text, ≤ 600 characters, empty by default |
+| `icon` | no | Built-in icon short name matching `^[a-z][a-z0-9-]{0,31}$`, default `sliders` |
+| `baseMode` | no | `build`, `plan` or `expert`, default `build`; `auto` is rejected with `FIELD_INVALID` |
+| `prompt` | no | In-package `.md` relative path; the file must exist and not be blank. The body is injected into the system prompt after the role identity |
+| `toolsAllow` | no | Tool allowlist, array ≤ 64; empty (default) means no allowlist restriction. Each item matches `^[A-Za-z][A-Za-z0-9_.-]{0,63}$` |
+| `toolsDeny` | no | Tool denylist, array ≤ 64; when a tool is in both lists, deny wins |
+
+Runtime behavior:
+
+- Once the plugin is enabled, its modes appear in the "Plugin modes" group of the chat input mode menu. Selecting one stores the custom mode key on the session and permissions follow `baseMode`.
+- The effective tools are: the available tool set filtered by a non-empty `toolsAllow`, then `toolsDeny` removed. Custom modes always remove `planMode` so the session mode and custom mode cannot drift apart.
+- Disabling or uninstalling the plugin removes its modes immediately; if a session's stored key no longer resolves, the session falls back to its saved base permission mode.
+- A plugin config page can override manifest defaults by writing `data://modes.json` through the existing page bridge `aicode.fs.write`. The override file is `{ "modes": [ ... ] }` with the same fields as the table above, except `prompt` holds the prompt text inline. Up to 16 entries and at most 256 KiB; a missing or unparseable file falls back to manifest defaults, and invalid entries are skipped. The host re-reads the file when opening the mode menu or before sending a message, so saved changes take effect on the next turn.
 
 ### dashboards
 

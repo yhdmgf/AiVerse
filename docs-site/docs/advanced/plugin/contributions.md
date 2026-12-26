@@ -212,6 +212,40 @@ description: "AiVerse 文档「贡献与授权声明」：介绍插件清单中 
 
 生效方式：侧栏出现该来源的分组；旧版 `sessionSources` 通过 `ui.invoke` 调用上述 handler（最多 64 项），不把外部消息写入本地数据库。新版 `sessions` 贡献（最多 32 项、`readMessages` 必填、通过 `sessions.invoke` 调用，可与旧版共存）及两套协议的完整说明见[外部会话源协议](./session)。
 
+### 10. modes —— 自定义工作模式
+
+```json
+{
+  "modes": [
+    {
+      "id": "review",
+      "name": { "default": "Code Review", "zh-CN": "代码审查" },
+      "description": { "default": "Read-only review.", "zh-CN": "只读审查。" },
+      "icon": "shield",
+      "baseMode": "plan",
+      "prompt": "content/review.md",
+      "toolsAllow": ["readFile", "list", "search"],
+      "toolsDeny": ["writeFile", "Bash"]
+    }
+  ]
+}
+```
+
+| 字段 | 必填 | 说明 |
+| --- | --- | --- |
+| `id` | 是 | 局部 ID，同一插件内唯一 |
+| `name` | 是 | 本地化文本，≤ 80 |
+| `description` | 否 | 本地化文本，≤ 600，默认空串 |
+| `icon` | 否 | 内置图标短标签，正则 `^[a-z][a-z0-9-]{0,31}$`，默认 `sliders` |
+| `baseMode` | 否 | `build` / `plan` / `expert`，默认 `build`；传 `auto` 以 `FIELD_INVALID` 拒绝 |
+| `prompt` | 否 | 包内 `.md` 相对路径，文件正文不能为空；在角色身份之后注入系统提示词 |
+| `toolsAllow` | 否 | 工具白名单，≤ 64 项，留空不限制 |
+| `toolsDeny` | 否 | 工具黑名单，≤ 64 项，优先级高于白名单 |
+
+生效方式：插件启用后，每个模式以 `<插件ID>:<局部ID>` 为键出现在聊天输入框的模式菜单「插件模式」分组。选中后会话记录这个键，权限仍由 `baseMode` 对应的内置模式判定；实际工具按白名单/黑名单过滤，且自定义模式始终排除 `planMode`。插件停用或卸载后模式立即移除，会话找不到键时回退到保存的基础模式。不需要 `runtime`。
+
+配置页可用现有页面桥写 `data://modes.json` 覆盖清单默认值：结构与 `modes` 数组相同，但 `prompt` 直接放正文，文件不超过 256 KiB、最多 16 项；文件损坏回退清单声明，宿主在打开模式菜单或发消息前重新读取。完整字段见 [plugin.json 清单参考](./manifest#modes)。
+
 ## 五个授权型声明
 
 `shizuku`、`ssh`、`backup`、`modelAccess` 都是 `{ "purpose": "..." }`（1～200 字符），`overlay` 多一个 `surfaces` 数组。它们会出现在安装预览与插件详情的授权界面，声明本身不授予任何能力；其中 `shizuku`、`ssh`、`backup` 需使用者单独开启，`overlay` 在 App 有系统悬浮窗权限时首次创建自动授予插件级授权，`modelAccess` 声明即生效。
@@ -252,7 +286,7 @@ description: "AiVerse 文档「贡献与授权声明」：介绍插件清单中 
 
 `surfaces` 至少 1 个、最多 3 个。声明只定义默认外观；真正显示由进程调用 `host.overlay.create`（或页面 `aicode.overlay.create`）。浮层页面用 `aicode.overlay.postMessage` 发给进程（进程收到 `overlay.message` handler，`args` 为 `{overlayId, payload}`），进程用 `host.overlay.postMessage` 回传，页面用 `aicode.overlay.onMessage` 接收。可见性策略 `setVisibilityPolicy` 取 `foreground` / `background` / `always`。
 
-### 10. themes —— 插件主题包
+### 11. themes —— 插件主题包
 
 ```json
 {
