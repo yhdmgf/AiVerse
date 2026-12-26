@@ -321,16 +321,18 @@ description: "AiVerse 文档「贡献与授权声明」：介绍插件清单中 
 | `chatInputShadow` | 阴影 dp | 0–40 | 聊天输入框阴影强度；声明后覆盖宿主原阴影，填 `0` 即无阴影 |
 | `bubbleUserColor` | 颜色 | 令牌名 / 十六进制 | 使用者气泡底色 |
 | `bubbleUserTextColor` | 颜色 | 同上 | 使用者气泡文字色 |
+| `userBubbleStyle` | 气泡样式 | 9 个样式 id | 使用者消息气泡样式，如 `comic` |
+| `assistantBubbleStyle` | 气泡样式 | 同上 | AI 回复气泡样式，如 `no_bubble` |
 | `topBarColor` | 颜色 | 同上 | 聊天顶栏底色 |
 | `topBarTextColor` | 颜色 | 同上 | 聊天顶栏标题色 |
 | `drawerColor` | 颜色 | 同上 | 侧栏底色 |
 | `drawerTextColor` | 颜色 | 同上 | 侧栏条目文字色 |
 | `iconColor` | 颜色 | 同上 | 图标颜色 |
 
-数值字段只接受整数（不能是字符串），越界或类型不对使整个清单无效。颜色接受 16 个语义令牌名之一（`primary`、`onPrimary`、`secondary`、`tertiary`、`surface`、`surfaceVariant`、`background`、`onSurface`、`onSurfaceVariant`、`outline`、`error`、`success`、`warning`、`info`、`cardSurface`、`pageBackground`）或 `#RRGGBB` / `#AARRGGBB`；令牌名跟随亮暗主题自动变化。
+数值字段只接受整数（不能是字符串），越界或类型不对使整个清单无效。颜色接受 16 个语义令牌名之一（`primary`、`onPrimary`、`secondary`、`tertiary`、`surface`、`surfaceVariant`、`background`、`onSurface`、`onSurfaceVariant`、`outline`、`error`、`success`、`warning`、`info`、`cardSurface`、`pageBackground`）或 `#RRGGBB` / `#AARRGGBB`；令牌名跟随亮暗主题自动变化。气泡样式（`userBubbleStyle` / `assistantBubbleStyle`）接受与 App「聊天气泡」设置相同的 9 个样式 id：`no_bubble`、`classic_outline`、`soft_shadow`、`minimal_white`、`dark_mode`、`comic`、`fresh_green`、`heartbeat`、`original`，非法 id 使整个清单无效。
 
 ```json
-{ "styleTokens": { "bubbleRadius": 22, "bubbleUserColor": "cardSurface", "userBubbleOpacity": 85, "topBarOpacity": 90 } }
+{ "styleTokens": { "bubbleRadius": 22, "bubbleUserColor": "cardSurface", "userBubbleOpacity": 85, "topBarOpacity": 90, "userBubbleStyle": "comic", "assistantBubbleStyle": "soft_shadow" } }
 ```
 
 ### style.* —— 运行时外观令牌（**1.0.8 起**）
@@ -343,7 +345,7 @@ description: "AiVerse 文档「贡献与授权声明」：介绍插件清单中 
 | `aicode.style.setTokens(tokens)` | 写入覆盖值，立刻生效并落盘 |
 | `aicode.style.clearTokens()` | 清除覆盖值，回到只用清单声明 |
 
-字段名与取值范围和 `styleTokens` 完全一致：6 个圆角 0–48、5 个透明度 10–100、`chatInputMinHeight` 0–160、`chatInputShadow` 0–40、7 个颜色（语义令牌名或 `#RRGGBB` / `#AARRGGBB`）。生效优先级是**覆盖值 > 清单声明 > 使用者设置 > 默认值**，按字段合并：只写 `{ "cardRadius": 24 }` 时，其余字段继续用清单里的值。
+字段名与取值范围和 `styleTokens` 完全一致：6 个圆角 0–48、5 个透明度 10–100、`chatInputMinHeight` 0–160、`chatInputShadow` 0–40、7 个颜色（语义令牌名或 `#RRGGBB` / `#AARRGGBB`）、2 个气泡样式（9 个样式 id 之一）。生效优先级是**覆盖值 > 清单声明 > 使用者设置 > 默认值**，按字段合并：只写 `{ "cardRadius": 24 }` 时，其余字段继续用清单里的值。
 
 - 覆盖值落盘在插件自己的数据目录 `data://appearance.json`，停用插件立刻恢复原样，卸载时随数据目录一起清掉。
 - 不需要额外授权：它只能改宿主组件「长什么样」，碰不到数据、布局与功能。
