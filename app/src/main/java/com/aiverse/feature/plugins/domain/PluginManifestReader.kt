@@ -51,7 +51,7 @@ internal class PluginManifestReader(internal val hostApi: SemVer) {
                 "skills", "agents", "languages", "completions", "languageServers", "workspaceTools",
                 "uiEntries", "dashboards", "tools", "hooks", "mcp", "executionBackends", "workflows", "sessions",
                 "sessionSources", "shizuku", "overlay", "backup", "modelAccess", "providers",
-                "styleTokens"
+                "modes", "styleTokens"
             ).forEach { key ->
                 if (rawContributes.containsKey(key)) {
                     err(PluginErrorCode.UNSUPPORTED_CONTRIBUTION, "contributes.$key")
@@ -91,6 +91,7 @@ internal class PluginManifestReader(internal val hostApi: SemVer) {
                 workspaceTools = contributes.workspaceTools,
                 uiEntries = contributes.uiEntries,
                 dashboards = contributes.dashboards,
+                modes = contributes.modes,
                 runtime = runtime,
                 tools = contributes.tools,
                 hooks = contributes.hooks,
@@ -143,6 +144,7 @@ internal class PluginManifestReader(internal val hostApi: SemVer) {
         val workspaceTools: List<PluginWorkspaceToolRef>,
         val uiEntries: List<PluginUiEntryRef>,
         val dashboards: List<PluginDashboardRef>,
+        val modes: List<PluginModeRef>,
         val tools: List<PluginToolRef>,
         val hooks: List<PluginHookRef>,
         val mcp: List<PluginMcpRef>,
@@ -173,6 +175,7 @@ internal class PluginManifestReader(internal val hostApi: SemVer) {
             workspaceTools = emptyList(),
             uiEntries = emptyList(),
             dashboards = emptyList(),
+            modes = emptyList(),
             tools = emptyList(),
             hooks = emptyList(),
             mcp = emptyList(),
@@ -200,7 +203,7 @@ internal class PluginManifestReader(internal val hostApi: SemVer) {
                 it != "tools" && it != "hooks" && it != "mcp" &&
                 it != "sessionSources" && it != "sessions" && it != "themes" && it != "executionBackends" && it != "workflows" && it != "shizuku" && it != "ssh" && it != "overlay" && it != "backup" &&
                 it != "modelAccess" && it != "providers" && it != "configPage" && it != "styleTokens" && it != "languages" &&
-                it != "completions" && it != "languageServers"
+                it != "completions" && it != "languageServers" && it != "modes"
         }.forEach {
             err(PluginErrorCode.UNSUPPORTED_CONTRIBUTION, it)
             ok = false
@@ -211,6 +214,8 @@ internal class PluginManifestReader(internal val hostApi: SemVer) {
         val uiEntries = readUiEntries(contributes["uiEntries"], "contributes.uiEntries")
             ?: run { ok = false; emptyList() }
         val dashboards = readDashboards(contributes["dashboards"], "contributes.dashboards")
+            ?: run { ok = false; emptyList() }
+        val modes = readModes(contributes["modes"], "contributes.modes")
             ?: run { ok = false; emptyList() }
         val tools = readTools(contributes["tools"], "contributes.tools") ?: run { ok = false; emptyList() }
         val hooks = readHooks(contributes["hooks"], "contributes.hooks") ?: run { ok = false; emptyList() }
@@ -282,7 +287,7 @@ internal class PluginManifestReader(internal val hostApi: SemVer) {
                 null
             }
         if (ok && skills.isEmpty() && agents.isEmpty() && workspaceTools.isEmpty() && uiEntries.isEmpty() && dashboards.isEmpty() &&
-            tools.isEmpty() && hooks.isEmpty() && mcp.isEmpty() && sessionSources.isEmpty() && sessions.isEmpty() && themes.isEmpty() && executionBackends.isEmpty() && workflows.isEmpty() &&
+            modes.isEmpty() && tools.isEmpty() && hooks.isEmpty() && mcp.isEmpty() && sessionSources.isEmpty() && sessions.isEmpty() && themes.isEmpty() && executionBackends.isEmpty() && workflows.isEmpty() &&
             shizuku == null && ssh == null && overlay == null && backup == null && modelAccess == null &&
             providers.isEmpty() &&
             configPage == null && styleTokens == null && languages.isEmpty() && completions.isEmpty() &&
@@ -292,7 +297,7 @@ internal class PluginManifestReader(internal val hostApi: SemVer) {
             ok = false
         }
         return if (ok) Contributes(
-            skills, agents, workspaceTools, uiEntries, dashboards, tools, hooks, mcp, sessionSources,
+            skills, agents, workspaceTools, uiEntries, dashboards, modes, tools, hooks, mcp, sessionSources,
             executionBackends, workflows, sessions, themes,
             shizuku, ssh, overlay, backup, modelAccess, providers, configPage, styleTokens, languages,
             completions, languageServers

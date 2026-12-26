@@ -53,6 +53,21 @@ data class PluginSkill(val localId: String, val skill: Skill)
 
 data class PluginAgent(val localId: String, val definition: AgentDefinition)
 
+/** 已加载的插件工作模式：提示词正文已从包内文件读入；工具过滤在运行期生效。 */
+data class PluginMode(
+    val pluginId: String,
+    val localId: String,
+    val name: LocalizedText,
+    val description: LocalizedText,
+    val icon: String,
+    val baseMode: String,
+    val prompt: String,
+    val toolsAllow: List<String>,
+    val toolsDeny: List<String>
+) {
+    val key: String get() = pluginContributionName(pluginId, localId)
+}
+
 data class PluginWorkspaceTool(
     val pluginId: String,
     val localId: String,
@@ -379,6 +394,7 @@ data class PluginContent(
     val workspaceTools: List<PluginWorkspaceTool> = emptyList(),
     val uiEntries: List<PluginUiEntry> = emptyList(),
     val dashboards: List<PluginDashboard> = emptyList(),
+    val modes: List<PluginMode> = emptyList(),
     val runtime: PluginRuntime? = null,
     val tools: List<PluginTool> = emptyList(),
     val hooks: List<PluginHook> = emptyList(),
@@ -461,6 +477,29 @@ object PluginContentLoader {
             }
         } else {
             emptyList()
+        }
+        val modes = manifest.modes.mapNotNull { ref ->
+            val promptPath = ref.prompt
+            val prompt = promptPath?.let { path ->
+                readFileText(dir, path, MAX_CONTENT_BYTES, errors)
+            } ?: ""
+            if (promptPath != null && prompt.isBlank()) {
+                // 文件缺失/过大已由 readFileText 记录；空文件也视为无效提示词，避免静默丢失模式意图。
+                errors += PluginError(PluginErrorCode.CONTENT_INVALID, promptPath)
+                null
+            } else {
+                PluginMode(
+                    pluginId = pluginId,
+                    localId = ref.id,
+                    name = ref.name,
+                    description = ref.description,
+                    icon = ref.icon,
+                    baseMode = ref.baseMode,
+                    prompt = prompt,
+                    toolsAllow = ref.toolsAllow,
+                    toolsDeny = ref.toolsDeny
+                )
+            }
         }
         val tools = manifest.tools.mapNotNull { loadTool(dir, pluginId, it, runtime, errors) }
         val hooks = manifest.hooks.mapNotNull { loadHook(pluginId, it, runtime) }
@@ -616,6 +655,7 @@ object PluginContentLoader {
                     workspaceTools = workspaceTools,
                     uiEntries = uiEntries,
                     dashboards = dashboards,
+                    modes = modes,
                     runtime = runtime,
                     tools = tools,
                     hooks = hooks,

@@ -110,7 +110,11 @@ data class AgentContext(
      */
     val roleIdentity: String? = null,
     /** 会话绑定的插件工作流持久化状态（JSON 文本）；null 表示无状态。 */
-    val workflowState: String? = null
+    val workflowState: String? = null,
+    /** 当前会话选中的插件自定义模式提示词；null 表示内置模式。 */
+    val customModePrompt: String? = null,
+    /** 当前自定义模式显示名，仅用于系统提示词标题。 */
+    val customModeName: String? = null
 ) {
     /**
      * 工具授权判定用的有效模式：goal 自主循环激活期间按 AUTO 放行（保留灾难性安全防护），

@@ -284,6 +284,8 @@
     <string name="chat_message_jumper_previous">Previous</string>
     <string name="chat_message_jumper_next">Next</string>
     <string name="chat_message_jumper_bottom">Scroll to bottom</string>
+    <string name="mode_plugin_section">Plugin modes</string>
+    <string name="mode_switch_custom">Switched to %1$s mode</string>
     <string name="mode_build">Build</string>
     <string name="mode_plan">Plan</string>
     <string name="mode_auto">Auto</string>

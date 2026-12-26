@@ -46,6 +46,7 @@ import com.aiverse.feature.agent.domain.session.SessionUseCase
 import com.aiverse.feature.agent.domain.tool.ToolPermissionManager
 import com.aiverse.feature.agent.domain.permission.PermissionRulesRepository
 import com.aiverse.feature.agent.domain.tool.ToolRegistry
+import com.aiverse.feature.plugins.data.PluginModeStore
 import com.aiverse.feature.agent.domain.tool.mode.PlanApprovalManager
 import com.aiverse.feature.agent.domain.tool.question.AskUserQuestionManager
 import com.aiverse.feature.agent.domain.workflow.AgentEvent
@@ -160,6 +161,7 @@ class AgentRunManager @Inject constructor(
     internal val subAgentEventBus: SubAgentEventBus,
     internal val agentNotificationCenter: AgentNotificationCenter,
     internal val agentDefinitionRepository: AgentDefinitionRepository,
+    internal val pluginModeStore: PluginModeStore,
     internal val roleDao: RoleDao,
     internal val workspaceRepository: WorkspaceRepository,
     internal val backendRegistry: ExecutionBackendRegistry,
