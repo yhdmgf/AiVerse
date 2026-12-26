@@ -81,7 +81,7 @@ Installed content
 
 General development
 
-Base tools + Node.js + Python 3 + PHP
+Base tools + Node.js + npm + pnpm + Python 3 + PHP
 
 Python development
 
