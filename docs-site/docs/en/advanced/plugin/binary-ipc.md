@@ -52,6 +52,10 @@ Return value determines transport:
 - Important: on the binary path the host consumes only stream event chunks and ignores `STREAM_END.meta.result`. Async generators must therefore explicitly `yield { type: "turn.completed", workflowState: ... }` or another terminal event instead of relying on `return`.
 - If a stream breaks or times out with `PLUGIN_IPC_UNAVAILABLE`, `PLUGIN_IPC_NOT_CONNECTED`, or `PLUGIN_IPC_CLOSED`, the host automatically falls back to the event-bus path. See [Workflows](/en/advanced/plugin/workflows).
 
+## Host-side new invocation methods (source-internal)
+
+`PluginRuntimeManager` adds: `invokeBinary(pluginId, version, runtime, handler, args, payload, method="backend.invoke", timeoutMs=120_000)`, `uploadBinary(...)` (default 120 seconds), `openBinaryStream(...)` (default 120 seconds), and `invokeWorkflow(...)` / `openWorkflowStream(...)` (30 minutes). These call plugin handlers by `method` + `params.handler`; the SDK allows seven methods: `tool.invoke`, `hook.invoke`, `ui.invoke`, `dashboard.invoke`, `backend.invoke`, `workflow.invoke`, and `sessions.invoke`.
+
 ## SDK helpers and environment
 
 - `createEventCoalescer({windowMs?, send, merge?})` returns a `CoalescedEventSender` with a default 16 ms window, merging consecutive events with the same key (`push(name, payload, keyOrOptions?)`, `flush(key?)`, `dispose()`); events carrying `rawPayload` are not merged.
