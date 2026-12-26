@@ -53,8 +53,9 @@ import com.aiverse.core.theme.semanticColors
  * 内容接近全屏高度且有可滚动区域时，快速上滑 fling 到内容边界，未消费的向上速度会传给
  * sheet 的拖拽状态，导致 sheet 反复「向下拖动再弹回」振荡。
  *
- * 挂到可滚动内容外层：sheet 已完全展开时吞掉惯性动画每帧的剩余竖向位移与向上的剩余速度，
- * 避免驱动 sheet 的 AnchoredDraggableState；仅在子滚动消费后拦截，保留内容惯性和手指拖动。
+ * 挂到可滚动内容外层：sheet 已完全展开时只吞掉惯性动画每帧的向上剩余位移与向上的剩余速度，
+ * 避免驱动 sheet 的 AnchoredDraggableState；向下滑动的剩余位移必须放行，否则从全屏向下滑时
+ * 惯性会被拦掉、sheet 只能回弹到 Expanded，表现为反复抽搐而无法收起。
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -67,9 +68,10 @@ fun rememberSheetFlingFix(sheetState: SheetState): NestedScrollConnection =
                 source: NestedScrollSource
             ): Offset =
                 if (source == NestedScrollSource.SideEffect &&
+                    available.y > 0f &&
                     (sheetState.currentValue == SheetValue.Expanded || sheetState.targetValue == SheetValue.Expanded)
                 ) {
-                    // 惯性每帧的剩余位移也会驱动底栏；只拦截结束速度无法阻止边界处的往返振荡。
+                    // 惯性每帧的剩余向上位移也会驱动底栏；只拦截结束速度无法阻止边界处的往返振荡。
                     Offset(0f, available.y)
                 } else {
                     Offset.Zero
