@@ -286,6 +286,8 @@
     <string name="chat_message_jumper_previous">上一条</string>
     <string name="chat_message_jumper_next">下一条</string>
     <string name="chat_message_jumper_bottom">滚到最下方</string>
+    <string name="mode_plugin_section">插件模式</string>
+    <string name="mode_switch_custom">已切换到 %1$s 模式</string>
     <string name="mode_build">构建</string>
     <string name="mode_plan">计划</string>
     <string name="mode_auto">自动</string>

@@ -250,7 +250,11 @@ import javax.inject.Singleton
 
             val sessionEntity = sessionUseCase.getSessionById(sessionId)
             val sessionDomain = sessionEntity?.toDomain()
-            val mode = sessionDomain?.mode ?: AgentMode.BUILD
+            val customMode = withContext(Dispatchers.IO) {
+                if (sessionDomain?.customModeId != null) pluginModeStore.refreshNow()
+                pluginModeStore.modeFor(sessionDomain?.customModeId)
+            }
+            val mode = customMode?.baseMode ?: sessionDomain?.mode ?: AgentMode.BUILD
             val agentDefinition = withContext(Dispatchers.IO) {
                 sessionEntity?.takeIf { it.parentId != null }
                     ?.subagentType
@@ -293,7 +297,9 @@ import javax.inject.Singleton
                 serviceTier = sessionDomain?.serviceTier?.wireValue,
                 agentDefinition = agentDefinition,
                 roleIdentity = roleIdentity,
-                workflowState = sessionDomain?.workflowState
+                workflowState = sessionDomain?.workflowState,
+                customModePrompt = customMode?.prompt,
+                customModeName = customMode?.displayName(java.util.Locale.getDefault().toLanguageTag())
             )
 
             val allTools = toolRegistry.getAvailableTools()
@@ -313,7 +319,19 @@ import javax.inject.Singleton
             }.let { list ->
                 if (goalActive) list.filterNot { it.name == "planMode" }
                 else list.filterNot { it.name == "goalStatus" }
-            }.filterNot { it.name in disabledWholeTools }
+            }.filterNot { it.name in disabledWholeTools }.let { list ->
+                val custom = customMode
+                if (custom == null) {
+                    list
+                } else {
+                    list.filter { tool ->
+                        // 自定义模式不允许通过 planMode 改写会话模式，避免 customModeId 与基础模式脱节。
+                        tool.name != "planMode" &&
+                            (custom.toolsAllow.isEmpty() || tool.name in custom.toolsAllow) &&
+                            tool.name !in custom.toolsDeny
+                    }
+                }
+            }
 
             var currentAssistantMessageId: String? = null
             var currentReasoningStart: Long? = null

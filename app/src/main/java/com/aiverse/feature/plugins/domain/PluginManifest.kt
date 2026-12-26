@@ -161,6 +161,30 @@ data class PluginDashboardRef(
 )
 
 /**
+ * `contributes.modes` 声明的工作模式。模式本身只提供提示词与工具过滤，权限语义仍由 [baseMode]
+ * 对应的内置模式决定，插件不能绕过 PLAN 只读或危险操作确认。
+ */
+object PluginModeBaseModes {
+    const val BUILD = "build"
+    const val PLAN = "plan"
+    const val EXPERT = "expert"
+
+    val ALL = setOf(BUILD, PLAN, EXPERT)
+}
+
+data class PluginModeRef(
+    val id: String,
+    val name: LocalizedText,
+    val description: LocalizedText = LocalizedText.single(""),
+    val icon: String = "sliders",
+    val baseMode: String = PluginModeBaseModes.BUILD,
+    /** 包内自定义模式提示词 Markdown 相对路径；null 表示只做工具过滤与基础模式设置。 */
+    val prompt: String? = null,
+    val toolsAllow: List<String> = emptyList(),
+    val toolsDeny: List<String> = emptyList()
+)
+
+/**
  * hook 的三种模式：`observe` 只观察并返回日志；`transform` 等待宿主应用结构化变更；
  * `review` 只在宿主 ASK 分支做代审核决定。
  */
@@ -449,6 +473,7 @@ data class PluginManifest(
     val workspaceTools: List<PluginWorkspaceToolRef> = emptyList(),
     val uiEntries: List<PluginUiEntryRef> = emptyList(),
     val dashboards: List<PluginDashboardRef> = emptyList(),
+    val modes: List<PluginModeRef> = emptyList(),
     val runtime: PluginRuntimeRef? = null,
     val tools: List<PluginToolRef> = emptyList(),
     val hooks: List<PluginHookRef> = emptyList(),
@@ -474,7 +499,7 @@ data class PluginManifest(
 ) {
     /** 清单声明的贡献总数。 */
     val contributionCount: Int
-        get() = skills.size + agents.size + workspaceTools.size + uiEntries.size + dashboards.size +
+        get() = skills.size + agents.size + workspaceTools.size + uiEntries.size + dashboards.size + modes.size +
             tools.size + hooks.size + mcp.size + sessionSources.size + executionBackends.size + workflows.size + sessions.size + themes.size + (if (shizuku != null) 1 else 0) + (if (ssh != null) 1 else 0) +
             (if (overlay != null) 1 + overlay.surfaces.size else 0) + (if (backup != null) 1 else 0) +
             (if (modelAccess != null) 1 else 0) + (if (configPage != null) 1 else 0) +

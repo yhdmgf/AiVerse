@@ -1,5 +1,6 @@
 package com.aiverse.feature.agent.presentation
 
+import com.aiverse.feature.agent.domain.mode.CustomMode
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
@@ -587,8 +588,11 @@ import com.aiverse.feature.agent.presentation.run.updateQueuedRequest
         }
         val sid = _currentSessionId.value ?: return
         viewModelScope.launch {
-            val previous = sessionUseCase.getSessionById(sid)?.mode
+            val session = sessionUseCase.getSessionById(sid)
+            val previous = session?.mode
                 ?.let { runCatching { AgentMode.valueOf(it) }.getOrNull() } ?: AgentMode.BUILD
+            // 自定义模式的基础模式可能恰好等于用户点选的内置模式，这时仍要清掉 customModeId 才算真正切回内置模式。
+            if (previous == mode && session?.customModeId == null) return@launch
             sessionUseCase.updateMode(sid, mode.name)
             chatObservationEvents.modeChanged(sid, previous.name, mode.name, source = "user")
             // 只有用户在工具栏的主动切换才计入「上次选择」；AI 经 planMode 进出 PLAN 与 goal 强切 BUILD 都不算。
@@ -605,6 +609,32 @@ import com.aiverse.feature.agent.presentation.run.updateQueuedRequest
                         title = mode.name,
                         outcome = NotificationOutcome.COMPLETED,
                         newMode = mode
+                    )
+                )
+            }
+        }
+    }
+
+    internal fun AIAgentViewModel.setSessionCustomMode(mode: CustomMode) {
+        // 插件会话只支持宿主基础模式；自定义模式作用于本地会话。
+        if (_activePluginSession.value != null) return
+        val sid = _currentSessionId.value ?: return
+        viewModelScope.launch {
+            val session = sessionUseCase.getSessionById(sid) ?: return@launch
+            val previous = session.mode.let { runCatching { AgentMode.valueOf(it) }.getOrNull() } ?: AgentMode.BUILD
+            if (previous == mode.baseMode && session.customModeId == mode.key) return@launch
+            sessionUseCase.updateCustomMode(sid, mode.key, mode.baseMode)
+            chatObservationEvents.modeChanged(sid, previous.name, mode.baseMode.name, source = "user")
+            generalSettingsRepository.rememberUserMode(mode.baseMode)
+            if (agentRunManager.isSessionRunning(sid)) {
+                agentNotificationCenter.enqueue(
+                    sid,
+                    PendingNotification(
+                        kind = AgentNotificationKind.MODE_CHANGE,
+                        sourceId = "user",
+                        title = mode.key,
+                        outcome = NotificationOutcome.COMPLETED,
+                        newMode = mode.baseMode
                     )
                 )
             }

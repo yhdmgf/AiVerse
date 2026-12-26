@@ -487,6 +487,8 @@ fun AIChatPanel(
     val currentWorkspace = workspaceViewModel?.current?.collectAsStateWithLifecycle()?.value
     val projectRoot = currentWorkspace?.path ?: ""
     val currentMode by viewModel.currentSessionMode.collectAsStateWithLifecycle()
+    val currentCustomMode by viewModel.currentCustomMode.collectAsStateWithLifecycle()
+    val customModes by viewModel.customModes.collectAsStateWithLifecycle()
     val workflows by viewModel.workflows.collectAsStateWithLifecycle()
     val currentWorkflowId by viewModel.currentSessionWorkflowId.collectAsStateWithLifecycle()
     val currentGoal by viewModel.currentSessionGoal.collectAsStateWithLifecycle()
@@ -2575,6 +2577,10 @@ fun AIChatPanel(
                 onNavigateToBrowser = onNavigateToBrowser,
                 currentMode = currentMode,
                 onToggleMode = { viewModel.setSessionMode(it) },
+                currentCustomMode = currentCustomMode,
+                customModes = customModes,
+                onToggleCustomMode = { viewModel.setSessionCustomMode(it) },
+                onRefreshCustomModes = { viewModel.refreshCustomModes() },
                 connectionState = connectionState?.takeIf { showRemoteStatus },
                 showMenuButton = showMenuButton,
                 terminalActive = terminalActive,
@@ -2699,6 +2705,10 @@ fun AIChatPanel(
                 },
                 currentMode = currentMode,
                 onToggleMode = { viewModel.setSessionMode(it) },
+                currentCustomMode = currentCustomMode,
+                customModes = customModes,
+                onToggleCustomMode = { viewModel.setSessionCustomMode(it) },
+                onRefreshCustomModes = { viewModel.refreshCustomModes() },
                 currentGoal = currentGoal,
                 onSetGoalPaused = { viewModel.setGoalPaused(it) },
                 onClearGoal = { viewModel.clearGoal() },

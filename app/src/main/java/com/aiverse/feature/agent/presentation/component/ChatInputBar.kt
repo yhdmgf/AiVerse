@@ -32,6 +32,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import com.aiverse.feature.agent.domain.mode.CustomMode
+import com.aiverse.feature.plugins.presentation.resolvePluginBuiltinIcon
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.outlined.ContentPaste
@@ -169,6 +171,10 @@ internal fun ChatInputBar(
     onSelectModel: (String, String) -> Unit,
     currentMode: AgentMode,
     onToggleMode: (AgentMode) -> Unit,
+    currentCustomMode: CustomMode? = null,
+    customModes: List<CustomMode> = emptyList(),
+    onToggleCustomMode: (CustomMode) -> Unit = {},
+    onRefreshCustomModes: () -> Unit = {},
     currentGoal: SessionGoalUi? = null,
     onSetGoalPaused: (Boolean) -> Unit = {},
     onClearGoal: () -> Unit = {},
@@ -830,14 +836,16 @@ internal fun ChatInputBar(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         // 模式名纯文字：底色容器已去掉，只保留文字色（AUTO 保留 error 安全语义）。
-                        val modeTextColor = when (currentMode) {
+                        val modeContext = LocalContext.current
+                        val modeLanguageTag = modeContext.resources.configuration.locales[0].toLanguageTag()
+                        val effectiveBaseMode = currentCustomMode?.baseMode ?: currentMode
+                        val modeTextColor = when (effectiveBaseMode) {
                             AgentMode.AUTO -> MaterialTheme.colorScheme.error
                             AgentMode.BUILD,
                             AgentMode.PLAN,
                             AgentMode.EXPERT -> MaterialTheme.colorScheme.onSurface
                         }
-                        val modeContext = LocalContext.current
-                        // 模式选择菜单：点击按钮向上展开四个选项（自动/构建/计划/专家），选后才切换，不再循环切换。
+                        // 模式选择菜单：点击按钮向上展开内置模式与插件自定义模式，选后才切换，不再循环切换。
                         var modeMenuExpanded by remember { mutableStateOf(false) }
                         Box(
                             modifier = Modifier.padding(start = Spacing.sm)
@@ -845,14 +853,19 @@ internal fun ChatInputBar(
                             // 点击高亮裁剪进按钮圆角，不再方块溢出容器。
                             // 高度收到 32dp 与右侧图标齐平；横向内距左右对称，左侧外边距 8dp 补偿后文字仍对齐正文 24dp 口径。
                             PressableSurface(
-                                onClick = { modeMenuExpanded = !modeMenuExpanded },
+                                onClick = {
+                                    // 插件配置页写 data://modes.json 后不会通知宿主，每次展开前重读一次。
+                                    onRefreshCustomModes()
+                                    modeMenuExpanded = !modeMenuExpanded
+                                },
                                 shape = RoundedCornerShape(Radius.xs),
                                 contentPadding = PaddingValues(start = Spacing.sm, end = Spacing.sm, top = 0.dp, bottom = 0.dp),
                                 // 与右侧 32dp 快捷图标齐平。
                                 modifier = Modifier.height(densityTokens.scale(32))
                             ) {
                                 Text(
-                                    text = stringResource(currentMode.labelRes),
+                                    text = currentCustomMode?.displayName(modeLanguageTag)
+                                        ?: stringResource(currentMode.labelRes),
                                     style = MaterialTheme.typography.labelLarge.copy(
                                         color = modeTextColor
                                     )
@@ -874,6 +887,8 @@ internal fun ChatInputBar(
                                         Column(
                                             modifier = Modifier
                                                 .width(IntrinsicSize.Min)
+                                                .heightIn(max = 360.dp)
+                                                .verticalScroll(rememberScrollState())
                                                 .padding(vertical = 4.dp)
                                         ) {
                                             // 菜单顺序：自动 / 构建 / 计划 / 专家
@@ -883,13 +898,13 @@ internal fun ChatInputBar(
                                                 AgentMode.PLAN,
                                                 AgentMode.EXPERT
                                             ).forEach { m ->
-                                                val selected = m == currentMode
+                                                val selected = currentCustomMode == null && m == currentMode
                                                 Row(
                                                     modifier = Modifier
                                                         .fillMaxWidth()
                                                         .clickable {
                                                             modeMenuExpanded = false
-                                                            if (m != currentMode) {
+                                                            if (currentCustomMode != null || m != currentMode) {
                                                                 onToggleMode(m)
                                                                 // 切换后提示当前模式状态，避免用户不知道切到了什么。
                                                                 Toast.makeText(
@@ -922,6 +937,70 @@ internal fun ChatInputBar(
                                                             tint = MaterialTheme.colorScheme.onSecondaryContainer,
                                                             modifier = Modifier.size(14.dp)
                                                         )
+                                                    }
+                                                }
+                                            }
+                                            if (customModes.isNotEmpty()) {
+                                                Text(
+                                                    text = stringResource(R.string.mode_plugin_section),
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                                )
+                                                customModes.forEach { custom ->
+                                                    val selected = currentCustomMode?.key == custom.key
+                                                    Row(
+                                                        modifier = Modifier
+                                                            .fillMaxWidth()
+                                                            .clickable {
+                                                                modeMenuExpanded = false
+                                                                if (!selected) {
+                                                                    onToggleCustomMode(custom)
+                                                                    Toast.makeText(
+                                                                        modeContext,
+                                                                        modeContext.getString(
+                                                                            R.string.mode_switch_custom,
+                                                                            custom.displayName(modeLanguageTag)
+                                                                        ),
+                                                                        Toast.LENGTH_SHORT
+                                                                    ).show()
+                                                                }
+                                                            }
+                                                            .background(
+                                                                if (selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent
+                                                            )
+                                                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                                                        verticalAlignment = Alignment.CenterVertically
+                                                    ) {
+                                                        Icon(
+                                                            imageVector = resolvePluginBuiltinIcon(custom.icon),
+                                                            contentDescription = null,
+                                                            tint = if (selected) {
+                                                                MaterialTheme.colorScheme.onSecondaryContainer
+                                                            } else {
+                                                                MaterialTheme.colorScheme.onSurfaceVariant
+                                                            },
+                                                            modifier = Modifier.size(14.dp)
+                                                        )
+                                                        Spacer(Modifier.width(Spacing.xs))
+                                                        Text(
+                                                            text = custom.displayName(modeLanguageTag),
+                                                            style = MaterialTheme.typography.labelMedium,
+                                                            color = if (selected) {
+                                                                MaterialTheme.colorScheme.onSecondaryContainer
+                                                            } else {
+                                                                MaterialTheme.colorScheme.onSurface
+                                                            }
+                                                        )
+                                                        if (selected) {
+                                                            Spacer(Modifier.width(Spacing.xs))
+                                                            Icon(
+                                                                FeatherIcons.Check,
+                                                                contentDescription = null,
+                                                                tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                                                                modifier = Modifier.size(14.dp)
+                                                            )
+                                                        }
                                                     }
                                                 }
                                             }

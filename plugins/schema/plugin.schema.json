@@ -255,6 +255,26 @@
           },
           "description": "聊天输入框上方的自定义面板：handler 经 dashboard.invoke 返回 Adaptive Card，按钮可回调同一 handler；需要 runtime。"
         },
+        "modes": {
+          "type": "array",
+          "maxItems": 16,
+          "description": "插件自定义的工作模式：在聊天模式菜单的「插件模式」分组中显示；运行期注入提示词，基础权限模式只能是 build / plan / expert（拒绝 auto），工具过滤始终排除 planMode。",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "name"],
+            "properties": {
+              "id": { "$ref": "#/$defs/localId" },
+              "name": { "$ref": "#/$defs/localizedText80" },
+              "description": { "$ref": "#/$defs/localizedText600" },
+              "icon": { "type": "string", "maxLength": 32, "pattern": "^[a-z][a-z0-9-]{0,31}$", "description": "内置图标名，默认 sliders。" },
+              "baseMode": { "type": "string", "enum": ["build", "plan", "expert"], "description": "基础权限模式，默认 build；不能为 auto。" },
+              "prompt": { "allOf": [{ "$ref": "#/$defs/packagePath" }, { "type": "string", "pattern": "\\.[mM][dD]$" }], "description": "包内 Markdown 提示词文件，可选。" },
+              "toolsAllow": { "type": "array", "maxItems": 64, "uniqueItems": true, "items": { "type": "string", "pattern": "^[A-Za-z][A-Za-z0-9_.-]{0,63}$" }, "description": "工具白名单；留空不限制。" },
+              "toolsDeny": { "type": "array", "maxItems": 64, "uniqueItems": true, "items": { "type": "string", "pattern": "^[A-Za-z][A-Za-z0-9_.-]{0,63}$" }, "description": "工具黑名单；始终禁止。" }
+            }
+          }
+        },
         "workspaceTools": {
           "type": "array",
           "maxItems": 64,
