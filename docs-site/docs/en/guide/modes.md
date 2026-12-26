@@ -46,8 +46,8 @@ Expert mode is coordinated by the Lead (the main brain): it first understands th
 
 In addition to the built-in BUILD / PLAN / AUTO / EXPERT modes, installing and enabling a plugin that declares `contributes.modes` adds a "Plugin modes" group to the mode menu. Selecting a plugin mode lets the plugin define its name, icon, system prompt, and tool allow/deny lists, while permissions are still evaluated using its base mode (`build` / `plan` / `expert`; `auto` is not allowed).
 
-- Official example `aicode.mode-manager`: use its plugin config page to visually add, edit, or delete modes and change their name, icon, base permission mode, prompt, and tool filters. Saving writes the plugin's own `data://modes.json`; reopening the mode menu or sending the next message applies the changes.
-- Official example `aicode.research-mode`: provides a read-only "Deep Research" mode and demonstrates a static, runtime-free mode-only plugin.
+- Official example `aiverse.mode-manager`: use its plugin config page to visually add, edit, or delete modes and change their name, icon, base permission mode, prompt, and tool filters. Saving writes the plugin's own `data://modes.json`; reopening the mode menu or sending the next message applies the changes.
+- Official example `aiverse.research-mode`: provides a read-only "Deep Research" mode and demonstrates a static, runtime-free mode-only plugin.
 - Disabling or uninstalling the plugin removes its modes from the menu. If a session's stored plugin mode can no longer be found, the session falls back to its saved base permission mode.
 
 ## The AI Can Also Request a Switch
