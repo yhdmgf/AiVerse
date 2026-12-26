@@ -43,6 +43,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import com.aiverse.core.ui.AppDropdownMenu
+import com.aiverse.core.ui.AppMenuItem
 import com.aiverse.R
 import com.aiverse.core.theme.LocalUIDensityTokens
 import com.aiverse.core.theme.Radius
@@ -52,6 +53,7 @@ import com.aiverse.core.ui.AdaptiveModalBottomSheet
 import com.aiverse.core.ui.AppSwitch
 import com.aiverse.core.ui.AppTextField
 import com.aiverse.feature.agent.domain.shizuku.ShizukuState
+import com.aiverse.feature.plugins.data.PluginPackageManager
 import com.aiverse.feature.plugins.data.index.PluginIndexSource
 import com.aiverse.feature.plugins.data.index.PluginSourceError
 // P3c / P3d 相关类型（PluginStoreSection/PluginStoreViewModel/PluginStoreItem/PluginStorePreview/
@@ -68,6 +70,7 @@ import compose.icons.feathericons.BookOpen
 import compose.icons.feathericons.ChevronDown
 import compose.icons.feathericons.Code
 import compose.icons.feathericons.Globe
+import compose.icons.feathericons.Package
 import compose.icons.feathericons.Terminal
 
 /**
@@ -98,7 +101,9 @@ internal fun PluginSettingsSheet(
     sourceError: PluginSourceError?,
     downloadMirror: String,
     updateNotifyEnabled: Boolean,
+    packageManager: PluginPackageManager,
     onSetUpdateNotifyEnabled: (Boolean) -> Unit,
+    onSetPackageManager: (PluginPackageManager) -> Unit,
     onAddSource: (String) -> Unit,
     onRemoveSource: (String) -> Unit,
     onSetSourceEnabled: (String, Boolean) -> Unit,
@@ -132,7 +137,9 @@ internal fun PluginSettingsSheet(
                 sourceError = sourceError,
                 downloadMirror = downloadMirror,
                 updateNotifyEnabled = updateNotifyEnabled,
+                packageManager = packageManager,
                 onSetUpdateNotifyEnabled = onSetUpdateNotifyEnabled,
+                onSetPackageManager = onSetPackageManager,
                 onAddSource = onAddSource,
                 onRemoveSource = onRemoveSource,
                 onSetSourceEnabled = onSetSourceEnabled,
@@ -161,7 +168,9 @@ private fun PluginIndexSettingsSection(
     sourceError: PluginSourceError?,
     downloadMirror: String,
     updateNotifyEnabled: Boolean,
+    packageManager: PluginPackageManager,
     onSetUpdateNotifyEnabled: (Boolean) -> Unit,
+    onSetPackageManager: (PluginPackageManager) -> Unit,
     onAddSource: (String) -> Unit,
     onRemoveSource: (String) -> Unit,
     onSetSourceEnabled: (String, Boolean) -> Unit,
@@ -169,6 +178,7 @@ private fun PluginIndexSettingsSection(
     onSetDownloadMirror: (String) -> Unit
 ) {
     var showSources by rememberSaveable { mutableStateOf(false) }
+    var packageMenuExpanded by remember { mutableStateOf(false) }
     SettingsGroup {
         SettingsRow(
             icon = FeatherIcons.Bell,
@@ -181,6 +191,35 @@ private fun PluginIndexSettingsSection(
                 )
             }
         )
+        SettingsDivider()
+        Box {
+            SettingsRow(
+                icon = FeatherIcons.Package,
+                title = stringResource(R.string.plugins_package_manager_title),
+                subtitle = stringResource(R.string.plugins_package_manager_desc, packageManager.id),
+                onClick = { packageMenuExpanded = true }
+            )
+            AppDropdownMenu(
+                expanded = packageMenuExpanded,
+                onDismissRequest = { packageMenuExpanded = false }
+            ) {
+                PluginPackageManager.entries.forEach { manager ->
+                    AppMenuItem(
+                        label = stringResource(
+                            when (manager) {
+                                PluginPackageManager.NPM -> R.string.plugins_package_manager_npm
+                                PluginPackageManager.PNPM -> R.string.plugins_package_manager_pnpm
+                            }
+                        ),
+                        checked = manager == packageManager,
+                        onClick = {
+                            packageMenuExpanded = false
+                            onSetPackageManager(manager)
+                        }
+                    )
+                }
+            }
+        }
         SettingsDivider()
         SettingsRow(
             icon = FeatherIcons.Globe,

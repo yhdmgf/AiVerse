@@ -7,7 +7,9 @@ import com.aiverse.feature.agent.domain.container.ContainerInstaller
 import com.aiverse.feature.agent.domain.container.ContainerProfile
 import com.aiverse.feature.agent.domain.container.LinuxContainerEngine
 import com.aiverse.feature.plugins.data.PluginDependencyStore
+import com.aiverse.feature.plugins.data.PluginPackageManager
 import com.aiverse.feature.plugins.data.PluginPackageReader
+import com.aiverse.feature.plugins.data.PluginStoreSettingsRepository
 import com.aiverse.feature.plugins.domain.newmodel.PluginRuntime
 import com.aiverse.feature.settings.data.repository.ContainerSettingsRepository
 import com.aiverse.feature.settings.data.repository.ExecutionMode
@@ -45,6 +47,7 @@ class PluginDependencyPreparer @Inject constructor(
     private val installer: ContainerInstaller,
     private val engine: LinuxContainerEngine,
     private val containerSettingsRepository: ContainerSettingsRepository,
+    private val storeSettingsRepository: PluginStoreSettingsRepository,
     @param:ApplicationContext private val appContext: Context
 ) {
     private val store: PluginDependencyStore by lazy { PluginDependencyStore(installer.aiverseDir) }
@@ -52,7 +55,12 @@ class PluginDependencyPreparer @Inject constructor(
     suspend fun prepare(runtime: PluginRuntime): PluginDependencyResult {
         val dependency = runtime.dependencies
             ?: return PluginDependencyResult.Ready("")
-        val fingerprint = runCatching { store.fingerprint(runtime) }.getOrNull()
+        val packageManager = if (dependency.tool == "npm") {
+            storeSettingsRepository.packageManager.first()
+        } else {
+            PluginPackageManager.NPM
+        }
+        val fingerprint = runCatching { store.fingerprint(runtime, packageManager.id) }.getOrNull()
         if (fingerprint != null && store.isReady(runtime.pluginId, fingerprint)) {
             return runCatching {
                 store.link(runtime.installDir, fingerprint, runtime.pluginId)
@@ -66,18 +74,24 @@ class PluginDependencyPreparer @Inject constructor(
             return PluginDependencyResult.MissingRuntime(it)
         }
 
-        val missing = if (dependency.tool == "npm") checkCommands("node", "npm")
+        val missing = if (dependency.tool == "npm") checkCommands("node", packageManager.executable)
         else checkCommands("python3")
         if (missing.isNotEmpty()) {
-            return PluginDependencyResult.MissingRuntime(
+            val message = if (dependency.tool == "npm" &&
+                packageManager == PluginPackageManager.PNPM &&
+                missing == listOf(PluginPackageManager.PNPM.executable)
+            ) {
+                appContext.getString(R.string.plugin_deps_missing_pnpm)
+            } else {
                 appContext.getString(
                     R.string.plugin_deps_missing_tools,
                     missing.joinToString(appContext.getString(R.string.common_list_separator))
                 )
-            )
+            }
+            return PluginDependencyResult.MissingRuntime(message)
         }
 
-        val staging = runCatching { store.createStaging(runtime) }.getOrElse {
+        val staging = runCatching { store.createStaging(runtime, packageManager.id) }.getOrElse {
             return PluginDependencyResult.Failed(
                 appContext.getString(R.string.plugin_deps_staging_create_failed, it.message ?: it.javaClass.simpleName)
             )
@@ -86,7 +100,11 @@ class PluginDependencyPreparer @Inject constructor(
         val command = when (dependency.tool) {
             "npm" -> runCatching {
                 File(staging, "package.json").writeText(productionPackageJson(File(staging, dependency.file.name)))
-                "cd $dir && npm install --no-save --package-lock=false --no-audit --no-fund"
+                val install = when (packageManager) {
+                    PluginPackageManager.NPM -> "npm install --no-save --package-lock=false --no-audit --no-fund"
+                    PluginPackageManager.PNPM -> "pnpm install --prod --no-frozen-lockfile"
+                }
+                "cd $dir && $install"
             }.getOrElse {
                 store.cleanupStaging()
                 return PluginDependencyResult.Failed(
@@ -100,7 +118,10 @@ class PluginDependencyPreparer @Inject constructor(
             }
         }
 
-        FileLogger.i(TAG, "[${runtime.pluginId}] 准备依赖: ${dependency.tool} ${dependency.file.name}")
+        FileLogger.i(
+            TAG,
+            "[${runtime.pluginId}] 准备依赖: ${if (dependency.tool == "npm") packageManager.id else dependency.tool} ${dependency.file.name}"
+        )
         val result = runCatching {
             engine.runCommandSyncWithExit(command, projectPath = null, timeoutMs = PREPARE_TIMEOUT_MS)
         }.getOrElse { error ->

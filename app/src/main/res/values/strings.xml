@@ -524,6 +524,10 @@
     <string name="plugins_runtime_hint_checking">正在检测插件运行时环境…</string>
     <string name="plugins_update_notify_title">插件更新提醒</string>
     <string name="plugins_update_notify_desc">启动时检查已安装插件的可更新版本</string>
+    <string name="plugins_package_manager_title">插件依赖包管理器</string>
+    <string name="plugins_package_manager_desc">当前：%1$s。默认 npm；用于插件依赖安装和开发构建，切换后下次准备依赖时生效，不会自动重装已安装插件</string>
+    <string name="plugins_package_manager_npm">npm</string>
+    <string name="plugins_package_manager_pnpm">pnpm</string>
     <string name="plugins_store_sources_label">第三方插件源</string>
     <string name="plugins_source_count">共 %1$d 个来源，点击管理</string>
     <string name="plugins_source_manage_title">第三方插件源</string>
@@ -4112,6 +4116,7 @@ AI 将自主循环推进（工具自动放行、PLAN 停用），直到达成、
     <string name="update_error_size_mismatch">安装包大小不符（%1$d/%2$d）</string>
     <string name="update_error_digest_mismatch">安装包摘要校验未通过</string>
     <string name="plugin_deps_missing_tools">容器缺少 %1$s，请到终端执行「环境安装」后重试。</string>
+    <string name="plugin_deps_missing_pnpm">容器缺少 pnpm，请到终端执行「环境安装」安装 pnpm，或在插件设置中切回 npm 后重试。</string>
     <string name="plugin_deps_unsupported_tool">不支持的依赖工具: %1$s</string>
     <string name="plugin_deps_missing_manifest">缺少 npm 依赖清单</string>
     <string name="plugin_deps_create_dir_failed">无法创建 npm 依赖暂存目录</string>

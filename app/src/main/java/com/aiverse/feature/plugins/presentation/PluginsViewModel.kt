@@ -28,6 +28,7 @@ import com.aiverse.feature.plugins.data.SOURCE_DEVELOPMENT
 import com.aiverse.feature.plugins.data.PluginOverlayPermissionRepository
 import com.aiverse.feature.plugins.data.PluginShizukuPermissionRepository
 import com.aiverse.feature.plugins.data.PluginSshPermissionRepository
+import com.aiverse.feature.plugins.data.PluginPackageManager
 import com.aiverse.feature.plugins.data.PluginStoreSettingsRepository
 // TODO(P3a): PluginIndexSourceRepository 由 data.index 提供；
 // AiVerse 已由 P3a 落地（data.index 目录已就绪），import 可直接解析。
@@ -512,6 +513,16 @@ class PluginsViewModel @Inject constructor(
     fun setUpdateNotifyEnabled(enabled: Boolean) {
         viewModelScope.launch(Dispatchers.IO) {
             storeSettingsRepository.setUpdateNotifyEnabled(enabled)
+        }
+    }
+
+    /** 插件依赖与开发构建使用的 Node.js 包管理器；默认 npm。 */
+    val packageManager: StateFlow<PluginPackageManager> = storeSettingsRepository.packageManager
+        .stateIn(viewModelScope, SharingStarted.Eagerly, PluginPackageManager.NPM)
+
+    fun setPackageManager(manager: PluginPackageManager) {
+        viewModelScope.launch(Dispatchers.IO) {
+            storeSettingsRepository.setPackageManager(manager)
         }
     }
 

@@ -21,12 +21,19 @@ class PluginDependencyStore(private val rootDir: File) {
     private val dependenciesDir = File(rootDir, "dependencies")
     private val stagingDir = File(dependenciesDir, ".staging")
 
-    fun fingerprint(runtime: PluginRuntime): String {
+    fun fingerprint(runtime: PluginRuntime, packageManager: String = PluginPackageManager.NPM.id): String {
+        val tool = runtime.dependencies?.tool.orEmpty()
+        // 只有 Node.js 依赖受包管理器影响。默认 npm 不追加标记，保持旧缓存指纹不变；
+        // pnpm 追加独立标记，避免切到 pnpm 后直接命中旧的 npm 缓存。
+        val manager = if (tool == "npm") PluginPackageManager.fromId(packageManager).id else ""
         val input = buildString {
             append(runtime.type).append('\n')
-            append(runtime.dependencies?.tool.orEmpty()).append('\n')
+            append(tool).append('\n')
             append(runtime.dependencies?.file?.name.orEmpty()).append('\n')
-            val files = runtime.dependencies?.file?.let { dependencyFiles(it) }.orEmpty()
+            if (manager.isNotEmpty() && manager != PluginPackageManager.NPM.id) {
+                append("package-manager:").append(manager).append('\n')
+            }
+            val files = runtime.dependencies?.file?.let { dependencyFiles(it, manager) }.orEmpty()
             files.sortedBy { it.name }.forEach { file ->
                 append(file.name).append('\n')
                 append(PluginPackageReader.sha256Hex(file.readBytes())).append('\n')
@@ -45,11 +52,10 @@ class PluginDependencyStore(private val rootDir: File) {
     }
 
     /** 创建独立准备目录，并复制依赖输入；调用方必须在成功后调用 [commit]。 */
-    fun createStaging(runtime: PluginRuntime): File {
-        val fingerprint = fingerprint(runtime)
+    fun createStaging(runtime: PluginRuntime, packageManager: String = PluginPackageManager.NPM.id): File {
         val dir = File(stagingDir, "${runtime.pluginId}-${UUID.randomUUID()}")
         if (!dir.mkdirs()) throw IOException("无法创建依赖暂存目录")
-        dependencyFiles(runtime.dependencies?.file).forEach { file ->
+        dependencyFiles(runtime.dependencies?.file, packageManager).forEach { file ->
             file.copyTo(File(dir, file.name), overwrite = true)
         }
         return dir
@@ -117,14 +123,16 @@ class PluginDependencyStore(private val rootDir: File) {
             }
     }
 
-    private fun dependencyFiles(file: File?): List<File> {
+    private fun dependencyFiles(file: File?, packageManager: String = PluginPackageManager.NPM.id): List<File> {
         if (file == null) return emptyList()
         val parent = file.parentFile ?: return listOf(file)
-        return listOf(file) + listOf(
+        val names = mutableListOf(
             "package-lock.json",
             "npm-shrinkwrap.json",
             "requirements.lock"
-        ).map { File(parent, it) }.filter { it.isFile && it != file }
+        )
+        if (packageManager == PluginPackageManager.PNPM.id) names += "pnpm-lock.yaml"
+        return listOf(file) + names.map { File(parent, it) }.filter { it.isFile && it != file }
     }
 
     private fun deleteTree(file: File) {

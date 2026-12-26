@@ -4,11 +4,14 @@ import android.content.Context
 import com.aiverse.R
 import com.aiverse.feature.agent.domain.container.ContainerInstaller
 import com.aiverse.feature.agent.domain.container.LinuxContainerEngine
+import com.aiverse.feature.plugins.data.PluginPackageManager
+import com.aiverse.feature.plugins.data.PluginStoreSettingsRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
@@ -27,6 +30,7 @@ sealed interface PluginDevCommandResult {
 class PluginDevCommandRunner @Inject constructor(
     private val installer: ContainerInstaller,
     private val engine: LinuxContainerEngine,
+    private val storeSettingsRepository: PluginStoreSettingsRepository,
     @param:ApplicationContext private val appContext: Context
 ) {
     /** 项目 package.json 登记了 build 脚本时才需要构建；纯 JS / Python 项目直接读取目录。 */
@@ -40,27 +44,45 @@ class PluginDevCommandRunner @Inject constructor(
     }
 
     suspend fun installDependencies(dir: File, pluginId: String): PluginDevCommandResult {
-        val missing = missingCommands("node", "npm")
+        val packageManager = storeSettingsRepository.packageManager.first()
+        val missing = missingCommands("node", packageManager.executable)
         if (missing.isNotEmpty()) {
-            return failed(appContext.getString(R.string.plugin_deps_missing_tools, missing.joinToString(", ")))
+            return failed(missingToolsMessage(missing, packageManager))
+        }
+        val install = when (packageManager) {
+            PluginPackageManager.NPM -> "npm install --no-audit --no-fund"
+            PluginPackageManager.PNPM -> "pnpm install --no-frozen-lockfile"
         }
         return run(
-            "cd ${shellQuote(containerPathFor(dir))} && npm install --no-audit --no-fund",
+            "cd ${shellQuote(containerPathFor(dir))} && $install",
             appContext.getString(R.string.plugin_dev_deps_tab_title, pluginId)
         )
     }
 
     suspend fun build(dir: File, pluginId: String, skipPages: Boolean): PluginDevCommandResult {
-        val missing = missingCommands("node", "npm")
+        val packageManager = storeSettingsRepository.packageManager.first()
+        val missing = missingCommands("node", packageManager.executable)
         if (missing.isNotEmpty()) {
-            return failed(appContext.getString(R.string.plugin_deps_missing_tools, missing.joinToString(", ")))
+            return failed(missingToolsMessage(missing, packageManager))
         }
         val skip = if (skipPages) "AICODE_SKIP_PAGE_BUILD=1 " else ""
         return run(
-            "cd ${shellQuote(containerPathFor(dir))} && ${skip}npm run build",
+            "cd ${shellQuote(containerPathFor(dir))} && ${skip}${packageManager.executable} run build",
             appContext.getString(R.string.plugin_dev_build_tab_title, pluginId)
         )
     }
+
+    private fun missingToolsMessage(missing: List<String>, packageManager: PluginPackageManager): String =
+        if (packageManager == PluginPackageManager.PNPM &&
+            missing == listOf(PluginPackageManager.PNPM.executable)
+        ) {
+            appContext.getString(R.string.plugin_deps_missing_pnpm)
+        } else {
+            appContext.getString(
+                R.string.plugin_deps_missing_tools,
+                missing.joinToString(appContext.getString(R.string.common_list_separator))
+            )
+        }
 
     /** 在本地容器执行命令并等待结束；返回非零退出码或超时都视为失败。 */
     private suspend fun run(command: String, title: String): PluginDevCommandResult =
