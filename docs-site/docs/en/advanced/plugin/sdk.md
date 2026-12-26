@@ -1,5 +1,5 @@
 ---
-description: "AiVerse Docs — Toolchain, SDK & Sample Plugins: plugins/template/ is a minimal TypeScript template (one echo tool + one config page); plugins/schema/plugi…"
+description: "AiVerse Docs — Toolchain, SDK & Sample Plugins: create-aicode-plugin provides a minimal TypeScript + Vue project template, and plugins/schema/plugin.schema.json is for editor validation of plugin.json."
 ---
 
 # Toolchain, SDK & Sample Plugins
@@ -113,6 +113,6 @@ unzip -o pkg.zip && rm pkg.zip
 # 3. Change id / name / version in plugin.json (the id must differ from the original), then edit main.js and pages as needed
 ```
 
-After saving, open "Settings → Plugins → Dev" and tap "Reload" (see [Developer sideloading](./start#developer-sideloading)). Note: the runtime inside a package is a build artifact (`main.js` compiled from TypeScript / Vue); editing it directly works, but for source-level changes use the `plugins/template/` template and rebuild with `node build.mjs`.
+After saving, open "Settings → Plugins → Dev" and tap "Reload" (see [Developer sideloading](./start#developer-sideloading)). Note: the runtime inside a package is a build artifact (`main.js` compiled from TypeScript / Vue); editing it directly works, but for source-level changes generate a project with `npm create aicode-plugin@latest` and rebuild with `node build.mjs`.
 
 To browse many examples, see `yhdmgf/aiverse-plugins` and the source repositories in each entry's `repository`; the index repository itself only has `index.json`, `schema/` and `scripts/`.

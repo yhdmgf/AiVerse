@@ -54,6 +54,7 @@ description: "AiVerse Docs — Manifest Fields & Contribution Types: complete pl
 - `id` regex: `^[\p{L}][\p{L}\p{N}_-]{0,31}\.[\p{L}][\p{L}\p{N}_-]{0,31}$`, each segment ≤ 32 characters, Unicode letters allowed;
 - `publisher` regex: `^[a-z][a-z0-9-]{0,31}$`, lowercase ASCII only, and must equal the first segment of `id`;
 - Consequently the first segment of `id` is still restricted by `publisher` to lowercase ASCII such as `yhdmgf`; the second segment (plugin name) may use Chinese;
+- Manifest `id` must not start with `dev-` (the host reserves that prefix for development plugins).
 - `id` is also the install directory name. On the store side the first segment must be the author name; `aiverse.*` is reserved for official plugins.
 
 ### Localized text

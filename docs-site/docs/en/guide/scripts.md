@@ -123,19 +123,19 @@ The header shows the plugin name, author and a "Developer" tag on the left, and 
 | --- | --- |
 | Third-party plugin sources | Open it to add or remove third-party index URLs (multiple allowed); removal asks for confirmation; the official index is always kept first and cannot be removed |
 | Mirror URL | Speeds up GitHub package downloads; empty means direct; must start with `http://` or `https://` or it is ignored |
-| Developer sideloading | See option 4 |
+| Developer sideloading | See option 3 |
 
-### Option 4: the developing directory (edit and retry)
+### Option 3: the developing directory (edit and retry)
 
 For writing plugins or editing their source directly:
 
 1. Gear (top right) → enable "**Developer sideloading**". The settings sheet shows the "dev directory", which is `~/.aiverse/plugin-dev/` inside the container (always on the device at `filesDir/aiverse/plugin-dev/`; even in remote SSH mode the dev directory is not on the remote server). In the local container you can let the AI create projects directly under this directory; the host only protects the directory root itself from being deleted or overwritten, subdirectories are fully writable.
 2. Put plugin projects there; each sub-directory must contain `plugin.json`; they appear in the "**Developing**" tab.
-3. A project card shows "Not installed", "Installed vX.Y.Z" or "Invalid manifest"; tap "Install" to package and install, or "Reload" once installed. While sideloading is on, **saving project files reloads automatically**.
+3. A project card shows "Not installed", "Installed vX.Y.Z" or "Invalid manifest". Turning on the switch in the list registers an unregistered project, installs dependencies, runs the build if needed and then enables it; turning it off disables it. On the project detail page the button is "Install" before registration, and "Reload" plus "Uninstall" afterwards. While sideloading is on, **saving project files reloads automatically**.
 4. A project can be deleted from its card: this removes the project's dev directory and source; the installed plugin is unaffected; this cannot be undone.
 
 ::: tip Note
-Packaging from the dev directory skips `.git`, `node_modules`, `.venv` and similar; sideloaded plugins do not take part in online updates. To write a plugin, see the [Plugin Development Guide](../advanced/plugin/).
+Development plugins read the dev directory directly without packaging a zip; `.git`, `node_modules`, `.venv`, `dist` and similar directories are ignored for change detection; sideloaded plugins do not take part in online updates. To write a plugin, see the [Plugin Development Guide](../advanced/plugin/).
 :::
 
 ## Enable and disable
