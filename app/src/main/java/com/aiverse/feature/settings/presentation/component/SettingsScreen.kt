@@ -67,6 +67,7 @@ import com.aiverse.feature.plugins.domain.PluginUiSlots
 import com.aiverse.feature.plugins.domain.newmodel.PluginPage
 import com.aiverse.feature.plugins.presentation.PluginPageHost
 import com.aiverse.feature.plugins.presentation.PluginRuntimeStatusAction
+import com.aiverse.feature.plugins.presentation.PluginSettingsPage
 import com.aiverse.feature.plugins.presentation.PluginSettingsSection
 import com.aiverse.feature.plugins.presentation.PluginsViewModel
 import com.aiverse.feature.plugins.presentation.currentLanguageTag
@@ -464,10 +465,8 @@ fun SettingsScreen(
     val proxyTestState by viewModel.proxyTestState.collectAsStateWithLifecycle()
     var showTerminalSettingsSheet by remember { mutableStateOf(false) }
 
-    // 插件分区顶栏「＋」导入与「⚙」设置按钮：触发逻辑由 PluginSettingsSection 上报（zipLauncher/设置弹层
-    // 保留在组件内，不提升），SettingsScreen 顶栏只负责触发。
+    // 插件分区顶栏「＋」导入：触发逻辑由 PluginSettingsSection 上报（zipLauncher 保留在组件内）。
     var pluginImportTrigger by remember { mutableStateOf<(() -> Unit)?>(null) }
-    var pluginSettingsTrigger by remember { mutableStateOf<(() -> Unit)?>(null) }
 
     val context = LocalContext.current
 
@@ -543,6 +542,7 @@ fun SettingsScreen(
         if (fromChat && directEntry) initialSection.toInitialSettingsSection() else null
     }
     var logReturnSection by remember { mutableStateOf(SettingsSection.Menu) }
+    var pluginSettingsReturnSection by remember { mutableStateOf(SettingsSection.Plugins) }
     var pluginDetailReturnId by rememberSaveable { mutableStateOf<String?>(null) }
     var phoneControlGrantReturn by remember { mutableStateOf(SettingsSection.PhoneControl) }
     // 插件入口页：设置页里打开的插件 HTML 页面（contributes.uiEntries 的 page 贡献）。
@@ -753,6 +753,7 @@ fun SettingsScreen(
         SettingsSection.SubAgentEditor -> subAgentEditorReturn
         SettingsSection.ContainerDownloads -> SettingsSection.Container
         SettingsSection.PluginRepo -> SettingsSection.Plugins
+        SettingsSection.PluginSettings -> pluginSettingsReturnSection
         SettingsSection.SearchProviderDetail -> SettingsSection.SearchProvider
         SettingsSection.PhoneControl -> if (expanded) null else SettingsSection.Menu
         SettingsSection.AppearanceDensity -> SettingsSection.Appearance
@@ -1519,7 +1520,10 @@ fun SettingsScreen(
                                     modifier = Modifier.size(22.dp)
                                 )
                             }
-                            IconButton(onClick = { pluginSettingsTrigger?.invoke() }) {
+                            IconButton(onClick = {
+                                pluginSettingsReturnSection = current
+                                section = SettingsSection.PluginSettings
+                            }) {
                                 Icon(
                                     FeatherIcons.Settings,
                                     contentDescription = stringResource(R.string.plugins_settings_title),
@@ -2271,7 +2275,6 @@ fun SettingsScreen(
                 SettingsSection.Plugins -> PluginSettingsSection(
                     initialTab = if (initialPluginTab == "installed") 0 else null,
                     onImport = { pluginImportTrigger = it },
-                    onOpenSettings = { pluginSettingsTrigger = it },
                     onDetailVisibilityChanged = { pluginDetailOpen = it },
                     initialDetailPluginId = pluginDetailReturnId,
                     onDetailPluginChanged = { pluginDetailReturnId = it },
@@ -2283,8 +2286,10 @@ fun SettingsScreen(
                 )
                 SettingsSection.PluginRepo -> PluginSettingsSection(
                     onImport = { pluginImportTrigger = it },
-                    onOpenSettings = { pluginSettingsTrigger = it },
                     onDetailVisibilityChanged = { pluginDetailOpen = it }
+                )
+                SettingsSection.PluginSettings -> PluginSettingsPage(
+                    viewModel = pluginsViewModel
                 )
                 SettingsSection.SearchProvider -> {
                     val searchVm: com.aiverse.feature.search.presentation.SearchProviderViewModel =

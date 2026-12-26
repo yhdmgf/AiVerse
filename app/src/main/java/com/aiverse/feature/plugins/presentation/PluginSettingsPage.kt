@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
@@ -19,12 +20,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -42,6 +42,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.aiverse.core.ui.AppDropdownMenu
 import com.aiverse.core.ui.AppMenuItem
 import com.aiverse.R
@@ -49,7 +50,6 @@ import com.aiverse.core.theme.LocalUIDensityTokens
 import com.aiverse.core.theme.Radius
 import com.aiverse.core.theme.Spacing
 import com.aiverse.core.theme.semanticColors
-import com.aiverse.core.ui.AdaptiveModalBottomSheet
 import com.aiverse.core.ui.AppSwitch
 import com.aiverse.core.ui.AppTextField
 import com.aiverse.feature.agent.domain.shizuku.ShizukuState
@@ -74,86 +74,53 @@ import compose.icons.feathericons.Package
 import compose.icons.feathericons.Terminal
 
 /**
- * 插件设置主界面。
+ * 插件设置子页面：从插件页右上角「⚙」进入，内容为索引与镜像设置、开发者侧载。
  *
- * 适配说明：
- * - 密度：全部间距/圆角/尺寸统一走 [Spacing] / [Radius] / [LocalUIDensityTokens.scale]，不引入硬编码 dp；
- *   列表行内垂直内边距用 [LocalUIDensityTokens.listCellPaddingVertical]（11dp 基准），对齐 AiVerse 设置页 SettingsRow。
- * - `plugin.status == PluginStatus.OK` 在 AiVerse 无对应字段，改用 `manifest != null && content != null`
- *   （清单与贡献可读即视为可用）；[InstalledPlugin.content] 可空，逐字段用安全访问。
- * - `plugin.record.enabled` 改用 AiVerse 顶层 [InstalledPlugin.enabled]。
- * - 跨 feature 复用 AiVerse 设置页组件（SettingsGroup/SettingsRow/SettingsDivider/SettingsGroupHeader/
- *   LazyGroupItem/ModelSearchField/SettingsEmptyState/McpPill/openUrl/settingsPageBackground），
- *   均为同模块 internal，依赖铁律允许（settings.presentation.component）。
- *
- * TODO(P2): 仅剩 data 层类型（permission/开发者/商店设置仓库、PluginDevPackageBuilder）与
- * [PluginManager.devDir] / [PluginManager.prepareDependencies] 待 AiVerse 新插件 data/domain 层补齐；
- * P3a（data.index）/ P3c（PluginStore*）/ P3d（PluginWeb*、PluginWebPanelScreen）/ DevPluginsPage
- * 均已由并行子代理落地为同包/同源类型，可直接编译。
+ * 顶栏标题与返回由 [com.aiverse.feature.settings.presentation.component.SettingsScreen]
+ * 统一提供；离开页面时立即落盘镜像地址输入（防抖期间的改动不丢）。
  */
-
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun PluginSettingsSheet(
-    devMode: Boolean,
-    devRootPath: String,
-    sources: List<PluginIndexSource>,
-    sourceError: PluginSourceError?,
-    downloadMirror: String,
-    updateNotifyEnabled: Boolean,
-    packageManager: PluginPackageManager,
-    onSetUpdateNotifyEnabled: (Boolean) -> Unit,
-    onSetPackageManager: (PluginPackageManager) -> Unit,
-    onAddSource: (String) -> Unit,
-    onRemoveSource: (String) -> Unit,
-    onSetSourceEnabled: (String, Boolean) -> Unit,
-    onClearSourceError: () -> Unit,
-    onSetDownloadMirror: (String) -> Unit,
-    onSetDevMode: (Boolean) -> Unit,
-    onDismiss: () -> Unit
-) {
-    val sheetState = rememberModalBottomSheetState()
-    AdaptiveModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.surface
+internal fun PluginSettingsPage(viewModel: PluginsViewModel) {
+    val devMode by viewModel.devMode.collectAsStateWithLifecycle()
+    val indexSources by viewModel.indexSources.collectAsStateWithLifecycle()
+    val sourceError by viewModel.sourceError.collectAsStateWithLifecycle()
+    val downloadMirror by viewModel.downloadMirror.collectAsStateWithLifecycle()
+    val updateNotifyEnabled by viewModel.updateNotifyEnabled.collectAsStateWithLifecycle()
+    val packageManager by viewModel.packageManager.collectAsStateWithLifecycle()
+
+    DisposableEffect(viewModel) {
+        onDispose { viewModel.savePluginSettings() }
+    }
+
+    val t = LocalUIDensityTokens.current
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .imePadding()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = t.lg)
+            .padding(bottom = t.xl),
+        verticalArrangement = Arrangement.spacedBy(t.lg)
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .imePadding()
-                .padding(horizontal = Spacing.lg)
-                .padding(bottom = Spacing.xl)
-        ) {
-            Text(
-                text = stringResource(R.string.plugins_settings_title),
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.padding(vertical = Spacing.md)
-            )
-            PluginIndexSettingsSection(
-                sources = sources,
-                sourceError = sourceError,
-                downloadMirror = downloadMirror,
-                updateNotifyEnabled = updateNotifyEnabled,
-                packageManager = packageManager,
-                onSetUpdateNotifyEnabled = onSetUpdateNotifyEnabled,
-                onSetPackageManager = onSetPackageManager,
-                onAddSource = onAddSource,
-                onRemoveSource = onRemoveSource,
-                onSetSourceEnabled = onSetSourceEnabled,
-                onClearSourceError = onClearSourceError,
-                onSetDownloadMirror = onSetDownloadMirror
-            )
-            // 两张设置卡之间留出更明显的间隙（原 md 偏小，视觉上贴在一起）。
-            Spacer(modifier = Modifier.height(Spacing.lg))
-            PluginDeveloperSection(
-                devMode = devMode,
-                devRootPath = devRootPath,
-                onSetDevMode = onSetDevMode
-            )
-        }
+        PluginIndexSettingsSection(
+            sources = indexSources,
+            sourceError = sourceError,
+            downloadMirror = downloadMirror,
+            updateNotifyEnabled = updateNotifyEnabled,
+            packageManager = packageManager,
+            onSetUpdateNotifyEnabled = viewModel::setUpdateNotifyEnabled,
+            onSetPackageManager = viewModel::setPackageManager,
+            onAddSource = viewModel::addIndexSource,
+            onRemoveSource = viewModel::removeIndexSource,
+            onSetSourceEnabled = viewModel::setSourceEnabled,
+            onClearSourceError = viewModel::clearSourceError,
+            onSetDownloadMirror = viewModel::setDownloadMirror
+        )
+        PluginDeveloperSection(
+            devMode = devMode,
+            devRootPath = viewModel.devRootPath,
+            onSetDevMode = viewModel::setDevMode
+        )
     }
 }
 

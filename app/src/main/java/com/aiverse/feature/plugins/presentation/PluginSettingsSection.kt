@@ -74,12 +74,12 @@ import com.aiverse.feature.git.presentation.refresh
 
 /**
  * 设置 → 插件主入口：插件列表（已安装 / 开发中 / 商店 tab）、
- * 插件详情页、右上角「＋」导入与「⚙」设置弹层。
+ * 插件详情页、右上角「＋」导入与「⚙」设置子页。
  *
- * 详情与导入均在组件内切换，不新增 SettingsSection 路由，最小侵入 AiVerse 设置页。
+ * 详情、导入与插件设置都在 SettingsScreen 的分区体系内切换，不新增独立路由。
  *
  * 移植适配说明：
- * - 顶栏标题/返回由 AiVerse SettingsScreen 统一提供，本组件只渲染操作行（导入 + 设置）。
+ * - 顶栏标题/返回由 AiVerse SettingsScreen 统一提供，本组件只渲染操作行（导入）。
  * - [PluginsViewModel] 通过 Hilt 注入；商店/开发者详情与插件配置页均由并行子代理落地，直接接入。
  *
  * TODO(P2): 仅剩 data 层类型（permission/开发者/商店设置仓库、PluginDevPackageBuilder）与
@@ -92,7 +92,6 @@ internal fun PluginSettingsSection(
     /** 强制初始 tab 索引；null 沿用上次停留位置。 */
     initialTab: Int? = null,
     onImport: (() -> Unit) -> Unit = {},
-    onOpenSettings: (() -> Unit) -> Unit = {},
     /** 详情页是否占屏：为 true 时 SettingsScreen 隐藏外层分区顶栏，避免与外层「插件」栏叠成两条。 */
     onDetailVisibilityChanged: (Boolean) -> Unit = {},
     /** 从日志页返回时恢复详情页的插件 id。 */
@@ -120,11 +119,6 @@ internal fun PluginSettingsSection(
     val chatDisplayGranted by viewModel.chatDisplayGrantedPluginIds.collectAsStateWithLifecycle()
     val selectedPluginThemeKey by viewModel.selectedPluginThemeKey.collectAsStateWithLifecycle()
     val dependencyStates by viewModel.dependencyStates.collectAsStateWithLifecycle()
-    val indexSources by viewModel.indexSources.collectAsStateWithLifecycle()
-    val sourceError by viewModel.sourceError.collectAsStateWithLifecycle()
-    val downloadMirror by viewModel.downloadMirror.collectAsStateWithLifecycle()
-    val updateNotifyEnabled by viewModel.updateNotifyEnabled.collectAsStateWithLifecycle()
-    val packageManager by viewModel.packageManager.collectAsStateWithLifecycle()
     val languageServerInstall by viewModel.languageServerInstall.collectAsStateWithLifecycle()
     val pendingToggles by viewModel.pendingToggles.collectAsStateWithLifecycle()
 
@@ -160,7 +154,6 @@ internal fun PluginSettingsSection(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var selectedPluginId by rememberSaveable { mutableStateOf<String?>(initialDetailPluginId) }
-    var showSettings by rememberSaveable { mutableStateOf(false) }
     var showAddSheet by rememberSaveable { mutableStateOf(false) }
     var selectedStoreItem by remember { mutableStateOf<PluginStoreItem?>(null) }
     var selectedDevProject by remember { mutableStateOf<PluginDevProject?>(null) }
@@ -169,11 +162,10 @@ internal fun PluginSettingsSection(
     val zipLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         uri?.let(viewModel::import)
     }
-    // 顶栏「＋」先弹「添加插件」选择本地导入或仓库 / 链接导入；「⚙」打开设置弹层。
-    // 通过上报回调把触发入口暴露给父级 TopAppBar。
+    // 顶栏「＋」先弹「添加插件」选择本地导入或仓库 / 链接导入；
+    // 通过上报回调把触发入口暴露给父级 TopAppBar，「⚙」由父级直接切到插件设置分区。
     LaunchedEffect(Unit) {
         onImport { showAddSheet = true }
-        onOpenSettings { showSettings = true }
     }
     LaunchedEffect(selectedPluginId) { onDetailPluginChanged(selectedPluginId) }
     val selectedPlugin = plugins.firstOrNull { it.id == selectedPluginId }
@@ -472,30 +464,6 @@ internal fun PluginSettingsSection(
                 onOpenStoreDetail = { selectedStoreItem = it }
             )
         }
-    }
-
-    if (showSettings) {
-        PluginSettingsSheet(
-            devMode = devMode,
-            devRootPath = viewModel.devRootPath,
-            sources = indexSources,
-            sourceError = sourceError,
-            downloadMirror = downloadMirror,
-            updateNotifyEnabled = updateNotifyEnabled,
-            packageManager = packageManager,
-            onSetUpdateNotifyEnabled = viewModel::setUpdateNotifyEnabled,
-            onSetPackageManager = viewModel::setPackageManager,
-            onAddSource = viewModel::addIndexSource,
-            onRemoveSource = viewModel::removeIndexSource,
-            onSetSourceEnabled = viewModel::setSourceEnabled,
-            onClearSourceError = viewModel::clearSourceError,
-            onSetDownloadMirror = viewModel::setDownloadMirror,
-            onSetDevMode = viewModel::setDevMode,
-            onDismiss = {
-                showSettings = false
-                viewModel.savePluginSettings()
-            }
-        )
     }
 }
 
