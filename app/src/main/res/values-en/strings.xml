@@ -4118,7 +4118,7 @@ Use `/goal pause`, `/goal resume`, or `/goal clear` anytime.</string>
     <string name="update_error_size_mismatch">Downloaded size does not match the expected size (%1$d/%2$d)</string>
     <string name="update_error_digest_mismatch">Checksum verification of the package failed</string>
     <string name="plugin_deps_missing_tools">The container is missing %1$s. Run environment setup in the terminal and try again.</string>
-    <string name="plugin_deps_missing_pnpm">The container is missing pnpm and automatic installation failed. Install it via Environment setup or npm install -g pnpm, or switch back to npm in Plugin settings and try again.</string>
+    <string name="plugin_deps_missing_pnpm">The container is missing a usable pnpm and automatic installation failed. Install it via Environment setup or npm install -g pnpm@10, or switch back to npm in Plugin settings and try again.</string>
     <string name="plugin_deps_pnpm_fallback_hint">If pnpm keeps failing, switch "Plugin package manager" back to npm in Plugin settings and try again.</string>
     <string name="plugin_deps_unsupported_tool">Unsupported dependency tool: %1$s</string>
     <string name="plugin_deps_missing_manifest">Missing npm dependency manifest</string>

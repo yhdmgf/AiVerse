@@ -264,9 +264,10 @@ ask_yn() {
     done
 }
 
-# ── 安装 pnpm：默认包管理器，随 Node 自动安装；失败不影响 npm 与主流程 ──
+# ── 安装 pnpm：可选包管理器，随 Node 自动安装；失败不影响 npm 与主流程 ──
+# pnpm 12 起是原生二进制，在 Android PRoot 内可能无法执行（报 not found）；固定用 Node 脚本版 pnpm 10。
 install_pnpm() {
-    if command -v pnpm >/dev/null 2>&1; then
+    if command -v pnpm >/dev/null 2>&1 && pnpm --version >/dev/null 2>&1; then
         echo "pnpm 已安装：$(pnpm --version 2>/dev/null | head -1)"
         return 0
     fi
@@ -274,16 +275,22 @@ install_pnpm() {
         echo "未检测到 npm，跳过 pnpm；可继续使用 npm。"
         return 0
     fi
-    echo "正在通过 npm 安装 pnpm（可能需要联网）..."
-    if npm install -g pnpm --no-audit --no-fund; then
-        echo "pnpm 安装完成：$(pnpm --version 2>/dev/null | head -1)"
-        return 0
+    echo "正在通过 npm 安装 pnpm 10（可能需要联网）..."
+    if npm install -g pnpm@10 --no-audit --no-fund; then
+        if command -v pnpm >/dev/null 2>&1 && pnpm --version >/dev/null 2>&1; then
+            echo "pnpm 安装完成：$(pnpm --version 2>/dev/null | head -1)"
+            return 0
+        fi
     fi
-    if command -v corepack >/dev/null 2>&1 && corepack enable pnpm >/dev/null 2>&1; then
-        echo "pnpm 已通过 corepack 启用：$(pnpm --version 2>/dev/null | head -1)"
-        return 0
+    if command -v corepack >/dev/null 2>&1; then
+        corepack enable pnpm >/dev/null 2>&1 || true
+        corepack prepare pnpm@10 --activate >/dev/null 2>&1 || true
+        if command -v pnpm >/dev/null 2>&1 && pnpm --version >/dev/null 2>&1; then
+            echo "pnpm 已通过 corepack 启用：$(pnpm --version 2>/dev/null | head -1)"
+            return 0
+        fi
     fi
-    echo "${C_YELLOW}pnpm 安装失败，不影响 npm；可在插件设置中切回 npm，或稍后手动执行 npm install -g pnpm。${C_RESET}"
+    echo "${C_YELLOW}pnpm 安装失败，不影响 npm；可在插件设置中切回 npm，或稍后手动执行 npm install -g pnpm@10。${C_RESET}"
     return 0
 }
 

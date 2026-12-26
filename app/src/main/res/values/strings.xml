@@ -4116,7 +4116,7 @@ AI 将自主循环推进（工具自动放行、PLAN 停用），直到达成、
     <string name="update_error_size_mismatch">安装包大小不符（%1$d/%2$d）</string>
     <string name="update_error_digest_mismatch">安装包摘要校验未通过</string>
     <string name="plugin_deps_missing_tools">容器缺少 %1$s，请到终端执行「环境安装」后重试。</string>
-    <string name="plugin_deps_missing_pnpm">容器缺少 pnpm，且自动安装未成功；可到终端执行「环境安装」或手动 npm install -g pnpm，或在插件设置中切回 npm 后重试。</string>
+    <string name="plugin_deps_missing_pnpm">容器缺少可用的 pnpm，且自动安装未成功；可到终端执行「环境安装」或手动 npm install -g pnpm@10，或在插件设置中切回 npm 后重试。</string>
     <string name="plugin_deps_pnpm_fallback_hint">如果 pnpm 安装失败，可在插件设置中把「插件依赖包管理器」切回 npm 后重试。</string>
     <string name="plugin_deps_unsupported_tool">不支持的依赖工具: %1$s</string>
     <string name="plugin_deps_missing_manifest">缺少 npm 依赖清单</string>
