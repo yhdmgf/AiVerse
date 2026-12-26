@@ -43,7 +43,7 @@ plugin.zip
 | 部分 | 推荐方式 | 交付产物 |
 | --- | --- | --- |
 | 插件逻辑 | TypeScript + 插件 SDK | esbuild 生成 JavaScript 运行时入口 |
-| 页面界面 | Vue 3 单文件组件 + TypeScript，优先使用宿主 `aicode-*` 组件 | Vite 生成 HTML、JavaScript 与 CSS |
+| 页面界面 | Vue 3 单文件组件 + TypeScript，使用随插件打包的 `@jieapi/plugin-sdk/ui` 组件 | Vite 生成 HTML、JavaScript 与 CSS |
 | 项目起点 | `npm create aicode-plugin@latest` 脚手架生成的 TypeScript + Vue 项目 | 清单、运行时与页面一起打包 |
 
 宿主只运行构建产物，源码由开发者维护。只提供技能、子代理或 MCP 配置时，可以直接写 Markdown / JSON，不需要运行时与页面。

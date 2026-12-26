@@ -1,4 +1,5 @@
 import { createApp } from 'vue';
+import { createRouter, createWebHashHistory } from 'vue-router';
 import { AicodeUI } from '@jieapi/plugin-sdk/ui';
 import '@jieapi/plugin-sdk/ui.css';
 import App from './index.vue';
@@ -7,8 +8,8 @@ import ConfigView from './views/ConfigView.vue';
 
 if (window.eruda) window.eruda.init();
 
-const router = window.VueRouter.createRouter({
-  history: window.VueRouter.createWebHashHistory(),
+const router = createRouter({
+  history: createWebHashHistory(),
   routes: [
     { path: '/', redirect: '/gallery' },
     { path: '/gallery', component: GalleryView },

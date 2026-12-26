@@ -1061,7 +1061,7 @@ export interface AicodeBridge {
     /** 设置 CSS 变量并派发 `aicode:theme` 事件。 */
     applyTheme(variables: Record<string, string | number>): void;
 }
-/** 宿主注入的组件库全局对象（`/__aicode/aicode-ui-vue.js`）。 */
+/** `@jieapi/plugin-sdk/ui` 导出的组件库安装对象契约。 */
 export interface AicodeUI {
     install(app: unknown): void;
     renderMarkdown(text: string): string;

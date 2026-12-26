@@ -71,8 +71,8 @@ import java.util.concurrent.atomic.AtomicReference
  * 页面资源经 [PluginWebViewFactory] 的虚拟域加载，与进入设置时的预热共用同一套 WebView 配置。
  * 主题变化时更新 CSS 变量，页面不重新加载。
  *
- * 宿主已内置 `plugin-ui/` 宿主 UI 资产（`aicode.js`、`vue.global.prod.js`、`ui.css`、
- * `eruda.min.js`、`markdown/` 等），[hostUiAssetsAvailable] 默认 true，加载 WebView 渲染页面贡献；
+ * 宿主已内置 `plugin-ui/` 基础资产（`aicode.js`、`eruda.min.js`、`markdown/` 等；
+ * Vue、Vue Router 与组件库由插件页面自行打包），[hostUiAssetsAvailable] 默认 true，加载 WebView 渲染页面贡献；
  * 仅当调用方显式传 false（如资产缺失的降级场景）才提示「页面贡献暂不支持」。
  */
 @Composable

@@ -25,7 +25,7 @@ npm run sync:hook-events            # sync schema and hooks docs from HookEventS
 npm run check:manifests             # sample manifests ↔ schema
 ```
 
-`plugins/template/` is a minimal TypeScript template (one echo tool + one config page); `plugins/schema/plugin.schema.json` is for editor validation of `plugin.json`. `plugins/page-sdk/` is the source for the host page bridge `/__aicode/aicode.js`, `aicode-ui-vue.js` and page type declarations; after changing it, run `npm run build:page-sdk` to regenerate `app/src/main/assets/plugin-ui/` and `plugins/sdk/types/aicode/`.
+`plugins/create-aicode-plugin/` is the official scaffold and built-in template (a minimal TypeScript + Vue project); `plugins/schema/plugin.schema.json` is for editor validation of `plugin.json`. `plugins/page-sdk/` is the source for the host page bridge `/__aicode/aicode.js`, the component library (`@jieapi/plugin-sdk/ui`) and page type declarations; after changing it, run `npm run build:page-sdk` to regenerate `app/src/main/assets/plugin-ui/`, `plugins/sdk/dist/ui/` and `plugins/sdk/types/`.
 
 ### SDK `@jieapi/plugin-sdk`
 
@@ -70,7 +70,7 @@ The SDK covers the process side only; page-side types come from `@jieapi/plugin-
 | --- | --- | --- |
 | `community.demo-kit` | skills, agents, hooks, tools, workspaceTools | minimal declarative kit + project snapshot page |
 | `capability-demo` | tools, uiEntries, shizuku, configPage | tool schemas, settings page, Shizuku |
-| `ui-gallery` | uiEntries, configPage | host UI component library usage |
+| `ui-gallery` | uiEntries, configPage | usage of the bundled UI component library |
 | `dev-tools` | workspaceTools | project tools drawer: build APK, clear cache |
 | `memory-manager` | uiEntries | memory panel inside Settings |
 | `chat-bridge` | uiEntries, hooks | page ↔ process events |

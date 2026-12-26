@@ -101,19 +101,16 @@ Each page is three files of the same name in `src/pages/`:
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <link rel="stylesheet" href="/__aicode/theme.css">
-  <link rel="stylesheet" href="/__aicode/ui.css">
 </head>
 <body>
   <div id="app"></div>
-  <script src="/__aicode/vue.global.prod.js"></script>
-  <script src="/__aicode/aicode-ui-vue.js"></script>
   <script src="/__aicode/aicode.js"></script>
   <script type="module" src="./config.ts"></script>
 </body>
 </html>
 ```
 
-`/__aicode/*` is served by the host and never bundled. Pages use the host Vue runtime; business code and other assets ship with the plugin.
+`/__aicode/*` is served by the host and never bundled: `theme.css` provides theme variables and `aicode.js` injects the page bridge. Vue, Vue Router, the component library and page business code are all bundled with the plugin.
 
 ### Vue entry
 
@@ -121,14 +118,14 @@ Each page is three files of the same name in `src/pages/`:
 
 ```ts
 import { createApp } from 'vue';
+import { AicodeUI } from '@jieapi/plugin-sdk/ui';
+import '@jieapi/plugin-sdk/ui.css';
 import App from './config.vue';
 
-const app = createApp(App);
-if (window.AicodeUI) app.use(window.AicodeUI);
-app.mount('#app');
+createApp(App).use(AicodeUI).mount('#app');
 ```
 
-The build script maps the `vue` import to `window.Vue`, so page output never carries a second copy of the Vue runtime.
+Vue and the component library are resolved from the plugin project's dependencies and bundled into the page output; the host does not provide a built-in Vue runtime.
 
 ### Single-file component
 

@@ -18,9 +18,6 @@ description: "AiVerse 文档「页面桥与槽位入口」：插件页面（槽�
 
 ```html
 <script src="/__aicode/aicode.js"></script>
-<script src="/__aicode/vue.global.prod.js"></script>
-<script src="/__aicode/aicode-ui-vue.js"></script>
-<link rel="stylesheet" href="/__aicode/ui.css">
 ```
 
 宿主统一暴露 `window.aicode`。桥调用返回 Promise（`events.on`、`ui.onBack`、`fs.watch` 等返回注销函数或订阅函数的 API，以及同步的 `applyTheme` 除外）；底层入口是 `window.aicode.call(method, params)`，没有专属封装的分支（如 `webview.login`）也通过它调用。失败时 reject 的 Error 带 `code`（与进程侧错误码一致）。
@@ -38,16 +35,13 @@ window.aicode.events.on((event) => console.log(event.name, event.payload));
 | 资源 | 用途 |
 | --- | --- |
 | `aicode.js` | 页面桥脚本 |
-| `vue.global.prod.js` | 全局 Vue 构建 |
-| `aicode-ui-vue.js` | 宿主 UI 组件库（先加载 Vue） |
-| `ui.css` | 宿主 UI 样式 |
 | `theme.css` | 虚拟路径 `/__aicode/theme.css`，由 App 按当前主题实时生成的 CSS 变量（见下节） |
 | `eruda.min.js` | 页面内调试控制台 |
 | `markdown/` | Markdown 渲染资源 |
 
 ### 页面样式与主题变量
 
-页面加载 `ui.css` 后，用下面这套类名就能得到与 App 设置页一致的观感（尺寸对齐 Compose 组件，无需自己写缩进和方框大小）：
+在页面入口引入 `@jieapi/plugin-sdk/ui.css` 后，用下面这套类名就能得到与 App 设置页一致的观感（尺寸对齐 Compose 组件，无需自己写缩进和方框大小）：
 
 | 层级 | 类名 | 宿主给定的样式 |
 | --- | --- | --- |

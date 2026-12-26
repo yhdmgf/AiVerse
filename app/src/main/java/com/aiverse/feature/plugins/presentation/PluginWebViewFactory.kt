@@ -40,7 +40,7 @@ import java.io.File
  * HTML 响应附带 CSP，禁止远程脚本、iframe 与 object；资源字节走进程内缓存减少重复读盘，
  * 但响应头保持 `Cache-Control: no-store`，插件覆盖与 APK 更新后 WebView 不会继续用旧内容。
  *
- * 降级说明：当前不内置 `plugin-ui/`（`aicode.js`、`vue.global.prod.js` 等）宿主 UI 资产，
+ * 降级说明：当前不内置 `plugin-ui/`（`aicode.js`、`eruda.min.js` 等）宿主基础资产，
  * [hostUiAssetsAvailable] 为 false 时 [`__aicode/`] 路径不提供这些资产（[HostUiAssetHandler] 返回 null），
  * 页面贡献由 [PluginWebPanelScreen] 给出明确的不支持提示。
  */
@@ -494,7 +494,7 @@ object PluginWebViewFactory {
                     setResponseHeaders(mapOf("Cache-Control" to "no-store"))
                 }
             }
-            // 宿主 UI 资产（aicode.js / vue.global.prod.js 等）随 APK 的 assets/plugin-ui 分发。
+            // 宿主基础资产（aicode.js / eruda.min.js 等）随 APK 的 assets/plugin-ui 分发；Vue 与组件库不打进 APK。
             if (path.isBlank() || path.startsWith("/") || path.split('/').any { it == ".." || it == "." }) {
                 return null
             }

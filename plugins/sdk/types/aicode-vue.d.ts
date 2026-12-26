@@ -6,7 +6,7 @@
  * - `@jieapi/plugin-sdk/page/vue`：把同名组件并入 Vue 的 `GlobalComponents`，
  *   让 Volar / vue-tsc 在模板里补全 `<AicodeButton>`、`<aicode-button>` 等标签与它们的 props。
  *
- * `vue` 仅用于类型；页面构建时 `vue` 由宿主的 `/__aicode/vue.global.prod.js` 提供。
+ * `vue` 仅用于类型；页面构建时由插件自行打包 Vue 运行时。
  */
 
 import type {
