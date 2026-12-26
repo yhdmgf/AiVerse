@@ -29,7 +29,7 @@ sealed interface PluginDependencyResult {
     /** 依赖已就绪；[hash] 是依赖输入文件的摘要，文件变化后需要重新准备。 */
     data class Ready(val hash: String) : PluginDependencyResult
 
-    /** 容器里缺少 node/npm 或 python3/venv，引导用户去终端「环境安装」。 */
+    /** 容器里缺少 node/包管理器或 python3/venv，引导用户去终端「环境安装」。 */
     data class MissingRuntime(val message: String) : PluginDependencyResult
 
     /** 安装命令失败，[message] 带截断后的输出。 */
@@ -39,8 +39,8 @@ sealed interface PluginDependencyResult {
 /**
  * 在本地容器、插件自己的安装目录里准备依赖。
  *
- * 命令完全由宿主构造，不接受插件传入；插件目录在容器内可见（`.aiverse` 绑定），
- * 所以 npm 的 `node_modules` 与 pip 的 `.venv` 都留在插件包目录里。
+ * 命令完全由宿主构造，不接受插件传入；插件目录在容器内可见（`.aiverse` 绑定）。
+ * pnpm 直接使用容器全局 store 的硬链接共享，不写入宿主缓存；npm / pip 继续使用独立缓存。
  */
 @Singleton
 class PluginDependencyPreparer @Inject constructor(
@@ -61,21 +61,30 @@ class PluginDependencyPreparer @Inject constructor(
             PluginPackageManager.NPM
         }
         val fingerprint = runCatching { store.fingerprint(runtime, packageManager.id) }.getOrNull()
-        if (fingerprint != null && store.isReady(runtime.pluginId, fingerprint)) {
-            return runCatching {
-                store.link(runtime.installDir, fingerprint, runtime.pluginId)
-                PluginDependencyResult.Ready(sha256(dependency.file))
-            }.getOrElse { PluginDependencyResult.Failed(
-                    appContext.getString(R.string.plugin_deps_cache_restore_failed, it.message ?: it.javaClass.simpleName)
-                ) }
+        if (fingerprint != null) {
+            if (dependency.tool == "npm" && packageManager == PluginPackageManager.PNPM) {
+                if (store.isPnpmReady(runtime.installDir, fingerprint)) {
+                    return PluginDependencyResult.Ready(sha256(dependency.file))
+                }
+            } else if (store.isReady(runtime.pluginId, fingerprint)) {
+                return runCatching {
+                    store.link(runtime.installDir, fingerprint, runtime.pluginId)
+                    PluginDependencyResult.Ready(sha256(dependency.file))
+                }.getOrElse { PluginDependencyResult.Failed(
+                        appContext.getString(R.string.plugin_deps_cache_restore_failed, it.message ?: it.javaClass.simpleName)
+                    ) }
+            }
         }
         val profile = runtimeProfile()
         engine.notReadyHintFor(profile)?.let {
             return PluginDependencyResult.MissingRuntime(it)
         }
 
-        val missing = if (dependency.tool == "npm") checkCommands("node", packageManager.executable)
-        else checkCommands("python3")
+        val missing = if (dependency.tool == "npm") {
+            PluginPackageManagerSupport.ensureAvailable(engine, packageManager)
+        } else {
+            checkCommands("python3")
+        }
         if (missing.isNotEmpty()) {
             val message = if (dependency.tool == "npm" &&
                 packageManager == PluginPackageManager.PNPM &&
@@ -102,7 +111,11 @@ class PluginDependencyPreparer @Inject constructor(
                 File(staging, "package.json").writeText(productionPackageJson(File(staging, dependency.file.name)))
                 val install = when (packageManager) {
                     PluginPackageManager.NPM -> "npm install --no-save --package-lock=false --no-audit --no-fund"
-                    PluginPackageManager.PNPM -> "pnpm install --prod --no-frozen-lockfile"
+                    PluginPackageManager.PNPM -> (
+                        "if [ -f package-lock.json ] && [ ! -f pnpm-lock.yaml ]; then " +
+                            "pnpm import >/dev/null 2>&1 || true; fi; " +
+                            "pnpm install --prod --no-frozen-lockfile"
+                        )
                 }
                 "cd $dir && $install"
             }.getOrElse {
@@ -134,22 +147,37 @@ class PluginDependencyPreparer @Inject constructor(
         if (result.exitCode != 0) {
             store.cleanupStaging()
             FileLogger.w(TAG, "[${runtime.pluginId}] 依赖安装失败 exitCode=${result.exitCode}")
-            return PluginDependencyResult.Failed(tail(result.output))
+            return PluginDependencyResult.Failed(withFallbackHint(tail(result.output), dependency.tool, packageManager))
         }
         val saved = runCatching {
-            if (!store.dependencyOutput(staging).exists()) {
-                error(appContext.getString(R.string.plugin_deps_no_output_dir))
-            }
             if (fingerprint == null) error(appContext.getString(R.string.plugin_deps_fingerprint_failed))
-            store.commit(runtime.pluginId, fingerprint, staging)
-            store.link(runtime.installDir, fingerprint, runtime.pluginId)
+            if (dependency.tool == "npm" && packageManager == PluginPackageManager.PNPM) {
+                store.installPnpmResult(runtime.installDir, staging, fingerprint)
+            } else {
+                if (!store.dependencyOutput(staging).exists()) {
+                    error(appContext.getString(R.string.plugin_deps_no_output_dir))
+                }
+                store.commit(runtime.pluginId, fingerprint, staging)
+                store.link(runtime.installDir, fingerprint, runtime.pluginId)
+            }
         }.getOrElse { error ->
             store.cleanupStaging()
             return PluginDependencyResult.Failed(
-                appContext.getString(R.string.plugin_deps_cache_commit_failed, error.message ?: error.javaClass.simpleName)
+                withFallbackHint(
+                    appContext.getString(R.string.plugin_deps_cache_commit_failed, error.message ?: error.javaClass.simpleName),
+                    dependency.tool,
+                    packageManager
+                )
             )
         }
-        FileLogger.i(TAG, "[${runtime.pluginId}] 依赖准备完成，已写入缓存")
+        FileLogger.i(
+            TAG,
+            if (dependency.tool == "npm" && packageManager == PluginPackageManager.PNPM) {
+                "[${runtime.pluginId}] 依赖准备完成，已写入插件安装目录（pnpm store 共享）"
+            } else {
+                "[${runtime.pluginId}] 依赖准备完成，已写入缓存"
+            }
+        )
         return PluginDependencyResult.Ready(sha256(dependency.file))
     }
 
@@ -208,6 +236,13 @@ class PluginDependencyPreparer @Inject constructor(
         val lines = output.trim().lines().takeLast(MAX_TAIL_LINES).joinToString("\n")
         return lines.take(MAX_TAIL_CHARS).ifBlank { appContext.getString(R.string.plugin_deps_no_output) }
     }
+
+    private fun withFallbackHint(message: String, tool: String, packageManager: PluginPackageManager): String =
+        if (tool == "npm" && packageManager == PluginPackageManager.PNPM) {
+            message + "\n" + appContext.getString(R.string.plugin_deps_pnpm_fallback_hint)
+        } else {
+            message
+        }
 
     private fun shellQuote(value: String): String = "'" + value.replace("'", "'\\''") + "'"
 

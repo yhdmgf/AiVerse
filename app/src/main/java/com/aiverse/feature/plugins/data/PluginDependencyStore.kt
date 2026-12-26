@@ -13,9 +13,10 @@ import java.security.MessageDigest
 import java.util.UUID
 
 /**
- * 插件运行时依赖的独立缓存。
+ * 插件运行时依赖管理。
  *
- * 插件代码目录会随版本替换，依赖目录不属于安装包生命周期；缓存目录只在完整依赖环境提交后才可见。
+ * npm / pip 仍使用按插件与依赖指纹隔离的宿主缓存；pnpm 直接依赖容器全局 store 的硬链接共享，
+ * 不再把 node_modules 复制到宿主缓存，而是安装完成后放进插件自己的安装目录，并在目录内记录指纹。
  */
 class PluginDependencyStore(private val rootDir: File) {
     private val dependenciesDir = File(rootDir, "dependencies")
@@ -23,7 +24,7 @@ class PluginDependencyStore(private val rootDir: File) {
 
     fun fingerprint(runtime: PluginRuntime, packageManager: String = PluginPackageManager.NPM.id): String {
         val tool = runtime.dependencies?.tool.orEmpty()
-        // 只有 Node.js 依赖受包管理器影响。默认 npm 不追加标记，保持旧缓存指纹不变；
+        // 只有 Node.js 依赖受包管理器影响。npm 不追加标记，保持 npm 缓存指纹不变；
         // pnpm 追加独立标记，避免切到 pnpm 后直接命中旧的 npm 缓存。
         val manager = if (tool == "npm") PluginPackageManager.fromId(packageManager).id else ""
         val input = buildString {
@@ -49,6 +50,30 @@ class PluginDependencyStore(private val rootDir: File) {
         val dir = directory(pluginId, fingerprint)
         val marker = File(dir, COMPLETE_MARKER)
         return marker.isFile && dependencyOutput(dir).exists()
+    }
+
+    /** pnpm 安装结果直接落在插件安装目录；只检查目录和本地指纹标记，不再写入宿主缓存。 */
+    fun isPnpmReady(pluginDir: File, fingerprint: String): Boolean {
+        val nodeModules = File(pluginDir, "node_modules")
+        val marker = File(nodeModules, PNPM_FINGERPRINT_FILE)
+        return nodeModules.isDirectory && marker.isFile &&
+            runCatching { marker.readText().trim() == fingerprint }.getOrDefault(false)
+    }
+
+    /**
+     * 把 pnpm 暂存目录里的 node_modules 移到插件安装目录。
+     *
+     * 包文件由 pnpm 硬链接到全局 store；这里只搬目录、保留 pnpm 内部的相对符号链接，
+     * 不再提交到宿主缓存，也不再在插件目录里放缓存软链。
+     */
+    fun installPnpmResult(pluginDir: File, staging: File, fingerprint: String) {
+        val source = File(staging, "node_modules")
+        if (!source.isDirectory) throw IOException("依赖安装结果不存在")
+        File(source, PNPM_FINGERPRINT_FILE).writeText("$fingerprint\n")
+        val target = File(pluginDir, "node_modules")
+        deleteTree(target)
+        if (!source.renameTo(target)) throw IOException("无法写入插件依赖目录")
+        deleteTree(staging)
     }
 
     /** 创建独立准备目录，并复制依赖输入；调用方必须在成功后调用 [commit]。 */
@@ -153,5 +178,6 @@ class PluginDependencyStore(private val rootDir: File) {
 
     companion object {
         const val COMPLETE_MARKER = ".complete"
+        const val PNPM_FINGERPRINT_FILE = ".aiverse-pnpm-fingerprint"
     }
 }
