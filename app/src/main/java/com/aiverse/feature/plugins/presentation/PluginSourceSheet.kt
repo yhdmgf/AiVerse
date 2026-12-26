@@ -62,7 +62,7 @@ import compose.icons.feathericons.Trash2
  * 「第三方插件源」管理弹层：顶部输入框 + 添加按钮，下方按顺序列出官方索引与自定义来源，
  * 自定义来源可在行尾删除（删除前弹二次确认），官方索引固定保留且不可删除。
  *
- * 版式与 [PluginSettingsSheet] 同源：AdaptiveModalBottomSheet + 可滚动列 + imePadding，
+ * 沿用插件页弹层的 AdaptiveModalBottomSheet + 可滚动列 + imePadding 版式，
  * 列表行沿用插件页既有的「图标托盘 + 标题 / 地址」密度基线。
  */
 @OptIn(ExperimentalMaterial3Api::class)
