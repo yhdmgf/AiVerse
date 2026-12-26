@@ -12,10 +12,10 @@ class PluginModeManifestTest {
         val json = """
             {
               "manifestVersion": 1,
-              "id": "aicode.mode-manager",
+              "id": "aiverse.mode-manager",
               "name": "Mode Manager",
               "version": "1.0.0",
-              "publisher": "aicode",
+              "publisher": "aiverse",
               "repository": "https://github.com/yhdmgf/aiverse-plugins",
               "description": "Custom modes",
               "license": "MIT",

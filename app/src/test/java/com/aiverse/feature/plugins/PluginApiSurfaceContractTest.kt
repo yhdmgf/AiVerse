@@ -461,8 +461,8 @@ class PluginApiSurfaceContractTest {
         assertTrue(schema.contains("\"required\""))
         val contributes = kotlinx.serialization.json.Json.parseToJsonElement(schema)
             .jsonObject["properties"]!!.jsonObject["contributes"]!!.jsonObject["properties"]!!.jsonObject
-        val expected = setOf("agents", "backup", "completions", "configPage", "dashboards", "executionBackends", "hooks", "languageServers", "languages", "mcp", "modelAccess", "overlay", "providers", "sessionSources", "sessions", "shizuku", "skills", "ssh", "styleTokens", "themes", "tools", "uiEntries", "workflows", "workspaceTools")
-        assertEquals(24, expected.size)
+        val expected = setOf("agents", "backup", "completions", "configPage", "dashboards", "executionBackends", "hooks", "languageServers", "languages", "mcp", "modelAccess", "modes", "overlay", "providers", "sessionSources", "sessions", "shizuku", "skills", "ssh", "styleTokens", "themes", "tools", "uiEntries", "workflows", "workspaceTools")
+        assertEquals(25, expected.size)
         assertEquals(expected, contributes.keys)
     }
 }
