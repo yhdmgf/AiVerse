@@ -93,7 +93,7 @@ python3 -c "import shutil; shutil.make_archive('../demo-kit-1.0.0', 'zip', '.')"
 | `npm` | 生成仅含生产 `dependencies` 的 `package.json`。默认使用 npm：执行 `npm install --no-save --package-lock=false --no-audit --no-fund`，按 `aiverseDir/dependencies/<pluginId>/<fingerprint>` 缓存并软链到插件目录。切换为 pnpm 后执行 `pnpm install --prod --no-frozen-lockfile`（同目录有 `package-lock.json` 且没有 `pnpm-lock.yaml` 时先执行 `pnpm import`），成功后将 `node_modules` 直接移入插件安装目录，并在其中记录依赖指纹；包文件由容器全局 pnpm store 硬链接共享。 |
 | `pip` | `python3 -m venv .venv && .venv/bin/pip install --disable-pip-version-check -r <file>`，按插件与指纹缓存 `.venv` 后软链到插件目录。 |
 
-插件设置里的「插件依赖包管理器」默认是 npm，老用户没有该设置时也按 npm 处理；可切换为 pnpm 以使用容器全局 store 共享。切换只影响之后的依赖准备和开发构建，不会自动重装已安装插件。pnpm 模式下插件安装目录里的 `node_modules` 是真实目录（不是指向宿主缓存的软链），插件版本替换后需要重新点一次「准备依赖」，但会直接复用容器全局 store，通常无需重新下载；npm 模式下 `node_modules` 可能是指向宿主缓存的软链。不要将 `node_modules` / `.venv` 打包进发布 zip。容器缺少 Node.js 或 python3 / venv 时会提示去终端「环境安装」；环境安装会随 Node.js 自动安装 pnpm，选择 pnpm 但缺少时也会尝试用现有 npm 自动安装，失败时提示切回 npm。完整规则见[依赖准备](/advanced/plugin/tools-runtime#依赖准备)。
+插件设置里的「插件依赖包管理器」默认是 npm，老用户没有该设置时也按 npm 处理；可切换为 pnpm 以使用容器全局 store 共享。切换只影响之后的依赖准备和开发构建，不会自动重装已安装插件。pnpm 模式下插件安装目录里的 `node_modules` 是真实目录（不是指向宿主缓存的软链），插件版本替换后需要重新点一次「准备依赖」，但会直接复用容器全局 store，通常无需重新下载；npm 模式下 `node_modules` 可能是指向宿主缓存的软链。不要将 `node_modules` / `.venv` 打包进发布 zip。容器缺少 Node.js 或 python3 / venv 时会提示去终端「环境安装」；环境安装会随 Node.js 自动安装 pnpm，选择 pnpm 但缺少或不可执行时也会尝试用现有 npm 自动安装（固定 pnpm 10 并通过 `pnpm --version` 校验；pnpm 12 起的原生二进制在 Android PRoot 容器内可能无法执行），失败时提示切回 npm。完整规则见[依赖准备](/advanced/plugin/tools-runtime#依赖准备)。
 
 ## 商店、索引与更新
 

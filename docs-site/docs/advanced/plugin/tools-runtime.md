@@ -377,7 +377,7 @@ TypeScript 插件也可以用 SDK 的 `Card` 构建器代替手写 JSON，用法
 - **pnpm（可选）**：同目录有 `package-lock.json` 且没有 `pnpm-lock.yaml` 时先执行 `pnpm import`，再执行 `pnpm install --prod --no-frozen-lockfile`。成功后把暂存的 `node_modules` 直接移入插件安装目录，并在其中记录依赖指纹；不再写入宿主依赖缓存。包文件通过容器全局 pnpm store 的硬链接共享，与开发目录及其他 pnpm 项目共用同一份实体。依赖清单或 `pnpm-lock.yaml` 变化时按指纹重新安装；插件版本替换会替换安装目录，重新点「准备依赖」即可用已预热的 store 快速重装。
 - **pip**：执行 `python3 -m venv .venv && .venv/bin/pip install --disable-pip-version-check -r <file>`，沿用宿主指纹缓存并把 `.venv` 软链进插件安装目录；Python runtime 优先使用缓存虚拟环境中的解释器。
 - 插件安装目录里的 `node_modules` / `.venv` **不要打包进发布 zip**（侧载/打包本身也会跳过它们）；pnpm 模式下 `node_modules` 是真实目录。
-- 准备命令在插件自己的终端标签里执行（终端默认隐藏这类标签），离开插件页后继续运行；准备结果会持久化保存，刷新或重启后仍可识别；准备期间若插件已替换或卸载，旧任务的结果不会覆盖新安装的状态。环境安装会随 Node.js 自动安装 pnpm；准备或开发构建缺少 pnpm 时会尝试用容器里已有的 npm 自动安装，再尝试 `corepack enable pnpm`，仍失败则提示用户手动安装或切回 npm。
+- 准备命令在插件自己的终端标签里执行（终端默认隐藏这类标签），离开插件页后继续运行；准备结果会持久化保存，刷新或重启后仍可识别；准备期间若插件已替换或卸载，旧任务的结果不会覆盖新安装的状态。环境安装会随 Node.js 自动安装 pnpm；准备或开发构建缺少可用 pnpm 时会尝试用容器里已有的 npm 自动安装（固定 pnpm 10 并通过 `pnpm --version` 校验；pnpm 12 起的原生二进制在 Android PRoot 容器内可能无法执行），再尝试 corepack 准备 pnpm 10，仍失败则提示用户手动安装或切回 npm。
 
 「开发中」的插件不走这套流程：它直接读取开发目录，依赖也使用开发目录里已有的 `node_modules` 或 `.venv`，详情页没有「准备依赖」按钮。详见[开发者侧载](/advanced/plugin/quick-start#_3-开发者侧载)。
 
