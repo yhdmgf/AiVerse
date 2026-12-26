@@ -525,7 +525,7 @@
     <string name="plugins_update_notify_title">插件更新提醒</string>
     <string name="plugins_update_notify_desc">启动时检查已安装插件的可更新版本</string>
     <string name="plugins_package_manager_title">插件依赖包管理器</string>
-    <string name="plugins_package_manager_desc">当前：%1$s。默认 pnpm，依赖由容器全局 store 硬链接共享；可切换 npm 作为兼容回退，切换后下次准备依赖时生效</string>
+    <string name="plugins_package_manager_desc">当前：%1$s。默认 npm；可切换到 pnpm，依赖由容器全局 store 硬链接共享。切换后下次准备依赖时生效</string>
     <string name="plugins_package_manager_npm">npm</string>
     <string name="plugins_package_manager_pnpm">pnpm</string>
     <string name="plugins_store_sources_label">第三方插件源</string>

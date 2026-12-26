@@ -6,7 +6,7 @@ import com.aiverse.feature.plugins.data.PluginPackageManager
 /**
  * 插件 Node.js 依赖链路的运行时探测与引导。
  *
- * pnpm 是默认包管理器；旧容器可能只有 Node.js + npm，因此选择 pnpm 但缺少可执行文件时，
+ * pnpm 是可选的包管理器；旧容器可能只有 Node.js + npm，因此选择 pnpm 但缺少可执行文件时，
  * 先用现有 npm 自动安装；失败再由上层提示用户切回 npm 或手动安装。
  */
 internal object PluginPackageManagerSupport {

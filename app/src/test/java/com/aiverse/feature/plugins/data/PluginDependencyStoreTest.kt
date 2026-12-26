@@ -26,12 +26,12 @@ class PluginDependencyStoreTest {
     )
 
     @Test
-    fun packageManager_defaultsToPnpm_forMissingOrInvalidValue() {
-        assertEquals(PluginPackageManager.PNPM, PluginPackageManager.fromId(null))
-        assertEquals(PluginPackageManager.PNPM, PluginPackageManager.fromId(""))
-        assertEquals(PluginPackageManager.PNPM, PluginPackageManager.fromId("yarn"))
-        assertEquals(PluginPackageManager.PNPM, PluginPackageManager.fromId("pnpm"))
+    fun packageManager_defaultsToNpm_forMissingOrInvalidValue() {
+        assertEquals(PluginPackageManager.NPM, PluginPackageManager.fromId(null))
+        assertEquals(PluginPackageManager.NPM, PluginPackageManager.fromId(""))
+        assertEquals(PluginPackageManager.NPM, PluginPackageManager.fromId("yarn"))
         assertEquals(PluginPackageManager.NPM, PluginPackageManager.fromId(" NPM "))
+        assertEquals(PluginPackageManager.PNPM, PluginPackageManager.fromId(" PNPM "))
     }
 
     @Test

@@ -525,7 +525,7 @@
     <string name="plugins_update_notify_title">Plugin update alerts</string>
     <string name="plugins_update_notify_desc">Check installed plugins for updates on launch</string>
     <string name="plugins_package_manager_title">Plugin package manager</string>
-    <string name="plugins_package_manager_desc">Current: %1$s. pnpm is the default and shares packages through the container global store; switch to npm as a compatibility fallback. Takes effect on the next dependency preparation</string>
+    <string name="plugins_package_manager_desc">Current: %1$s. npm is the default; switch to pnpm to share packages through the container global store. Takes effect on the next dependency preparation</string>
     <string name="plugins_package_manager_npm">npm</string>
     <string name="plugins_package_manager_pnpm">pnpm</string>
     <string name="plugins_store_sources_label">Third-party sources</string>

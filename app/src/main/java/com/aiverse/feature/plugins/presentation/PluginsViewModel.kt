@@ -516,9 +516,9 @@ class PluginsViewModel @Inject constructor(
         }
     }
 
-    /** 插件依赖与开发构建使用的 Node.js 包管理器；默认 pnpm，可切换 npm。 */
+    /** 插件依赖与开发构建使用的 Node.js 包管理器；默认 npm，可切换 pnpm。 */
     val packageManager: StateFlow<PluginPackageManager> = storeSettingsRepository.packageManager
-        .stateIn(viewModelScope, SharingStarted.Eagerly, PluginPackageManager.PNPM)
+        .stateIn(viewModelScope, SharingStarted.Eagerly, PluginPackageManager.NPM)
 
     fun setPackageManager(manager: PluginPackageManager) {
         viewModelScope.launch(Dispatchers.IO) {
