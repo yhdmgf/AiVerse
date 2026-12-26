@@ -89,7 +89,7 @@ Base tools + Python 3 + pip
 
 Node.js / frontend development
 
-Base tools + Node.js + npm
+Base tools + Node.js + npm + pnpm
 
 Kotlin / Android development
 
