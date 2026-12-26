@@ -80,7 +80,7 @@ python3 -c "import shutil; shutil.make_archive('../demo-kit-1.0.0', 'zip', '.')"
 
 1. "Settings → Plugins → settings icon (top right)" → enable "Developer sideloading";
 2. Put the project directory in the container at `~/.aiverse/plugin-dev/<project>/` (host side: `filesDir/aiverse/plugin-dev/`, always on the device); each directory must contain `plugin.json`. In local mode you can simply let the AI create the project in this directory;
-3. Back on the plugins page, open the "Developing" tab and turn on the switch in the list: an unregistered project is registered from the dev directory, has dependencies installed and the build run if needed, then is enabled; projects with an invalid manifest keep the switch disabled. On the project detail page the button is "Install" before registration, and "Reload" plus "Uninstall" afterwards. Saving files reloads automatically, pull to refresh rescans.
+3. Back on the plugins page, open the "Developing" tab and turn on the switch in the list: an unregistered project is registered from the dev directory, has dependencies installed with the package manager selected in plugin settings (npm by default, pnpm optional) and the build run if needed, then is enabled; projects with an invalid manifest keep the switch disabled. On the project detail page the button is "Install" before registration, and "Reload" plus "Uninstall" afterwards. Saving files reloads automatically, pull to refresh rescans.
 
 Development plugins read the dev directory directly without packaging a zip; `.git`, `node_modules`, `.venv`, `dist` and similar directories are ignored for change detection. Sideloaded plugins do not participate in online updates. This directory always lives in the local container; in remote SSH mode you must still sync the project there rather than to the remote server's home.
 
@@ -90,10 +90,10 @@ When `runtime.dependencies` is declared, "Prepare dependencies" appears in the p
 
 | tool | Command |
 | --- | --- |
-| `npm` | Writes a staging `package.json` with production `dependencies` only and runs `npm install --no-save --package-lock=false --no-audit --no-fund` |
+| `npm` | Writes a staging `package.json` with production `dependencies` only; runs `npm install --no-save --package-lock=false --no-audit --no-fund` by default, or `pnpm install --prod --no-frozen-lockfile` when pnpm is selected in the plugin settings (top-right settings) |
 | `pip` | `python3 -m venv .venv && .venv/bin/pip install --disable-pip-version-check -r <file>` |
 
-`node_modules` / `.venv` in the plugin install directory may be symlinks into the cache; never include them in the release zip. If the container lacks node / npm or python3 / venv the UI points to the terminal's environment setup. See [dependency preparation](/en/advanced/plugin/tools-runtime#dependency-preparation) for the full cache and invalidation rules.
+The plugin setting "Plugin package manager" defaults to npm, and existing users without the setting also use npm. Switching only affects later dependency preparation and dev builds; existing installed plugins are not reinstalled automatically. With pnpm, the cache fingerprint includes the package manager and `pnpm-lock.yaml`, keeping it separate from npm caches. `node_modules` / `.venv` in the plugin install directory may be symlinks into the cache; never include them in the release zip. If the container lacks node and the selected package manager (npm or pnpm), or python3 / venv, the UI points to the terminal's environment setup. If pnpm is selected but not installed, the UI suggests installing pnpm or switching back to npm instead of falling back to npm automatically. See [dependency preparation](/en/advanced/plugin/tools-runtime#dependency-preparation) for the full cache and invalidation rules.
 
 ## Store, index and updates
 

@@ -80,7 +80,7 @@ python3 -c "import shutil; shutil.make_archive('../demo-kit-1.0.0', 'zip', '.')"
 
 1. 「设置 → 插件 → 右上角设置」开启「开发者侧载」；
 2. 把项目目录放进容器的 `~/.aiverse/plugin-dev/<项目目录>/`（宿主侧为 `filesDir/aiverse/plugin-dev/`，始终在本机），每个目录须含 `plugin.json`。本地模式下可以直接让 AI 在这个目录里创建项目；
-3. 回到插件页「开发中」标签，打开列表右侧开关：尚未登记的项目会先登记开发目录、安装依赖并按需构建，再启用；清单无效的项目开关不可用。项目详情未登记时按钮为「安装」，登记后为「重载」与「卸载」。保存文件自动重载，下拉可重新扫描。
+3. 回到插件页「开发中」标签，打开列表右侧开关：尚未登记的项目会先登记开发目录、按插件设置里选定的包管理器（默认 npm，可切换 pnpm）安装依赖并按需构建，再启用；清单无效的项目开关不可用。项目详情未登记时按钮为「安装」，登记后为「重载」与「卸载」。保存文件自动重载，下拉可重新扫描。
 
 开发版直接读取开发目录，不打包成 zip；`.git`、`node_modules`、`.venv`、`dist` 等目录不参与变更检测。侧载不参与在线更新。该目录始终在本地容器中，远程 SSH 模式下也需把项目同步到这里，而不是远端服务器的 home。
 
@@ -90,10 +90,10 @@ python3 -c "import shutil; shutil.make_archive('../demo-kit-1.0.0', 'zip', '.')"
 
 | tool | 命令 |
 | --- | --- |
-| `npm` | 生成仅含生产 `dependencies` 的 `package.json`，执行 `npm install --no-save --package-lock=false --no-audit --no-fund` |
+| `npm` | 生成仅含生产 `dependencies` 的 `package.json`；默认执行 `npm install --no-save --package-lock=false --no-audit --no-fund`，在插件页右上角设置中切换为 pnpm 后执行 `pnpm install --prod --no-frozen-lockfile` |
 | `pip` | `python3 -m venv .venv && .venv/bin/pip install --disable-pip-version-check -r <file>` |
 
-插件安装目录中的 `node_modules` / `.venv` 可能是指向缓存的符号链接，不要打包进发布 zip。容器缺少 node / npm 或 python3 / venv 时会提示去终端「环境安装」。完整缓存与失效规则见[依赖准备](/advanced/plugin/tools-runtime#依赖准备)。
+插件设置里的「插件依赖包管理器」默认是 npm，老用户没有该设置时也按 npm 处理；切换只影响之后的依赖准备和开发构建，不会自动重装已安装插件。选择 pnpm 时缓存指纹会带上包管理器与 `pnpm-lock.yaml`，与 npm 缓存互相隔离。插件安装目录中的 `node_modules` / `.venv` 可能是指向缓存的符号链接，不要打包进发布 zip。容器缺少 node 与所选包管理器（npm 或 pnpm）或 python3 / venv 时会提示去终端「环境安装」；选择 pnpm 但未安装时会提示安装 pnpm 或切回 npm，不会自动改用 npm。完整缓存与失效规则见[依赖准备](/advanced/plugin/tools-runtime#依赖准备)。
 
 ## 商店、索引与更新
 
