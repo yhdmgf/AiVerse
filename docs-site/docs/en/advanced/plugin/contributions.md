@@ -244,7 +244,7 @@ Effect: a group for this source appears in the sidebar; legacy `sessionSources` 
 
 Effect: once the plugin is enabled, each mode appears under the "Plugin modes" group of the chat input mode menu with key `<pluginId>:<localId>`. Selecting one stores that key on the session; permissions still follow the built-in mode mapped from `baseMode`, while tools are filtered by the allow/deny lists and custom modes always exclude `planMode`. Disabling or uninstalling the plugin removes its modes immediately, and a session whose key no longer resolves falls back to its saved base mode. No `runtime` is required.
 
-A config page can override manifest defaults through the existing page bridge by writing `data://modes.json`: the shape matches the `modes` array but `prompt` holds inline text; the file is capped at 256 KiB and 16 entries, falls back to manifest defaults when corrupt, and is re-read when opening the mode menu or before sending a message. Full fields: [plugin.json manifest reference](./manifest#modes).
+A config page can override manifest defaults through the existing page bridge by writing `data://modes.json`: the root is `{ "modes": [...] }`; when valid, the whole list replaces the manifest declaration, and `prompt` holds inline text. The file is capped at 256 KiB and 16 entries; a missing, corrupt, or oversized file falls back to manifest defaults, and invalid entries are skipped (`baseMode` is required in override entries, and a missing or invalid value skips that entry; the `name` limit also differs from the manifest — see the manifest reference). The host re-reads it when opening the mode menu or before sending a message. Full fields: [plugin.json manifest reference](./manifest#modes).
 
 ## The five authorization declarations
 
