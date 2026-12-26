@@ -80,7 +80,7 @@ python3 -c "import shutil; shutil.make_archive('../demo-kit-1.0.0', 'zip', '.')"
 
 1. 「设置 → 插件 → 右上角设置」开启「开发者侧载」；
 2. 把项目目录放进容器的 `~/.aiverse/plugin-dev/<项目目录>/`（宿主侧为 `filesDir/aiverse/plugin-dev/`，始终在本机），每个目录须含 `plugin.json`。本地模式下可以直接让 AI 在这个目录里创建项目；
-3. 回到插件页「开发中」标签，打开列表右侧开关：尚未登记的项目会先登记开发目录、按插件设置里选定的包管理器（默认 pnpm，可切换 npm）安装依赖并按需构建，再启用；清单无效的项目开关不可用。项目详情未登记时按钮为「安装」，登记后为「重载」与「卸载」。保存文件自动重载，下拉可重新扫描。
+3. 回到插件页「开发中」标签，打开列表右侧开关：尚未登记的项目会先登记开发目录、按插件设置里选定的包管理器（默认 npm，可切换 pnpm）安装依赖并按需构建，再启用；清单无效的项目开关不可用。项目详情未登记时按钮为「安装」，登记后为「重载」与「卸载」。保存文件自动重载，下拉可重新扫描。
 
 开发版直接读取开发目录，不打包成 zip；`.git`、`node_modules`、`.venv`、`dist` 等目录不参与变更检测。侧载不参与在线更新。该目录始终在本地容器中，远程 SSH 模式下也需把项目同步到这里，而不是远端服务器的 home。
 
@@ -90,10 +90,10 @@ python3 -c "import shutil; shutil.make_archive('../demo-kit-1.0.0', 'zip', '.')"
 
 | tool | 准备方式 |
 | --- | --- |
-| `npm` | 生成仅含生产 `dependencies` 的 `package.json`。默认使用 pnpm：执行 `pnpm install --prod --no-frozen-lockfile`（同目录有 `package-lock.json` 且没有 `pnpm-lock.yaml` 时先执行 `pnpm import`），成功后将 `node_modules` 直接移入插件安装目录，并在其中记录依赖指纹；包文件由容器全局 pnpm store 硬链接共享。切换为 npm 后执行 `npm install --no-save --package-lock=false --no-audit --no-fund`，按 `aiverseDir/dependencies/<pluginId>/<fingerprint>` 缓存并软链到插件目录。 |
+| `npm` | 生成仅含生产 `dependencies` 的 `package.json`。默认使用 npm：执行 `npm install --no-save --package-lock=false --no-audit --no-fund`，按 `aiverseDir/dependencies/<pluginId>/<fingerprint>` 缓存并软链到插件目录。切换为 pnpm 后执行 `pnpm install --prod --no-frozen-lockfile`（同目录有 `package-lock.json` 且没有 `pnpm-lock.yaml` 时先执行 `pnpm import`），成功后将 `node_modules` 直接移入插件安装目录，并在其中记录依赖指纹；包文件由容器全局 pnpm store 硬链接共享。 |
 | `pip` | `python3 -m venv .venv && .venv/bin/pip install --disable-pip-version-check -r <file>`，按插件与指纹缓存 `.venv` 后软链到插件目录。 |
 
-插件设置里的「插件依赖包管理器」默认是 pnpm，老用户没有该设置时也按 pnpm 处理；可切换为 npm 作为兼容回退。切换只影响之后的依赖准备和开发构建，不会自动重装已安装插件。pnpm 模式下插件安装目录里的 `node_modules` 是真实目录（不是指向宿主缓存的软链），插件版本替换后需要重新点一次「准备依赖」，但会直接复用容器全局 store，通常无需重新下载。不要将 `node_modules` / `.venv` 打包进发布 zip。容器缺少 Node.js 或 python3 / venv 时会提示去终端「环境安装」；默认 pnpm 随环境安装自动安装，缺少时也会尝试用现有 npm 自动安装，失败时提示切回 npm。完整规则见[依赖准备](/advanced/plugin/tools-runtime#依赖准备)。
+插件设置里的「插件依赖包管理器」默认是 npm，老用户没有该设置时也按 npm 处理；可切换为 pnpm 以使用容器全局 store 共享。切换只影响之后的依赖准备和开发构建，不会自动重装已安装插件。pnpm 模式下插件安装目录里的 `node_modules` 是真实目录（不是指向宿主缓存的软链），插件版本替换后需要重新点一次「准备依赖」，但会直接复用容器全局 store，通常无需重新下载；npm 模式下 `node_modules` 可能是指向宿主缓存的软链。不要将 `node_modules` / `.venv` 打包进发布 zip。容器缺少 Node.js 或 python3 / venv 时会提示去终端「环境安装」；环境安装会随 Node.js 自动安装 pnpm，选择 pnpm 但缺少时也会尝试用现有 npm 自动安装，失败时提示切回 npm。完整规则见[依赖准备](/advanced/plugin/tools-runtime#依赖准备)。
 
 ## 商店、索引与更新
 

@@ -371,10 +371,10 @@ TypeScript 插件也可以用 SDK 的 `Card` 构建器代替手写 JSON，用法
 
 在插件详情页点击「准备依赖」时，宿主准备第三方库：
 
-- **包管理器选择**：Node.js 依赖默认使用 pnpm，可在插件页右上角设置里的「插件依赖包管理器」切换为 npm；老用户没有该设置时也按 pnpm 处理。切换只影响之后的依赖准备和开发构建，不会自动重装已安装插件。
+- **包管理器选择**：Node.js 依赖默认使用 npm，可在插件页右上角设置里的「插件依赖包管理器」切换为 pnpm；老用户没有该设置时也按 npm 处理。切换只影响之后的依赖准备和开发构建，不会自动重装已安装插件。
 - **命令与暂存目录**：宿主在 `dependencies/.staging/` 中生成仅含生产 `dependencies` 的 `package.json` 并执行固定命令（不接受插件传入）。
-- **pnpm（默认）**：同目录有 `package-lock.json` 且没有 `pnpm-lock.yaml` 时先执行 `pnpm import`，再执行 `pnpm install --prod --no-frozen-lockfile`。成功后把暂存的 `node_modules` 直接移入插件安装目录，并在其中记录依赖指纹；不再写入宿主依赖缓存。包文件通过容器全局 pnpm store 的硬链接共享，与开发目录及其他 pnpm 项目共用同一份实体。依赖清单或 `pnpm-lock.yaml` 变化时按指纹重新安装；插件版本替换会替换安装目录，重新点「准备依赖」即可用已预热的 store 快速重装。
-- **npm（兼容回退）**：执行 `npm install --no-save --package-lock=false --no-audit --no-fund`；沿用宿主指纹缓存 `aiverseDir/dependencies/<pluginId>/<fingerprint>`，完成后写入 `.complete` 标记，命中缓存时把 `node_modules` 软链进插件安装目录。npm 与 pnpm 的依赖指纹互相隔离。构建期 SDK、TypeScript、bundler 和 `devDependencies` 不会进入运行时；运行时需要的库必须放在 `dependencies`，并在构建时 external。
+- **npm（默认）**：执行 `npm install --no-save --package-lock=false --no-audit --no-fund`；沿用宿主指纹缓存 `aiverseDir/dependencies/<pluginId>/<fingerprint>`，完成后写入 `.complete` 标记，命中缓存时把 `node_modules` 软链进插件安装目录。npm 与 pnpm 的依赖指纹互相隔离。构建期 SDK、TypeScript、bundler 和 `devDependencies` 不会进入运行时；运行时需要的库必须放在 `dependencies`，并在构建时 external。
+- **pnpm（可选）**：同目录有 `package-lock.json` 且没有 `pnpm-lock.yaml` 时先执行 `pnpm import`，再执行 `pnpm install --prod --no-frozen-lockfile`。成功后把暂存的 `node_modules` 直接移入插件安装目录，并在其中记录依赖指纹；不再写入宿主依赖缓存。包文件通过容器全局 pnpm store 的硬链接共享，与开发目录及其他 pnpm 项目共用同一份实体。依赖清单或 `pnpm-lock.yaml` 变化时按指纹重新安装；插件版本替换会替换安装目录，重新点「准备依赖」即可用已预热的 store 快速重装。
 - **pip**：执行 `python3 -m venv .venv && .venv/bin/pip install --disable-pip-version-check -r <file>`，沿用宿主指纹缓存并把 `.venv` 软链进插件安装目录；Python runtime 优先使用缓存虚拟环境中的解释器。
 - 插件安装目录里的 `node_modules` / `.venv` **不要打包进发布 zip**（侧载/打包本身也会跳过它们）；pnpm 模式下 `node_modules` 是真实目录。
 - 准备命令在插件自己的终端标签里执行（终端默认隐藏这类标签），离开插件页后继续运行；准备结果会持久化保存，刷新或重启后仍可识别；准备期间若插件已替换或卸载，旧任务的结果不会覆盖新安装的状态。环境安装会随 Node.js 自动安装 pnpm；准备或开发构建缺少 pnpm 时会尝试用容器里已有的 npm 自动安装，再尝试 `corepack enable pnpm`，仍失败则提示用户手动安装或切回 npm。
