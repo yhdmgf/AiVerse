@@ -212,6 +212,40 @@ description: "AiVerse 文档「贡献与授权声明」：介绍插件清单中 
 
 生效方式：侧栏出现该来源的分组；旧版 `sessionSources` 通过 `ui.invoke` 调用上述 handler（最多 64 项），不把外部消息写入本地数据库。新版 `sessions` 贡献（最多 32 项、`readMessages` 必填、通过 `sessions.invoke` 调用，可与旧版共存）及两套协议的完整说明见[外部会话源协议](./session)。
 
+### 10. modes —— 自定义工作模式
+
+```json
+{
+  "modes": [
+    {
+      "id": "review",
+      "name": { "default": "Code Review", "zh-CN": "代码审查" },
+      "description": { "default": "Read-only review.", "zh-CN": "只读审查。" },
+      "icon": "shield",
+      "baseMode": "plan",
+      "prompt": "content/review.md",
+      "toolsAllow": ["readFile", "list", "search"],
+      "toolsDeny": ["writeFile", "Bash"]
+    }
+  ]
+}
+```
+
+| 字段 | 必填 | 说明 |
+| --- | --- | --- |
+| `id` | 是 | 局部 ID，同一插件内唯一 |
+| `name` | 是 | 本地化文本，≤ 80 |
+| `description` | 否 | 本地化文本，≤ 600，默认空串 |
+| `icon` | 否 | 内置图标短标签，正则 `^[a-z][a-z0-9-]{0,31}$`，默认 `sliders` |
+| `baseMode` | 否 | `build` / `plan` / `expert`，默认 `build`；传 `auto` 以 `FIELD_INVALID` 拒绝 |
+| `prompt` | 否 | 包内 `.md` 相对路径，文件正文不能为空；在角色身份之后注入系统提示词 |
+| `toolsAllow` | 否 | 工具白名单，≤ 64 项，留空不限制 |
+| `toolsDeny` | 否 | 工具黑名单，≤ 64 项，优先级高于白名单 |
+
+生效方式：插件启用后，每个模式以 `<插件ID>:<局部ID>` 为键出现在聊天输入框的模式菜单「插件模式」分组。选中后会话记录这个键，权限仍由 `baseMode` 对应的内置模式判定；实际工具按白名单/黑名单过滤，且自定义模式始终排除 `planMode`。插件停用或卸载后模式立即移除，会话找不到键时回退到保存的基础模式。不需要 `runtime`。
+
+配置页可用现有页面桥写 `data://modes.json` 覆盖清单默认值：根对象为 `{ "modes": [...] }`，合法时整份列表替换清单声明，`prompt` 直接放正文；文件不超过 256 KiB、最多 16 项，文件缺失、损坏或超限时回退清单声明，不合法条目会被忽略（覆盖条目中 `baseMode` 必填，缺省或非法会跳过该条目；`name` 上限也与清单不同，详见清单参考）。宿主在打开模式菜单或发消息前重新读取。完整字段见 [plugin.json 清单参考](./manifest#modes)。
+
 ## 五个授权型声明
 
 `shizuku`、`ssh`、`backup`、`modelAccess` 都是 `{ "purpose": "..." }`（1～200 字符），`overlay` 多一个 `surfaces` 数组。它们会出现在安装预览与插件详情的授权界面，声明本身不授予任何能力；其中 `shizuku`、`ssh`、`backup` 需使用者单独开启，`overlay` 在 App 有系统悬浮窗权限时首次创建自动授予插件级授权，`modelAccess` 声明即生效。
@@ -252,7 +286,7 @@ description: "AiVerse 文档「贡献与授权声明」：介绍插件清单中 
 
 `surfaces` 至少 1 个、最多 3 个。声明只定义默认外观；真正显示由进程调用 `host.overlay.create`（或页面 `aicode.overlay.create`）。浮层页面用 `aicode.overlay.postMessage` 发给进程（进程收到 `overlay.message` handler，`args` 为 `{overlayId, payload}`），进程用 `host.overlay.postMessage` 回传，页面用 `aicode.overlay.onMessage` 接收。可见性策略 `setVisibilityPolicy` 取 `foreground` / `background` / `always`。
 
-### 10. themes —— 插件主题包
+### 11. themes —— 插件主题包
 
 ```json
 {
@@ -287,16 +321,18 @@ description: "AiVerse 文档「贡献与授权声明」：介绍插件清单中 
 | `chatInputShadow` | 阴影 dp | 0–40 | 聊天输入框阴影强度；声明后覆盖宿主原阴影，填 `0` 即无阴影 |
 | `bubbleUserColor` | 颜色 | 令牌名 / 十六进制 | 使用者气泡底色 |
 | `bubbleUserTextColor` | 颜色 | 同上 | 使用者气泡文字色 |
+| `userBubbleStyle` | 气泡样式 | 9 个样式 id | 使用者消息气泡样式，如 `comic` |
+| `assistantBubbleStyle` | 气泡样式 | 同上 | AI 回复气泡样式，如 `no_bubble` |
 | `topBarColor` | 颜色 | 同上 | 聊天顶栏底色 |
 | `topBarTextColor` | 颜色 | 同上 | 聊天顶栏标题色 |
 | `drawerColor` | 颜色 | 同上 | 侧栏底色 |
 | `drawerTextColor` | 颜色 | 同上 | 侧栏条目文字色 |
 | `iconColor` | 颜色 | 同上 | 图标颜色 |
 
-数值字段只接受整数（不能是字符串），越界或类型不对使整个清单无效。颜色接受 16 个语义令牌名之一（`primary`、`onPrimary`、`secondary`、`tertiary`、`surface`、`surfaceVariant`、`background`、`onSurface`、`onSurfaceVariant`、`outline`、`error`、`success`、`warning`、`info`、`cardSurface`、`pageBackground`）或 `#RRGGBB` / `#AARRGGBB`；令牌名跟随亮暗主题自动变化。
+数值字段只接受整数（不能是字符串），越界或类型不对使整个清单无效。颜色接受 16 个语义令牌名之一（`primary`、`onPrimary`、`secondary`、`tertiary`、`surface`、`surfaceVariant`、`background`、`onSurface`、`onSurfaceVariant`、`outline`、`error`、`success`、`warning`、`info`、`cardSurface`、`pageBackground`）或 `#RRGGBB` / `#AARRGGBB`；令牌名跟随亮暗主题自动变化。气泡样式（`userBubbleStyle` / `assistantBubbleStyle`）接受与 App「聊天气泡」设置相同的 9 个样式 id：`no_bubble`、`classic_outline`、`soft_shadow`、`minimal_white`、`dark_mode`、`comic`、`fresh_green`、`heartbeat`、`original`，非法 id 使整个清单无效。
 
 ```json
-{ "styleTokens": { "bubbleRadius": 22, "bubbleUserColor": "cardSurface", "userBubbleOpacity": 85, "topBarOpacity": 90 } }
+{ "styleTokens": { "bubbleRadius": 22, "bubbleUserColor": "cardSurface", "userBubbleOpacity": 85, "topBarOpacity": 90, "userBubbleStyle": "comic", "assistantBubbleStyle": "soft_shadow" } }
 ```
 
 ### style.* —— 运行时外观令牌（**1.0.8 起**）
@@ -309,7 +345,7 @@ description: "AiVerse 文档「贡献与授权声明」：介绍插件清单中 
 | `aicode.style.setTokens(tokens)` | 写入覆盖值，立刻生效并落盘 |
 | `aicode.style.clearTokens()` | 清除覆盖值，回到只用清单声明 |
 
-字段名与取值范围和 `styleTokens` 完全一致：6 个圆角 0–48、5 个透明度 10–100、`chatInputMinHeight` 0–160、`chatInputShadow` 0–40、7 个颜色（语义令牌名或 `#RRGGBB` / `#AARRGGBB`）。生效优先级是**覆盖值 > 清单声明 > 使用者设置 > 默认值**，按字段合并：只写 `{ "cardRadius": 24 }` 时，其余字段继续用清单里的值。
+字段名与取值范围和 `styleTokens` 完全一致：6 个圆角 0–48、5 个透明度 10–100、`chatInputMinHeight` 0–160、`chatInputShadow` 0–40、7 个颜色（语义令牌名或 `#RRGGBB` / `#AARRGGBB`）、2 个气泡样式（9 个样式 id 之一）。生效优先级是**覆盖值 > 清单声明 > 使用者设置 > 默认值**，按字段合并：只写 `{ "cardRadius": 24 }` 时，其余字段继续用清单里的值。
 
 - 覆盖值落盘在插件自己的数据目录 `data://appearance.json`，停用插件立刻恢复原样，卸载时随数据目录一起清掉。
 - 不需要额外授权：它只能改宿主组件「长什么样」，碰不到数据、布局与功能。

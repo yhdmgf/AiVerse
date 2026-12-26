@@ -212,6 +212,40 @@ The entry id is `plugin:<pluginId>:<localId>` and is marked as a plugin entry in
 
 Effect: a group for this source appears in the sidebar; legacy `sessionSources` (up to 64 items) invokes the handlers above via `ui.invoke` and never writes external messages into the local database. The newer `sessions` contribution (up to 32 items, `readMessages` required, invoked via `sessions.invoke`, may coexist with legacy) and both protocols are documented in [External Session Source Protocol](/en/advanced/plugin/session).
 
+### 10. modes — custom working modes
+
+```json
+{
+  "modes": [
+    {
+      "id": "review",
+      "name": { "default": "Code Review", "zh-CN": "代码审查" },
+      "description": { "default": "Read-only review.", "zh-CN": "只读审查。" },
+      "icon": "shield",
+      "baseMode": "plan",
+      "prompt": "content/review.md",
+      "toolsAllow": ["readFile", "list", "search"],
+      "toolsDeny": ["writeFile", "Bash"]
+    }
+  ]
+}
+```
+
+| Field | Required | Notes |
+| --- | --- | --- |
+| `id` | yes | Local ID, unique within the plugin |
+| `name` | yes | Localized text, ≤ 80 |
+| `description` | no | Localized text, ≤ 600, empty by default |
+| `icon` | no | Built-in icon short name matching `^[a-z][a-z0-9-]{0,31}$`, default `sliders` |
+| `baseMode` | no | `build` / `plan` / `expert`, default `build`; `auto` is rejected with `FIELD_INVALID` |
+| `prompt` | no | In-package `.md` relative path whose body must not be empty; injected into the system prompt after the role identity |
+| `toolsAllow` | no | Tool allowlist, ≤ 64 items; empty means no allowlist restriction |
+| `toolsDeny` | no | Tool denylist, ≤ 64 items; takes precedence over the allowlist |
+
+Effect: once the plugin is enabled, each mode appears under the "Plugin modes" group of the chat input mode menu with key `<pluginId>:<localId>`. Selecting one stores that key on the session; permissions still follow the built-in mode mapped from `baseMode`, while tools are filtered by the allow/deny lists and custom modes always exclude `planMode`. Disabling or uninstalling the plugin removes its modes immediately, and a session whose key no longer resolves falls back to its saved base mode. No `runtime` is required.
+
+A config page can override manifest defaults through the existing page bridge by writing `data://modes.json`: the root is `{ "modes": [...] }`; when valid, the whole list replaces the manifest declaration, and `prompt` holds inline text. The file is capped at 256 KiB and 16 entries; a missing, corrupt, or oversized file falls back to manifest defaults, and invalid entries are skipped (`baseMode` is required in override entries, and a missing or invalid value skips that entry; the `name` limit also differs from the manifest — see the manifest reference). The host re-reads it when opening the mode menu or before sending a message. Full fields: [plugin.json manifest reference](./manifest#modes).
+
 ## The five authorization declarations
 
 `shizuku`, `ssh`, `backup`, `modelAccess` are all `{ "purpose": "..." }` (1–200 characters); `overlay` adds a `surfaces` array. They appear in the install preview and the authorization UI of the plugin detail, and declaring them grants nothing by itself: `shizuku`, `ssh` and `backup` require a separate user toggle; `overlay` records the plugin-level grant automatically on the first creation when the app holds the system overlay permission; `modelAccess` works as soon as declared.
@@ -252,7 +286,7 @@ Effect: a group for this source appears in the sidebar; legacy `sessionSources` 
 
 `surfaces`: at least 1, at most 3. The declaration only defines the default appearance; an overlay is actually shown when the process calls `host.overlay.create` (or a page calls `aicode.overlay.create`). Overlay pages send to the process with `aicode.overlay.postMessage` (the process receives an `overlay.message` handler with `args` = `{overlayId, payload}`); the process sends back with `host.overlay.postMessage` and the page receives it via `aicode.overlay.onMessage`. Visibility policy for `setVisibilityPolicy` is `foreground` / `background` / `always`.
 
-### 10. themes — plugin theme packs
+### 11. themes — plugin theme packs
 
 ```json
 {
@@ -287,13 +321,15 @@ Write it at the top level or as `contributes.styleTokens` (the latter wins). It 
 | `chatInputShadow` | shadow dp | 0–40 | Chat input shadow strength; declaring it overrides the host shadow, `0` means no shadow |
 | `bubbleUserColor` | color | token / hex | User bubble background |
 | `bubbleUserTextColor` | color | same | User bubble text color |
+| `userBubbleStyle` | bubble style | 9 style ids | User message bubble style, e.g. `comic` |
+| `assistantBubbleStyle` | bubble style | same | Assistant reply bubble style, e.g. `no_bubble` |
 | `topBarColor` | color | same | Chat top bar background |
 | `topBarTextColor` | color | same | Chat top bar title color |
 | `drawerColor` | color | same | Sidebar background |
 | `drawerTextColor` | color | same | Sidebar item text color |
 | `iconColor` | color | same | Icon color |
 
-Numeric fields accept integers only (not strings); out-of-range or wrong types invalidate the whole manifest. Colors are one of 16 semantic tokens (`primary`, `onPrimary`, `secondary`, `tertiary`, `surface`, `surfaceVariant`, `background`, `onSurface`, `onSurfaceVariant`, `outline`, `error`, `success`, `warning`, `info`, `cardSurface`, `pageBackground`) or `#RRGGBB` / `#AARRGGBB`; tokens follow the light/dark theme automatically.
+Numeric fields accept integers only (not strings); out-of-range or wrong types invalidate the whole manifest. Colors are one of 16 semantic tokens (`primary`, `onPrimary`, `secondary`, `tertiary`, `surface`, `surfaceVariant`, `background`, `onSurface`, `onSurfaceVariant`, `outline`, `error`, `success`, `warning`, `info`, `cardSurface`, `pageBackground`) or `#RRGGBB` / `#AARRGGBB`; tokens follow the light/dark theme automatically. Bubble styles (`userBubbleStyle` / `assistantBubbleStyle`) take one of the same 9 style ids offered by the App's "Chat bubbles" setting — `no_bubble`, `classic_outline`, `soft_shadow`, `minimal_white`, `dark_mode`, `comic`, `fresh_green`, `heartbeat`, `original`; an invalid id invalidates the whole manifest.
 
 ```json
 { "styleTokens": { "bubbleRadius": 22, "bubbleUserColor": "cardSurface", "userBubbleOpacity": 85, "topBarOpacity": 90 } }
@@ -309,7 +345,7 @@ Numeric fields accept integers only (not strings); out-of-range or wrong types i
 | `aicode.style.setTokens(tokens)` | Write an override — takes effect immediately and is persisted |
 | `aicode.style.clearTokens()` | Drop the override and fall back to the manifest declaration |
 
-Field names and ranges match `styleTokens` exactly: six radii 0–48, five opacities 10–100, `chatInputMinHeight` 0–160, `chatInputShadow` 0–40, seven colors (semantic token names or `#RRGGBB` / `#AARRGGBB`). Precedence is **override > manifest declaration > user setting > default**, merged per field: writing only `{ "cardRadius": 24 }` keeps the manifest value for every other field.
+Field names and ranges match `styleTokens` exactly: six radii 0–48, five opacities 10–100, `chatInputMinHeight` 0–160, `chatInputShadow` 0–40, seven colors (semantic token names or `#RRGGBB` / `#AARRGGBB`), two bubble styles (one of the 9 style ids). Precedence is **override > manifest declaration > user setting > default**, merged per field: writing only `{ "cardRadius": 24 }` keeps the manifest value for every other field.
 
 - The override is persisted in the plugin's own data directory as `data://appearance.json`; disabling the plugin restores the previous look at once, and uninstalling removes the file with the data directory.
 - No extra permission is needed: it only changes how host components **look**, never data, layout or behavior.

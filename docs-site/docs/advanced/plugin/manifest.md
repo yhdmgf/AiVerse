@@ -62,7 +62,7 @@ description: "AiVerse 文档「plugin.json 清单参考」：plugin.json 是插�
 
 ### 版本范围
 
-`engines.pluginApi` 支持 `^1.1.0`、`~1.1.0`、`>=1.1.0 <2.0.0`、精确版本 `1.1.0`。不支持 `1.x`、`*`、`||` 和区间简写。宿主插件 API 为 `1.1.0`，范围必须包含该版本；旧的 `^1.0.0` 范围仍然有效，使用 `contributes.executionBackends`、`contributes.workflows`、`contributes.languages`、`contributes.completions`、`contributes.languageServers`、`contributes.dashboards` 或 `uiEntries[].when` 的插件应要求 `^1.1.0`。
+`engines.pluginApi` 支持 `^1.1.0`、`~1.1.0`、`>=1.1.0 <2.0.0`、精确版本 `1.1.0`。不支持 `1.x`、`*`、`||` 和区间简写。宿主插件 API 为 `1.1.0`，范围必须包含该版本；旧的 `^1.0.0` 范围仍然有效，使用 `contributes.executionBackends`、`contributes.workflows`、`contributes.modes`、`contributes.languages`、`contributes.completions`、`contributes.languageServers`、`contributes.dashboards` 或 `uiEntries[].when` 的插件应要求 `^1.1.0`。
 
 ## runtime
 
@@ -96,6 +96,7 @@ description: "AiVerse 文档「plugin.json 清单参考」：plugin.json 是插�
 | `skills` | 数组 | 技能 Markdown |
 | `agents` | 数组 | 子代理定义 |
 | `workspaceTools` | 数组 | 右侧项目工具抽屉中的页面 |
+| `modes` | 数组，最多 16 项 | 插件自定义工作模式，显示在聊天模式菜单的「插件模式」分组 |
 | `uiEntries` | 数组 | 挂载到宿主槽位的页面入口或动作 |
 | `dashboards` | 数组 | 聊天输入框上方的自定义面板，最多 2 项，需要 `runtime` |
 | `tools` | 数组 | AI 可调用工具 |
@@ -117,6 +118,47 @@ description: "AiVerse 文档「plugin.json 清单参考」：plugin.json 是插�
 | `styleTokens` | 对象 | 宿主组件纯装饰外观 |
 | `themes` | 数组，1–8 项（仅主题插件） | 插件主题包（`schemaVersion: 1` 的 JSON） |
 | `configPage` | 字符串 | 插件详情中的配置页 |
+
+### modes
+
+每项声明一个插件自定义工作模式。模式不引入新的权限语义：运行期仍按 `baseMode` 对应的内置模式判定权限，插件只定义名称、图标、提示词与工具过滤。`modes` 与 `configPage` 一样不需要 `runtime`。
+
+```json
+{
+  "contributes": {
+    "modes": [
+      {
+        "id": "review",
+        "name": { "default": "Code Review", "zh-CN": "代码审查" },
+        "description": { "default": "Read-only review.", "zh-CN": "只读审查。" },
+        "icon": "shield",
+        "baseMode": "plan",
+        "prompt": "content/review.md",
+        "toolsAllow": ["readFile", "list", "search"],
+        "toolsDeny": ["writeFile", "Bash"]
+      }
+    ]
+  }
+}
+```
+
+| 字段 | 必填 | 说明 |
+| --- | --- | --- |
+| `id` | 是 | 局部 ID，同一插件内唯一；写入会话的键为 `<插件ID>:<局部ID>` |
+| `name` | 是 | 本地化文本，≤ 80 字符 |
+| `description` | 否 | 本地化文本，≤ 600 字符，默认空串 |
+| `icon` | 否 | 内置图标短标签，正则 `^[a-z][a-z0-9-]{0,31}$`，默认 `sliders` |
+| `baseMode` | 否 | `build`、`plan` 或 `expert`，默认 `build`；`auto` 会被拒绝（`FIELD_INVALID`） |
+| `prompt` | 否 | 包内 `.md` 相对路径；文件须存在且正文不能为空。正文在角色身份之后注入系统提示词 |
+| `toolsAllow` | 否 | 工具白名单，数组 ≤ 64；留空（默认）不限制。每项为 `^[A-Za-z][A-Za-z0-9_.-]{0,63}$` |
+| `toolsDeny` | 否 | 工具黑名单，数组 ≤ 64；同时命中白名单与黑名单时黑名单优先 |
+
+运行期行为：
+
+- 插件启用后，模式出现在聊天输入框的模式菜单「插件模式」分组；选中后会话记录自定义模式键，权限按 `baseMode` 判定。
+- 实际可用工具为：在可用工具集合内，按非空 `toolsAllow` 过滤，再排除 `toolsDeny`；自定义模式始终移除 `planMode`，避免会话模式与自定义模式脱节。
+- 插件停用或卸载后模式立即失效；会话里保存的自定义键找不到时，回退到会话保存的基础权限模式继续运行。
+- 插件配置页可以通过现有页面桥 `aicode.fs.write` 写入 `data://modes.json` 覆盖清单默认值。覆盖文件为 `{ "modes": [ ... ] }`，合法时整份列表替换清单声明；最多 16 项、文件 ≤ 256 KiB。覆盖条目的 `baseMode` 必填（`build` / `plan` / `expert`，缺省或非法会跳过该条目），`name` 必填（字符串 ≤ 200、本地化值 ≤ 600，与清单声明的 ≤ 80 不同）；`prompt` 直接放提示词正文（内联字符串，超过 128 KiB 字符时按空串处理）；其余字段规则与上表相同。文件整体缺失、无法解析、超过 256 KiB 或超过 16 项时回退清单默认值，不合法条目会被忽略。宿主在打开模式菜单或发送消息前会重读该文件，保存后下一轮立即生效。
 
 ### executionBackends
 
@@ -838,7 +880,7 @@ handler 参数与返回值见[进程协议](/advanced/plugin/tools-runtime#进�
 
 ## 贡献类型总表
 
-`contributes` 是一个对象，允许的键**恰好 24 个**，其它键以 `UNSUPPORTED_CONTRIBUTION` 拒绝。写了 `contributes` 但所有项都为空，也视为无效。
+`contributes` 是一个对象，允许的键**恰好 25 个**，其它键以 `UNSUPPORTED_CONTRIBUTION` 拒绝。写了 `contributes` 但所有项都为空，也视为无效。
 
 | 键 | 形态 | 作用 | 需要 runtime |
 | --- | --- | --- | --- |
@@ -846,6 +888,7 @@ handler 参数与返回值见[进程协议](/advanced/plugin/tools-runtime#进�
 | `skills` | 数组 ≤ 64 | 技能 Markdown | 否 |
 | `agents` | 数组 ≤ 64 | 子代理定义 | 否 |
 | `workspaceTools` | 数组 ≤ 64 | 右侧项目工具抽屉里的页面入口 | 否 |
+| `modes` | 数组 ≤ 16 | 插件自定义工作模式 | 否 |
 | `uiEntries` | 数组 ≤ 64 | 挂到 14 个宿主槽位的入口 | 仅带 `handler` 的入口 |
 | `dashboards` | 数组 ≤ 2 | 聊天输入框上方的自定义面板 | 是 |
 | `hooks` | 数组 ≤ 64 | 生命周期 hook | 是 |
