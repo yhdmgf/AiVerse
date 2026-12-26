@@ -1132,6 +1132,11 @@ class SettingsViewModel @Inject constructor(
         get() = context.packageName == RELEASE_APPLICATION_ID ||
             context.packageName.endsWith(".debug") || context.packageName.endsWith(".beta")
 
+    /** 是否支持检查更新：正式包与 debug 包支持，beta 测试包不参与检查更新。 */
+    val updateCheckSupported: Boolean
+        get() = context.packageName == RELEASE_APPLICATION_ID ||
+            context.packageName.endsWith(".debug")
+
 
 
 

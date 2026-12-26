@@ -183,6 +183,8 @@ import kotlinx.coroutines.CancellationException
      * 每次启动都查一次，失败时静默（不弹错误窗）。
      */
     internal fun SettingsViewModel.checkUpdate(manual: Boolean) {
+        // beta 测试包不参与检查更新；正式包与 debug 包可以检查。
+        if (!updateCheckSupported) return
         val current = _updateCheckState.value
         // 下载中 / 安装包已就绪：不打断当前流程；手动点「版本」行只把弹窗重新亮出来，不重下
         if (current is UpdateCheckUiState.Downloading || current is UpdateCheckUiState.ReadyToInstall) {

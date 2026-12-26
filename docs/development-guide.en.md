@@ -159,7 +159,7 @@ The flavor only changes the ABI and the bundled container image (`assets/contain
 | `beta` | `com.aiverse.beta` | Nightly test builds | Release certificate | Yes (R8) |
 | `release` | `com.aiverse` | Stable releases and rc previews | Release certificate | Yes (R8) |
 
-The three application IDs differ, so all three can coexist on one device. Debug and beta test builds can also check for in-app updates, making it easy to verify the update flow.
+The three application IDs differ, so all three can coexist on one device. Debug builds use a git-derived version name and support in-app update checks for verifying the update flow; beta test builds still do not take part in update checks.
 
 ---
 
