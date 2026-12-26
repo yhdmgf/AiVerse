@@ -228,6 +228,7 @@ import com.aiverse.feature.agent.presentation.setMessagePinned
 import com.aiverse.feature.agent.presentation.setPendingAttachments
 import com.aiverse.feature.agent.presentation.setReasoningExpanded
 import com.aiverse.feature.agent.presentation.setSessionMode
+import com.aiverse.feature.agent.presentation.setSessionCustomMode
 import com.aiverse.feature.agent.presentation.setSessionWorkflow
 import com.aiverse.feature.agent.presentation.setSessionProviderModel
 import com.aiverse.feature.agent.presentation.setSessionReasoningEffort
@@ -2577,10 +2578,6 @@ fun AIChatPanel(
                 onNavigateToBrowser = onNavigateToBrowser,
                 currentMode = currentMode,
                 onToggleMode = { viewModel.setSessionMode(it) },
-                currentCustomMode = currentCustomMode,
-                customModes = customModes,
-                onToggleCustomMode = { viewModel.setSessionCustomMode(it) },
-                onRefreshCustomModes = { viewModel.refreshCustomModes() },
                 connectionState = connectionState?.takeIf { showRemoteStatus },
                 showMenuButton = showMenuButton,
                 terminalActive = terminalActive,
