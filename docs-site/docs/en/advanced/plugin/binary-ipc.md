@@ -4,7 +4,7 @@ description: "Binary IPC and streaming: IPC socket handshake, 16-byte frames, fl
 
 # Binary IPC and Streaming
 
-The SDK package version is still `0.2.0`, but it already contains this implementation.
+The SDK package version is `0.3.0`, which already contains this implementation.
 
 ## Startup and handshake
 
@@ -51,6 +51,10 @@ Return value determines transport:
 - Under NDJSON fallback, the SDK supports a `workflow.invoke` handler returning `AsyncIterable`: instead of returning each yielded item as the result, it calls `emitWorkflowEvent(turnId, item)` for each item to send `workflow.event` notifications (`turnId` comes from `args.turnId`), and the iterator return value becomes the final JSON-RPC `result`.
 - Important: on the binary path the host consumes only stream event chunks and ignores `STREAM_END.meta.result`. Async generators must therefore explicitly `yield { type: "turn.completed", workflowState: ... }` or another terminal event instead of relying on `return`.
 - If a stream breaks or times out with `PLUGIN_IPC_UNAVAILABLE`, `PLUGIN_IPC_NOT_CONNECTED`, or `PLUGIN_IPC_CLOSED`, the host automatically falls back to the event-bus path. See [Workflows](/en/advanced/plugin/workflows).
+
+## Host-side new invocation methods (source-internal)
+
+`PluginRuntimeManager` adds: `invokeBinary(pluginId, version, runtime, handler, args, payload, method="backend.invoke", timeoutMs=120_000)`, `uploadBinary(...)` (default 120 seconds), `openBinaryStream(...)` (default 120 seconds), and `invokeWorkflow(...)` / `openWorkflowStream(...)` (30 minutes). These call plugin handlers by `method` + `params.handler`; the SDK allows seven methods: `tool.invoke`, `hook.invoke`, `ui.invoke`, `dashboard.invoke`, `backend.invoke`, `workflow.invoke`, and `sessions.invoke`.
 
 ## SDK helpers and environment
 

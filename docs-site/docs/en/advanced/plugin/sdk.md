@@ -25,7 +25,7 @@ npm run sync:hook-events            # sync schema and hooks docs from HookEventS
 npm run check:manifests             # sample manifests ↔ schema
 ```
 
-`plugins/template/` is a minimal TypeScript template (one echo tool + one config page); `plugins/schema/plugin.schema.json` is for editor validation of `plugin.json`. `plugins/page-sdk/` is the source for the host page bridge `/__aicode/aicode.js`, `aicode-ui-vue.js` and page type declarations; after changing it, run `npm run build:page-sdk` to regenerate `app/src/main/assets/plugin-ui/` and `plugins/sdk/types/aicode/`.
+`plugins/create-aicode-plugin/` is the official scaffold and built-in template (minimal TypeScript + Vue project); `plugins/schema/plugin.schema.json` is for editor validation of `plugin.json`; `plugins/page-sdk/` is the source for the host page bridge `/__aicode/aicode.js`, the component library (`@jieapi/plugin-sdk/ui`) and page type declarations; after changing it, run `npm run build:page-sdk` to regenerate `app/src/main/assets/plugin-ui/`, `plugins/sdk/dist/ui/` and `plugins/sdk/types/`.
 
 ### SDK `@jieapi/plugin-sdk`
 
@@ -62,7 +62,7 @@ definePlugin({
 
 The SDK covers the process side only; page-side types come from `@jieapi/plugin-sdk/page` and `@jieapi/plugin-sdk/page/vue`.
 
-> The source has these new capabilities, but the `@jieapi/plugin-sdk` `package.json` version is still **0.2.0**; `pluginApi` is `^1.1.0`, and authorization declarations follow source capabilities.
+> The source has these new capabilities, and the `@jieapi/plugin-sdk` `package.json` version is currently **0.3.0**; `pluginApi` is `^1.1.0`, and authorization declarations follow source capabilities.
 
 ## Sample plugins
 

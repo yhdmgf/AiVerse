@@ -71,7 +71,7 @@ The host still creates one page bridge and cache per entry, so each entry can op
 
 ## Loading assets
 
-The full HTML shell is in [page build](/en/advanced/plugin/source-build#html-shell). `/__aicode/theme.css` provides theme variables, `/__aicode/aicode.js` injects the page bridge, and `/__aicode/vue.global.prod.js` with `aicode-ui-vue.js` provide Vue and the component library.
+The full HTML shell is in [page build](/en/advanced/plugin/source-build#html-shell). `/__aicode/theme.css` provides theme variables, `/__aicode/aicode.js` injects the page bridge, and `/__aicode/vue.global.prod.js` provides the Vue runtime (kept for legacy pages); the component library and styles are bundled with the plugin output, see [Vue component library](/en/advanced/plugin/ui-components#vue-component-library).
 
 Page entries use packaged `.html` / `.htm`, and assets load through the host virtual domain; size limits are in [install limits](/en/advanced/plugin/packaging#install-limits).
 
