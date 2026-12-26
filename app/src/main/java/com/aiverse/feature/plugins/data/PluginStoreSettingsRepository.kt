@@ -37,6 +37,15 @@ class PluginStoreSettingsRepository @Inject constructor(
         it[UPDATE_NOTIFY_KEY] ?: true
     }
 
+    /** 插件依赖与开发构建使用的 Node.js 包管理器；默认 npm，旧用户没有该键也按 npm。 */
+    val packageManager: Flow<PluginPackageManager> = context.pluginStoreSettingsDataStore.data.map {
+        PluginPackageManager.fromId(it[PACKAGE_MANAGER_KEY])
+    }
+
+    suspend fun setPackageManager(manager: PluginPackageManager) {
+        context.pluginStoreSettingsDataStore.edit { it[PACKAGE_MANAGER_KEY] = manager.id }
+    }
+
     suspend fun setUpdateNotifyEnabled(enabled: Boolean) {
         context.pluginStoreSettingsDataStore.edit { it[UPDATE_NOTIFY_KEY] = enabled }
     }
@@ -72,6 +81,7 @@ class PluginStoreSettingsRepository @Inject constructor(
 
         private val KEY = stringPreferencesKey("download_mirror")
         private val UPDATE_NOTIFY_KEY = booleanPreferencesKey("plugin_update_notify_enabled")
+        private val PACKAGE_MANAGER_KEY = stringPreferencesKey("plugin_package_manager")
         private val SCHEME = Regex("https?://")
 
         /**

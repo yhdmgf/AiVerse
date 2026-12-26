@@ -124,6 +124,7 @@ internal fun PluginSettingsSection(
     val sourceError by viewModel.sourceError.collectAsStateWithLifecycle()
     val downloadMirror by viewModel.downloadMirror.collectAsStateWithLifecycle()
     val updateNotifyEnabled by viewModel.updateNotifyEnabled.collectAsStateWithLifecycle()
+    val packageManager by viewModel.packageManager.collectAsStateWithLifecycle()
     val languageServerInstall by viewModel.languageServerInstall.collectAsStateWithLifecycle()
     val pendingToggles by viewModel.pendingToggles.collectAsStateWithLifecycle()
 
@@ -481,7 +482,9 @@ internal fun PluginSettingsSection(
             sourceError = sourceError,
             downloadMirror = downloadMirror,
             updateNotifyEnabled = updateNotifyEnabled,
+            packageManager = packageManager,
             onSetUpdateNotifyEnabled = viewModel::setUpdateNotifyEnabled,
+            onSetPackageManager = viewModel::setPackageManager,
             onAddSource = viewModel::addIndexSource,
             onRemoveSource = viewModel::removeIndexSource,
             onSetSourceEnabled = viewModel::setSourceEnabled,
