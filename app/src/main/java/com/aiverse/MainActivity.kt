@@ -528,6 +528,8 @@ class MainActivity : ComponentActivity() {
                     drawerOpacity = merged.drawerOpacity,
                     bubbleUserColor = merged.bubbleUserColor,
                     bubbleUserTextColor = merged.bubbleUserTextColor,
+                    userBubbleStyle = com.aiverse.core.theme.ChatBubbleStyle.fromIdOrNull(merged.userBubbleStyle),
+                    assistantBubbleStyle = com.aiverse.core.theme.ChatBubbleStyle.fromIdOrNull(merged.assistantBubbleStyle),
                     topBarColor = merged.topBarColor,
                     topBarTextColor = merged.topBarTextColor,
                     drawerColor = merged.drawerColor,

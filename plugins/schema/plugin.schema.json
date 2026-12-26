@@ -143,7 +143,7 @@
           "type": "object",
           "additionalProperties": false,
           "minProperties": 1,
-          "description": "纯装饰外观令牌：圆角 / 透明度 / 颜色。只改宿主组件长什么样，不改功能、布局、内容与数据；每个字段独立可选，按字段取第一个声明它的已启用插件的值，插件优先于使用者设置。",
+          "description": "纯装饰外观令牌：圆角 / 透明度 / 颜色 / 气泡样式。只改宿主组件长什么样，不改功能、布局、内容与数据；每个字段独立可选，按字段取第一个声明它的已启用插件的值，插件优先于使用者设置。",
           "properties": {
             "chatInputRadius": { "$ref": "#/$defs/styleRadius" },
             "cardRadius": { "$ref": "#/$defs/styleRadius" },
@@ -156,6 +156,8 @@
             "chatPanelOpacity": { "$ref": "#/$defs/styleOpacity" },
             "bubbleUserColor": { "$ref": "#/$defs/styleColor" },
             "bubbleUserTextColor": { "$ref": "#/$defs/styleColor" },
+            "userBubbleStyle": { "$ref": "#/$defs/styleBubbleStyle" },
+            "assistantBubbleStyle": { "$ref": "#/$defs/styleBubbleStyle" },
             "topBarColor": { "$ref": "#/$defs/styleColor" },
             "topBarTextColor": { "$ref": "#/$defs/styleColor" },
             "drawerColor": { "$ref": "#/$defs/styleColor" },
@@ -850,6 +852,11 @@
       "minimum": 0,
       "maximum": 40,
       "description": "阴影，单位 dp，取值 0–40。"
+    },
+    "styleBubbleStyle": {
+      "type": "string",
+      "description": "聊天气泡样式 id：用户气泡 userBubbleStyle 与 AI 回复气泡 assistantBubbleStyle 各自独立。",
+      "enum": ["no_bubble", "classic_outline", "soft_shadow", "minimal_white", "dark_mode", "comic", "fresh_green", "heartbeat", "original"]
     },
     "styleColor": {
       "description": "颜色：宿主语义色名，或 #RRGGBB / #AARRGGBB 十六进制值。",

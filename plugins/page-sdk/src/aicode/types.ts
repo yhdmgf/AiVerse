@@ -797,6 +797,10 @@ export interface PluginStyleTokens {
   drawerOpacity?: number;
   bubbleUserColor?: string;
   bubbleUserTextColor?: string;
+  /** 用户消息气泡样式 id；取 `comic`、`no_bubble`、`classic_outline`、`soft_shadow`、`minimal_white`、`dark_mode`、`fresh_green`、`heartbeat`、`original` 之一。 */
+  userBubbleStyle?: string;
+  /** AI 回复气泡样式 id；取值同 `userBubbleStyle`。 */
+  assistantBubbleStyle?: string;
   topBarColor?: string;
   topBarTextColor?: string;
   drawerColor?: string;
