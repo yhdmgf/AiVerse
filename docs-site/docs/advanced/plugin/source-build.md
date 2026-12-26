@@ -206,7 +206,7 @@ import '@jieapi/plugin-sdk/page/vue';
 | `npm run typecheck` | 检查 TypeScript 类型 |
 | `npm run build -- --no-minify` | 产出未压缩的页面脚本，便于调试 |
 
-构建后按[开发者侧载](/advanced/plugin/quick-start#_3-开发者侧载)验证；开发目录与侧载目录分开时，需同步最新产物。发布文件与大小限制统一见[打包文档](/advanced/plugin/packaging)。
+构建后按[开发者侧载](/advanced/plugin/quick-start#_3-开发者侧载)验证；远程 SSH 模式下需把最新产物同步到本地开发目录。发布文件与大小限制统一见[打包文档](/advanced/plugin/packaging)。
 
 开启「开发者侧载」后，应用在开发模式下会自动执行项目的 build 脚本，不需要手动运行 `npm run watch`；页面源码（`src/pages`）保存后在已打开的页面里直接生效，远程 SSH 模式下页面仍使用构建产物。
 

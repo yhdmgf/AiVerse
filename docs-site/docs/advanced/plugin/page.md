@@ -72,7 +72,7 @@ main {
 }
 ```
 
-颜色、间距、圆角、字体全部来自宿主在页面加载时注入的 `/__aicode/theme.css`（虚拟路径，由 App 按当前主题实时生成，不是包内文件）。它写入 `:root`，每个变量同时提供 `--aiverse-*` 与兼容旧页面的 `--aicode-*` 两个前缀，主题切换（明暗、主题色、字号缩放）时由 `aicode.js` 重新应用到根元素：
+颜色、间距、圆角、字体全部来自宿主在页面加载时注入的 `/__aicode/theme.css`（虚拟路径，由 App 按当前主题实时生成，不是包内文件）。它写入 `:root`，每个变量统一使用 `--aicode-*` 前缀，主题切换（明暗、主题色、字号缩放）时由 `aicode.js` 重新应用到根元素：
 
 | 类别 | 变量 | 取值来源 |
 | --- | --- | --- |
@@ -84,7 +84,7 @@ main {
 | 圆角 | `radius-xs` 4 / `radius-sm` 8 / `radius-md` 10 / `radius-md-large` 12 / `radius-lg` 14 / `radius-xl` 16 | 固定基准值 |
 | 其它 | `font-scale`（跟随 App 字号缩放） `font-sans` `font-mono` `touch-target` 44 `switch-track` `switch-thumb` `dialog-surface` | — |
 
-写样式时用 `var(--aiverse-space-md)`、`var(--aiverse-radius-lg)` 这类变量，而不是写死像素值，这样页面会随 App 的主题与密度一起变化；只有确实需要固定值的地方（如示例里的 `gap: 12px`）才直接写数字。
+写样式时用 `var(--aicode-space-md)`、`var(--aicode-radius-lg)` 这类变量，而不是写死像素值，这样页面会随 App 的主题与密度一起变化；只有确实需要固定值的地方（如示例里的 `gap: 12px`）才直接写数字。
 
 ### 页面专属分支（11）
 

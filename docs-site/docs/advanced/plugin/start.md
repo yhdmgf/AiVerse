@@ -80,9 +80,9 @@ python3 -c "import shutil; shutil.make_archive('../demo-kit-1.0.0', 'zip', '.')"
 
 1. 「设置 → 插件 → 右上角设置」开启「开发者侧载」；
 2. 把项目目录放进容器的 `~/.aiverse/plugin-dev/<项目目录>/`（宿主侧为 `filesDir/aiverse/plugin-dev/`，始终在本机），每个目录须含 `plugin.json`。本地模式下可以直接让 AI 在这个目录里创建项目；
-3. 回到插件页「开发中」标签，打开列表右侧开关：尚未安装时会自动打包安装并启用，无需先点「安装」；清单无效的项目开关不可用，也可在项目详情点「安装」或「重载」。保存文件自动重载，下拉可重新扫描。
+3. 回到插件页「开发中」标签，打开列表右侧开关：尚未登记的项目会先登记开发目录、安装依赖并按需构建，再启用；清单无效的项目开关不可用。项目详情未登记时按钮为「安装」，登记后为「重载」与「卸载」。保存文件自动重载，下拉可重新扫描。
 
-侧载打包会跳过 `.git`、`node_modules`、`.venv`、`__pycache__`、`.idea`，只接受普通文件；打包上限 2000 个文件、64 MiB，但安装时仍受上面的安装限制约束。侧载不参与在线更新。该目录始终在本地容器中，远程 SSH 模式下也需把项目同步到这里，而不是远端服务器的 home。
+开发版直接读取开发目录，不打包成 zip；`.git`、`node_modules`、`.venv`、`dist` 等目录不参与变更检测。侧载不参与在线更新。该目录始终在本地容器中，远程 SSH 模式下也需把项目同步到这里，而不是远端服务器的 home。
 
 ### 准备依赖
 
@@ -126,11 +126,7 @@ python3 -c "import shutil; shutil.make_archive('../demo-kit-1.0.0', 'zip', '.')"
 
 ### 上传到商店
 
-App 商店页的上传按钮：选择 `.zip` → 首次上传时弹窗填写「作者名」（必填，之后固定复用）→ 以 `multipart/form-data`（`file` + `uploader`）匿名 POST 到 `https://api.aivapp.cn/upload` 进入待审。后续流程在商店服务端完成：人工审核通过后更新 `index.json` 条目；插件源码与安装包**不在索引仓库**，官方插件发布到 [yhdmgf/aiverse-plugins](https://github.com/yhdmgf/aiverse-plugins) 的 Release，第三方插件发布在作者自己的仓库 Release。文件名中的 `id` 第一段须为作者名、不能以 `aiverse` 开头。
-
-### 通过 PR 提交到商店仓库
-
-除了在 App 内上传，也可以直接向商店索引仓库 [yhdmgf/aiverseRules](https://github.com/yhdmgf/aiverserules) 提 Pull Request。该仓库**只维护 `index.json`**，不存放插件源码、安装包或图标；源码和安装包由各插件的源码仓库维护，并通过该仓库的 Release 发布 `{id}_{version}.zip`。
+商店上架通过向索引仓库 [yhdmgf/aiverseRules](https://github.com/yhdmgf/aiverserules) 提交 Pull Request 完成，App 内没有上传入口。索引仓库**只维护 `index.json`**，不存放插件源码、安装包或图标；插件源码与安装包由各插件的源码仓库维护，并通过该仓库的 Release 发布 `{id}_{version}.zip`。文件名中的 `id` 第一段须为作者名、不能以 `aiverse` 开头；官方插件发布到 [yhdmgf/aiverse-plugins](https://github.com/yhdmgf/aiverse-plugins) 的 Release。
 
 **仓库结构**
 
@@ -191,7 +187,6 @@ aiverseRules/
 - 只声明插件实际需要的能力，不申请与功能无关的权限。
 - 更完整的发布规范见索引仓库的 `README.md` 与 `schema/index.schema.json`。
 
-> 不想走 PR 也可在 App 插件管理页打包上传进入待审队列，管理员审核通过后同样更新索引并发布到对应源码仓库的 Release。
 
 ### 更新
 

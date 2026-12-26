@@ -80,9 +80,9 @@ python3 -c "import shutil; shutil.make_archive('../demo-kit-1.0.0', 'zip', '.')"
 
 1. "Settings → Plugins → settings icon (top right)" → enable "Developer sideloading";
 2. Put the project directory in the container at `~/.aiverse/plugin-dev/<project>/` (host side: `filesDir/aiverse/plugin-dev/`, always on the device); each directory must contain `plugin.json`. In local mode you can simply let the AI create the project in this directory;
-3. Back on the plugins page, open the "Developing" tab and turn on the switch in the list: an uninstalled plugin is packaged, installed and enabled automatically without tapping "Install" first. The switch is disabled for projects with an invalid manifest; you can also tap "Install" or "Reload" on the project detail page. Saving files reloads automatically, pull to refresh rescans.
+3. Back on the plugins page, open the "Developing" tab and turn on the switch in the list: an unregistered project is registered from the dev directory, has dependencies installed and the build run if needed, then is enabled; projects with an invalid manifest keep the switch disabled. On the project detail page the button is "Install" before registration, and "Reload" plus "Uninstall" afterwards. Saving files reloads automatically, pull to refresh rescans.
 
-Sideloading skips `.git`, `node_modules`, `.venv`, `__pycache__`, `.idea` and only accepts regular files; the package limit is 2000 files / 64 MiB, but installation is still subject to the install limits above. Sideloaded plugins do not participate in online updates. This directory always lives in the local container; in remote SSH mode you must still sync the project there rather than to the remote server's home.
+Development plugins read the dev directory directly without packaging a zip; `.git`, `node_modules`, `.venv`, `dist` and similar directories are ignored for change detection. Sideloaded plugins do not participate in online updates. This directory always lives in the local container; in remote SSH mode you must still sync the project there rather than to the remote server's home.
 
 ### Preparing dependencies
 
@@ -126,11 +126,7 @@ If the entry has `package_url` it is downloaded directly; otherwise the host tri
 
 ### Uploading to the store
 
-The upload button on the in-app store page: pick a `.zip` → on first upload, fill in the "author name" (required, then reused) → anonymous `multipart/form-data` POST (`file` + `uploader`) to `https://api.aivapp.cn/upload` for review. The rest happens on the store server: after manual approval the `index.json` entry is updated. Plugin source and packages are **not stored in the index repository**: official plugins are published in Releases of [yhdmgf/aiverse-plugins](https://github.com/yhdmgf/aiverse-plugins), and third-party plugins in Releases of the author's own repository. The first segment of `id` in the file name must be the author name and must not start with `aiverse`.
-
-### Submit via Pull Request to the store repository
-
-Besides uploading in the app, you can open a Pull Request directly against the store index repository [yhdmgf/aiverseRules](https://github.com/yhdmgf/aiverserules). That repository **only maintains `index.json`**; it does not store plugin source, packages, or icons. Source and packages live in each plugin's own repository and are published there as Release assets named `{id}_{version}.zip`.
+Plugins are published by opening a Pull Request against the index repository [yhdmgf/aiverseRules](https://github.com/yhdmgf/aiverseRules); the app has no in-app upload entry. The index repository **only maintains `index.json`** and does not store plugin source, packages, or icons. Plugin source and packages live in each plugin's own repository and are published there as Release assets named `{id}_{version}.zip`. The first segment of `id` in the file name must be the author name and must not start with `aiverse`; official plugins are published in Releases of [yhdmgf/aiverse-plugins](https://github.com/yhdmgf/aiverse-plugins).
 
 **Repository layout**
 
@@ -191,7 +187,6 @@ Locally, run `python3 -m pip install jsonschema`, set `GITHUB_TOKEN`, then execu
 - Declare only the capabilities the plugin actually needs; do not request unrelated permissions.
 - See `README.md` and `schema/index.schema.json` in the index repository for the full publishing contract.
 
-> If you prefer not to open a PR, you can package and upload from the plugin management page in the app; after manual approval the index is updated and the package is published to the corresponding source repository's Release.
 
 ### Updates
 
