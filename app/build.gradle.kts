@@ -159,20 +159,6 @@ val versionNameOverride = providers.gradleProperty("versionNameOverride").orNull
 
 fun effectiveVersionName(): String = if (versionNameOverride.isNotEmpty()) versionNameOverride else gitVersionName()
 
-// 测试版（debug）固定高版本号 9.9.9：应用内更新检查看到本地版本远高于远端正式版，
-// 不会提示升级，避免测试包被版本更新打断。BuildType 不能直接设 versionName/versionCode，
-// 故用 androidComponents 在 variant 层覆盖（仅 debug，release/beta 仍走 git tag 派生）。
-androidComponents {
-    onVariants { variant ->
-        if (variant.buildType == "debug") {
-            variant.outputs.forEach { output ->
-                output.versionName.set("9.9.9")
-                output.versionCode.set(9090950)
-            }
-        }
-    }
-}
-
 android {
     namespace = "com.aiverse"
     compileSdk = 36

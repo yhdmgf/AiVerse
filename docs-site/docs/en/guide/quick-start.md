@@ -33,11 +33,11 @@ AiVerse ships three kinds of builds for different purposes. Pick the one you nee
 | --- | --- | --- | --- |
 | **Stable** | You want reliability | A clean version number, e.g. `1.0.3` | A verified release; day-to-day maintenance and iteration are based on it |
 | **Preview (rc)** | You want new features early but still want something usable | The stable version plus an `rc` suffix, e.g. `1.0.3-rc3` | A candidate release, more stable than the beta build; good for trying new features |
-| **Beta** | Testing only — **not recommended** | Its own numbering, one version ahead of stable plus a beta sequence number | Watermarked, excluded from in-app update checks; not suited to long-term use |
+| **Beta** | Testing only — **not recommended** | Its own numbering, one version ahead of stable plus a beta sequence number | Watermarked, supports in-app update checks; not suited to long-term use |
 
 - **Want stability? Use the stable build**: see the [official download page](https://www.aivapp.cn/download) above.
 - **Want to try new features? Use the preview (rc) build**: see the `rc` builds on [GitHub Releases](https://github.com/yhdmgf/AiVerse/releases).
-- **Do not use the beta build for regular work**: it is built on a daily schedule from the latest code on the server, to verify that the newest code works. Its version number differs from both stable and preview, it is not maintained or iterated normally, and it may be unstable or contain high-risk issues; App screens also show a **Beta** watermark, and it is excluded from in-app update checks.
+- **Do not use the beta build for regular work**: it is built on a daily schedule from the latest code on the server, to verify that the newest code works. Its version number differs from both stable and preview, it is not maintained or iterated normally, and it may be unstable or contain high-risk issues; App screens also show a **Beta** watermark, and it still supports in-app update checks.
 
 ::: tip Where the beta build comes from
 Beta builds are published to [aiverse-beta Releases](https://github.com/yhdmgf/aiverse-beta/releases). If your commit has not been built on the schedule yet, wait for the next scheduled run (00:00 / 06:00 / 12:00 / 18:00 Beijing time).

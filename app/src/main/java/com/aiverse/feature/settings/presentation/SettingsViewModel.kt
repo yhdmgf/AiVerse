@@ -1132,13 +1132,6 @@ class SettingsViewModel @Inject constructor(
         get() = context.packageName == RELEASE_APPLICATION_ID ||
             context.packageName.endsWith(".debug") || context.packageName.endsWith(".beta")
 
-    /**
-     * 是否测试包（debug / beta）：包名带 .debug / .beta 后缀。测试包不参与检查更新（见 [checkUpdate]），
-     * 且关于页隐藏更新入口——包名与正式版不同，应用内升级会把测试机导向正式包。
-     */
-    val isTestPackage: Boolean
-        get() = context.packageName != RELEASE_APPLICATION_ID
-
 
 
 

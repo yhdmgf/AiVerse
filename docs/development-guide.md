@@ -133,7 +133,7 @@ adb install -r app/build/outputs/apk/universal/debug/app-universal-debug.apk
 - debug 包使用 `com.aiverse.debug`，可与正式版共存，但两者的数据目录隔离；
 - 首次启动同意协议后，到「设置 → AI 供应商」配置自己的模型 API Key，才能进行对话和调用 AI Agent；
 - 仅查看界面或调试本地功能时可以不配置 Key；
-- debug 版本号固定为 `9.9.9`，不参与应用内更新检查。
+- debug 版本号与其他构建一样由 git 派生，同样可以参与应用内更新检查。
 
 第一次构建不需要任何签名文件：没有 `keystore.properties` 时，debug 包会自动使用 Android Studio 的默认 debug 证书，应用照样能装、能用；只是它与 CI 产出的 debug 包签名不同，互相覆盖安装会报「签名不一致」。如果你要安装 CI 的 `app-universal-debug.apk`，先卸载本地 debug 包再安装即可。release / beta 变体在没有正式签名配置时不会自动换用 debug 证书，需要按第 5 节配置正式密钥。
 
@@ -159,7 +159,7 @@ flavor 只影响 ABI 和随包的容器镜像（`assets/container/...`），代�
 | `beta` | `com.aiverse.beta` | 每日自动构建的测试版 | 正式证书 | 是（R8） |
 | `release` | `com.aiverse` | 正式版 / rc 预发布 | 正式证书 | 是（R8） |
 
-三个包名互不相同，可以在同一台手机上并存。debug 包的版本号被固定为 `9.9.9`，这样应用内检查更新不会把开发机引导去升级正式版。
+三个包名互不相同，可以在同一台手机上并存。debug 与 beta 测试包同样可以检查应用内更新，便于验证更新链路。
 
 ---
 
