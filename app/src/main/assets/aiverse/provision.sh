@@ -49,7 +49,7 @@ EOF
 list_installed() {
     echo ""
     echo "已安装运行时："
-    for c in "node:Node.js" "python3:Python 3" "java:Java" "go:Go" "rustc:Rust" "php:PHP" "git:Git" "rg:ripgrep"; do
+    for c in "node:Node.js" "pnpm:pnpm" "python3:Python 3" "java:Java" "go:Go" "rustc:Rust" "php:PHP" "git:Git" "rg:ripgrep"; do
         cmd=${c%%:*}
         name=${c#*:}
         if command -v "$cmd" >/dev/null 2>&1; then

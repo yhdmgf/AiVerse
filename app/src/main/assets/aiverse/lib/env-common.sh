@@ -264,6 +264,29 @@ ask_yn() {
     done
 }
 
+# ── 可选安装 pnpm：仅在已装 npm 且用户明确确认时执行；失败不影响 npm 与主流程 ──
+install_pnpm_optional() {
+    if command -v pnpm >/dev/null 2>&1; then
+        echo "pnpm 已安装：$(pnpm --version 2>/dev/null | head -1)"
+        return 0
+    fi
+    if ! command -v npm >/dev/null 2>&1; then
+        echo "未检测到 npm，跳过 pnpm。"
+        return 0
+    fi
+    if ! ask_yn "是否安装可选的 pnpm？" n; then
+        echo "已跳过 pnpm；需要时可在终端执行：npm install -g pnpm"
+        return 0
+    fi
+    echo "正在通过 npm 安装 pnpm（可能需要联网）..."
+    if npm install -g pnpm; then
+        echo "pnpm 安装完成：$(pnpm --version 2>/dev/null | head -1)"
+    else
+        echo "${C_YELLOW}pnpm 安装失败，不影响 npm；可稍后手动执行 npm install -g pnpm。${C_RESET}"
+    fi
+    return 0
+}
+
 # ── 列出安装清单并确认：$1 为空格分隔的运行时列表（可为空）；输入 y 返回 0，其余返回 1 ──
 show_plan() {
     echo ""
@@ -382,6 +405,9 @@ install_custom() {
         pkgs="$pkgs $(runtime_install "$r")"
     done
     [ -z "$pkgs" ] || pkg_add $pkgs || return 1
+    case " $runtimes " in
+        *" node "*) install_pnpm_optional ;;
+    esac
     return 0
 }
 
