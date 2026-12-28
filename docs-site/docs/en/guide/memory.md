@@ -90,6 +90,7 @@ Besides letting the AI maintain memory automatically, you can manage it manually
 
 -   **Create a memory and expand it** (**since 1.0.3**): tap the add button to create a blank memory; it expands automatically after creation, and you can fill in the name, summary, and body directly.
 -   **Batch delete** (**since 1.0.3**): check multiple entries in multi-select mode and delete them at once; a second confirmation is required ("Delete the N selected memories? This action cannot be undone").
+-   **Turn memory off**: turn off the built-in "Memory" row at the top of "Settings → Plugins → Installed"; the Memory entry in Settings is hidden, the AI stops reading and writing memory, and stored memories are kept. Turn it on again to restore.
 
 ## Project Rules
 

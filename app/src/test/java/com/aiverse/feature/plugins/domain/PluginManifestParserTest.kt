@@ -283,6 +283,28 @@ class PluginManifestParserTest {
         )
     }
 
+    @Test
+    fun styleTokens_bubbleStyles_areParsed() {
+        val manifest = success(
+            styleTokensManifest("""{ "userBubbleStyle": "comic", "assistantBubbleStyle": "soft_shadow" }""")
+        )
+        val tokens = manifest.styleTokens
+        assertEquals("comic", tokens?.userBubbleStyle)
+        assertEquals("soft_shadow", tokens?.assistantBubbleStyle)
+    }
+
+    @Test
+    fun styleTokens_invalidBubbleStyle_isRejected() {
+        listOf("userBubbleStyle", "assistantBubbleStyle").forEach { field ->
+            val result = parse(styleTokensManifest("""{ "$field": "bubble" }"""))
+            assertTrue(result is ManifestParseResult.Failure)
+            assertTrue(
+                result is ManifestParseResult.Failure &&
+                    result.errors.any { it.detail == "contributes.styleTokens.$field" }
+            )
+        }
+    }
+
     // ── 顶层 styleTokens 声明（contributes 优先，顶层兜底）──
 
     /** 顶层 styleTokens、无其它贡献的最小清单。 */

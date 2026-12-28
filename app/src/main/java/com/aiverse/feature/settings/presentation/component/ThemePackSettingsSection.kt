@@ -9,13 +9,16 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.Icon
+import com.aiverse.core.ui.AppIcon as Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -41,6 +44,7 @@ import com.aiverse.R
 import com.aiverse.core.theme.AppThemePreset
 import com.aiverse.core.theme.PreparedThemePack
 import com.aiverse.core.theme.Radius
+import com.aiverse.core.theme.LocalUIDensityTokens
 import com.aiverse.core.theme.Spacing
 import com.aiverse.core.theme.ThemeIcon
 import com.aiverse.core.theme.ThemeIconRole
@@ -60,6 +64,52 @@ import compose.icons.feathericons.MoreVertical
 import compose.icons.feathericons.Plus
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+
+/**
+ * 独立「主题包」设置页：顶部先展示当前外观预览，下方为主题包整套选择与各槽位来源选择。
+ */
+@Composable
+internal fun ThemePacksSettingsSection(
+    themes: List<PluginTheme>,
+    loaded: Boolean,
+    appearance: AppearanceConfiguration,
+    terminalTheme: TerminalThemePreset,
+    pluginNames: Map<String, String>,
+    busy: Boolean,
+    onSelectTheme: (PluginTheme, Set<ThemePackSlot>) -> Unit,
+    onSelectAppPreset: (String) -> Unit,
+    onUseDynamicColor: () -> Unit,
+    onUseBuiltInIcons: () -> Unit,
+    onSelectTerminalPreset: (String) -> Unit,
+    onUseBuiltInEditorTheme: () -> Unit,
+    onSelectBackground: (Boolean) -> Unit
+) {
+    val t = LocalUIDensityTokens.current
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = t.md)
+            .padding(bottom = t.xl),
+        verticalArrangement = Arrangement.spacedBy(t.sm)
+    ) {
+        ThemePackSettingsGroup(
+            themes = themes,
+            loaded = loaded,
+            appearance = appearance,
+            terminalTheme = terminalTheme,
+            pluginNames = pluginNames,
+            busy = busy,
+            onSelectTheme = onSelectTheme,
+            onSelectAppPreset = onSelectAppPreset,
+            onUseDynamicColor = onUseDynamicColor,
+            onUseBuiltInIcons = onUseBuiltInIcons,
+            onSelectTerminalPreset = onSelectTerminalPreset,
+            onUseBuiltInEditorTheme = onUseBuiltInEditorTheme,
+            onSelectBackground = onSelectBackground
+        )
+    }
+}
 
 /**
  * 外观设置页中的主题包分槽位选择面板：整套主题包快捷选择 + App 配色 / 图标 / 终端配色 /
@@ -95,6 +145,8 @@ internal fun ThemePackSettingsGroup(
     val backgroundPath = appearance.backgroundPath
     val personalBackgroundPath = appearance.personalBackgroundPath
 
+    SettingsGroupHeader(text = stringResource(R.string.appearance_pack_current_preview))
+    ThemePackCurrentPreview(appearance, terminalTheme)
     SettingsGroupHeader(text = stringResource(R.string.appearance_pack_title))
     SettingsGroup {
         ThemePackDropdown(
@@ -189,8 +241,6 @@ internal fun ThemePackSettingsGroup(
             modifier = Modifier.padding(horizontal = Spacing.md)
         )
     }
-    SettingsGroupHeader(text = stringResource(R.string.appearance_pack_current_preview))
-    ThemePackCurrentPreview(appearance, terminalTheme)
 }
 
 @Composable

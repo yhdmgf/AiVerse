@@ -17,7 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
+import com.aiverse.core.ui.AppIcon as Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -31,8 +31,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.Dp
@@ -193,7 +197,7 @@ internal fun chatBubbleBorderFor(style: ChatBubbleStyle): BorderStroke? = when (
 
 /** 气泡圆角半径：清新绿固定 24dp，其余按密度令牌 bubbleCorner（标准档 10dp）。 */
 @Composable
-private fun chatBubbleCornerRadius(style: ChatBubbleStyle): Dp =
+internal fun chatBubbleCornerRadius(style: ChatBubbleStyle): Dp =
     if (style == ChatBubbleStyle.FRESH_GREEN) 24.dp else LocalUIDensityTokens.current.bubbleCorner
 
 /**
@@ -247,9 +251,12 @@ internal fun AssistantBubbleContainer(
     isChunkFooter: Boolean = true,
     content: @Composable () -> Unit,
 ) {
-    if (LocalAssistantBubbleStyle.current == ChatBubbleStyle.NO_BUBBLE) {
+    val style = LocalAssistantBubbleStyle.current
+    if (style == ChatBubbleStyle.NO_BUBBLE) {
         Box(Modifier.fillMaxWidth()) { content() }
     } else {
+        val border = chatBubbleBorder(ChatBubbleRole.ASSISTANT)
+        val singleChunk = isChunkHeader && isChunkFooter
         Surface(
             shape = chatBubbleShape(
                 ChatBubbleRole.ASSISTANT,
@@ -257,10 +264,68 @@ internal fun AssistantBubbleContainer(
                 isChunkFooter = isChunkFooter,
             ),
             color = chatBubbleColor(ChatBubbleRole.ASSISTANT),
-            border = chatBubbleBorder(ChatBubbleRole.ASSISTANT),
+            // 单块/无描边沿用 Surface 自带边框；带描边的长回复分块改由下方只画外轮廓，
+            // 避免每个分块各画一圈导致分块边界出现横线（看起来像叠了多个黑框）。
+            border = if (singleChunk) border else null,
             shadowElevation = chatBubbleShadowElevation(ChatBubbleRole.ASSISTANT),
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .then(
+                    if (border != null && !singleChunk) {
+                        Modifier.assistantChunkOutline(
+                            border = border,
+                            corner = chatBubbleCornerRadius(style),
+                            isChunkHeader = isChunkHeader,
+                            isChunkFooter = isChunkFooter,
+                        )
+                    } else {
+                        Modifier
+                    }
+                ),
         ) { content() }
+    }
+}
+
+/**
+ * 带描边样式的长回复分块外轮廓：左右边线贯穿全块，上下边线只画在首块顶部 / 末块底部，
+ * 圆角只出现在整条消息的首尾，分块交界不再重复画横线。
+ */
+private fun Modifier.assistantChunkOutline(
+    border: BorderStroke,
+    corner: Dp,
+    isChunkHeader: Boolean,
+    isChunkFooter: Boolean,
+): Modifier = drawWithContent {
+    drawContent()
+    val strokeWidth = border.width.toPx()
+    val inset = strokeWidth / 2f
+    val maxRadius = ((size.height - strokeWidth) / 2f).coerceAtLeast(0f)
+    val radius = (corner.toPx() - inset).coerceIn(0f, maxRadius)
+    val left = inset
+    val right = size.width - inset
+    val top = inset
+    val bottom = size.height - inset
+    val stroke = Stroke(width = strokeWidth, cap = StrokeCap.Butt)
+    val brush = border.brush
+
+    val lineTop = if (isChunkHeader) top + radius else 0f
+    val lineBottom = if (isChunkFooter) bottom - radius else size.height
+    drawLine(brush, Offset(left, lineTop), Offset(left, lineBottom), strokeWidth, StrokeCap.Butt)
+    drawLine(brush, Offset(right, lineTop), Offset(right, lineBottom), strokeWidth, StrokeCap.Butt)
+
+    if (isChunkHeader) {
+        drawLine(brush, Offset(left + radius, top), Offset(right - radius, top), strokeWidth, StrokeCap.Butt)
+        if (radius > 0f) {
+            drawArc(brush, 180f, 90f, false, Offset(left, top), Size(radius * 2f, radius * 2f), style = stroke)
+            drawArc(brush, 270f, 90f, false, Offset(right - radius * 2f, top), Size(radius * 2f, radius * 2f), style = stroke)
+        }
+    }
+    if (isChunkFooter) {
+        drawLine(brush, Offset(left + radius, bottom), Offset(right - radius, bottom), strokeWidth, StrokeCap.Butt)
+        if (radius > 0f) {
+            drawArc(brush, 90f, 90f, false, Offset(left, bottom - radius * 2f), Size(radius * 2f, radius * 2f), style = stroke)
+            drawArc(brush, 0f, 90f, false, Offset(right - radius * 2f, bottom - radius * 2f), Size(radius * 2f, radius * 2f), style = stroke)
+        }
     }
 }
 

@@ -10,18 +10,26 @@ There are two kinds of backend, and you must choose one of them: a **local conta
 
 ## Container List
 
-Each row is a container configuration, with a source tag after the name: built-in, custom, or SSH. The currently active container has its name shown in the theme color.
+Each row is a container configuration, with a source tag after the name: built-in, custom, or SSH; a container set as the default also shows a "Default" badge. The currently active container has its name shown in the theme color.
+
+Tapping an unselected container row first opens a "Switch container & image" confirmation saying "After switching to '…', currently running AI sessions will be stopped and terminal tabs will be closed. Continue switching?"; the environment switches only after you confirm, and cancelling keeps the current container.
 
 The following actions apply to all kinds of containers:
 
 -   **Reorder**: long-press a row's name area and drag up or down to change the order (kept after a restart); newly added containers are placed at the top of the list.
--   **Edit**: the pencil icon at the end of the row.
+-   **Edit**: the pencil icon at the end of the row. The container type (local image / remote SSH) can only be chosen when adding; it cannot be switched while editing — create a new configuration to change the type.
 -   **Reset**: the refresh icon at the top right of the edit dialog. This is a destructive action — it deletes the tools and configuration already installed inside the container and requires a second confirmation; once confirmed, the running AI session and all terminal tabs are closed. Deleting a large container with a lot of content may take tens of seconds, during which "cleaning container data" is displayed along with the number of items cleaned; it closes automatically when finished and does not block the interface.
 -   **Delete**: swipe left on the row to reveal the red delete button. Deleting a local image also cleans up its rootfs to free space (showing cleaning progress the same way); deleting a remote SSH only removes the configuration and does not affect the server's data.
 
 The built-in Alpine can also be deleted. After everything is deleted the list shows an empty state, from which you can restore the built-in Alpine with one tap, so there is no need to worry about accidental deletion.
 
 After a container is running, the App automatically detects its system type and shows the corresponding icon on the left of the list (Alpine, Ubuntu, Debian, and CentOS are supported); if it cannot be identified, a default icon is shown.
+
+## Default Container
+
+The **default container** is used for local services in **remote workspace mode**: in that mode, local MCP servers run on the default container. When adding or editing a **local image**, the bottom of the dialog has a "Set as default container" switch (described as "In remote workspace mode, local MCP services run on this container"); remote SSH configurations do not offer this switch. A container set as default shows a "Default" badge in the list.
+
+Turning this switch off while editing the current default container falls the default back to the built-in Alpine; for a new local image the switch is off by default. The currently active container (the environment for normal commands, files and terminals) and the default container are two separate settings: tapping a row switches the active container, while the default container only affects the local services described above in remote workspace mode.
 
 ## Built-in Alpine Container
 
@@ -81,7 +89,7 @@ Installed content
 
 General development
 
-Base tools + Node.js + Python 3 + PHP
+Base tools + Node.js + npm + pnpm + Python 3 + PHP
 
 Python development
 
@@ -89,7 +97,7 @@ Base tools + Python 3 + pip
 
 Node.js / frontend development
 
-Base tools + Node.js + npm
+Base tools + Node.js + npm + pnpm
 
 Kotlin / Android development
 
@@ -188,6 +196,7 @@ You can also make one yourself in an existing Linux environment with `debootstra
 -   **Mount** (optional): mount a phone directory into the container — see "Mounting a phone directory for the AI to use" below.
 -   **proot arguments** (optional): added item by item and appended verbatim to the PRoot launch arguments.
 -   **Environment variables** (optional): key-value pairs injected into processes inside the container.
+-   **Set as default container** (optional): in remote workspace mode, lets local MCP services run on this container; see 〈Default Container〉 above.
 
 1.  After saving, select that configuration in the list to switch to the custom container.
 

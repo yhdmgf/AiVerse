@@ -30,7 +30,7 @@ The SSH server root row itself cannot be renamed or deleted, to avoid deleting t
 -   Directories are listed before files, and within each kind they are sorted by name.
 -   Files show different icons by type (code, script, configuration, document, image, audio/video, archive, etc.), using the same monochrome line icons as the rest of the App, tinted to follow the theme color.
 -   The coloring rules are similar to VS Code: hidden files starting with `.` are shown in a light, muted color, and entries matched by the workspace root's `.gitignore` are shown in orange (only the workspace root's `.gitignore` is read, not those in subdirectories; files in the container are unaffected).
--   **File names have three display modes** (switched under "Settings → Appearance → Files", taking effect immediately): **single line, horizontal scrolling** (default, the historical behavior — names don't wrap or truncate, the whole tree shares one horizontal scroll, and you swipe left/right to see the full name) / **at most two lines** (overly long names wrap automatically onto a second line) / **single line with ellipsis** (overly long names are truncated at the end with `…`). The same group also has switches such as "Show hidden files", "Indent density", and "Muted coloring".
+-   **File names have three display modes** (switched in the **Files** group on "Settings → Appearance", taking effect immediately): **single line, horizontal scrolling** (default, the historical behavior — names don't wrap or truncate, the whole tree shares one horizontal scroll, and you swipe left/right to see the full name) / **at most two lines** (overly long names wrap automatically onto a second line) / **single line with ellipsis** (overly long names are truncated at the end with `…`). The same group also has switches such as "Show hidden files", "Indent density", and "Muted coloring".
 -   Directories you have expanded or collapsed are **remembered per workspace**: closing and reopening the App, or switching away and back to the same workspace, restores the previous expansion state.
 -   The container root's directory is only read when expanded; if it can't be read (container not installed, remote not connected), that row is marked red, without affecting the workspace tree. The SSH server root connects on demand too; authentication failures or permission errors only mark that root red. Remote roots have no file watcher, so refresh after editing remote files.
 
@@ -115,9 +115,11 @@ At the top left is back; at the top right, in order, are undo, redo, save, and s
 -   **Undo steps by typing pauses**: continuous fast typing counts as one step, and after a pause of about half a second, typing again counts as a new step. Once you undo all the way back to how it looked when opened, the asterisk before the file name disappears and the save button is grayed out — at that point, leaving won't prompt you to save either.
 -   When a Markdown file is open, an extra **preview toggle** button appears to the left of the undo button; tap it to switch to the rendered view and tap again to return to the source. Preview and source share the same editing state, so switching doesn't lose unsaved changes.
 -   The preview is a full Markdown render: **HTML embedded in the document (centered headings, images, table layout, badges, etc.) is displayed as usual**, code blocks have syntax highlighting, and the colors follow the app's light/dark theme. Relative-path images in the document (such as `docs/a.png`) are read from the current workspace, and they display under a remote workspace too; network images (badges, online charts, etc.) need a connection to load. Tapping links inside the preview doesn't navigate away, to avoid leaving the current document.
+-   `mermaid` code blocks in the Markdown preview are rendered offline into diagrams using the app's built-in renderer (no network needed); tap a diagram to enlarge it, and if rendering fails it falls back to the raw code.
 -   The preview doesn't render LaTeX formulas; for documents with formulas, switch back to the source to view them.
 -   Native HTML files run their own scripts when previewed (such as canvas mini-games and interactive pages), so pages that rely on scripts to display render properly and stay interactive.
 -   Below the navigation bar is a small file-name bar: the file name on the left (with an asterisk in front when there are unsaved changes), and the cursor's row/column position and the file encoding on the right.
+With plugin language services enabled, an **N problems** entry and a **Language services** menu appear at the top right: **N problems** lists the diagnostics for the current file (up to 50); **Language services** lets you view symbol info at the cursor, go to definition, or trigger completion, and long-pressing the text also shows symbol info and definition. When text is selected and an installed plugin contributes editor selection actions, a plugin action bar floats at the bottom of the editing area.
 -   The **bottom symbol shortcut bar** scrolls horizontally; leftmost are cursor movement left/right and indent (Tab), followed by symbols commonly used in programming (brackets, quotes, operators, `;` `:` `|` `&`, etc.), which are inserted at the cursor when tapped. When the soft keyboard is up, the symbol bar floats above the keyboard.
 -   When there are unsaved changes, tapping back or pressing the system back key first shows a confirmation dialog, where you can choose "Don't save" or "Save and exit".
 -   **After scrolling to the end of the file you can still swipe up half a screen**: the last few lines aren't flush against the bottom of the screen, making it convenient to edit at the end of a file.
@@ -126,13 +128,14 @@ At the top left is back; at the top right, in order, are undo, redo, save, and s
 
 The following languages are built in: Kotlin, Java, Python, JavaScript/JSX, TypeScript/TSX, JSON/JSONC, YAML, Shell, Go, Rust, C/C++, CSS, XML, HTML, Markdown, PHP, Lua. `.kts` is highlighted as Kotlin. Unrecognized types are shown as plain text without affecting editing.
 
-The colors default to VS Code's default theme (dark Dark+ / light Light+) and switch automatically with the app theme; if an enabled plugin theme pack provides editor colors, the pack's palette takes precedence (you can switch back to built-in under "Settings → Appearance → Plugin theme packs → Editor"). Switching the theme while editing doesn't lose unsaved content.
+The colors default to VS Code's default theme (dark Dark+ / light Light+) and switch automatically with the app theme; if an enabled plugin theme pack provides editor colors, the pack's palette takes precedence (you can switch back to built-in under "Settings → Appearance → Customization → Theme packs → Editor colors"). Switching the theme while editing doesn't lose unsaved content.
 
 ### Editor Settings
 
 Tap the settings button at the top right to enter a separate settings page; changes take effect immediately and are remembered, applied again the next time you open it:
 
--   **Font size**: adjusted with a slider.
+-   **Font size**: 14sp by default, adjustable from 10 to 28sp.
+-   **Code completion**: on by default; when off, no completion candidates are offered and "Trigger completion" in the Language services menu is disabled.
 -   **Word wrap**: when enabled, long lines wrap instead of scrolling horizontally.
 -   **Show indent guides**: enabled by default.
 -   **Show wrap arrows**: when word wrap is on, draws an indicator arrow at each wrap point — disabled by default.
@@ -140,11 +143,15 @@ Tap the settings button at the top right to enter a separate settings page; chan
 
 ### Saving and Concurrency
 
-Saving **overwrites the whole file**, and on success it shows "Saved".
+Saving **overwrites the whole file**, and on success it shows "Saved". The editor records the file fingerprint when opening; if the file was changed by AI, the terminal, or another process before saving, it does not overwrite silently. Instead a **File modified** dialog shows a diff side by side (`-` is the current content on disk, `+` is your edit):
 
-No External Concurrency Detection
+-   **Overwrite disk**: save the editor content over the file on disk.
+-   **Discard changes**: drop your edits and reload the latest content from disk.
+-   **Cancel**: close the dialog, keep your edits, and decide later.
 
-The AI tools or the terminal may be changing the same file at the same time, and saving directly overwrites it with the editor's content without telling you the file was changed externally. If you and the AI might edit the same file at the same time, let one side finish before you start, to avoid overwriting each other.
+::: warning Do not overwrite blindly
+The conflict prompt only protects the save step: **Overwrite disk** immediately discards what the other side just wrote. If AI or the terminal is still editing the same file, let one side finish before saving.
+:::
 
 ### Limitations
 

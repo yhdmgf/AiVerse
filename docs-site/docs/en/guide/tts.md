@@ -15,6 +15,8 @@ AiVerse supports two read-aloud engines, which you can switch between in setting
 
 When "Enable online voice" is on and the API is fully configured, the online API is used; otherwise it falls back to system TTS.
 
+You can turn off the built-in "Read Aloud" row at the top of "Settings → Plugins → Installed"; the Read Aloud entry in Settings and the read-aloud button on message bubbles are then hidden. Turn it on again to restore.
+
 ## How It Works
 
 -   **System TTS**: it extracts the reply's Markdown into plain text (automatically skipping or announcing code blocks, removing formatting symbols, keeping link text, and simplifying images and tables), splits it into segments up to the engine's length limit (about 3500 characters) and enqueues them, then has the system engine read each segment in turn. Speech rate and pitch are adjustable.

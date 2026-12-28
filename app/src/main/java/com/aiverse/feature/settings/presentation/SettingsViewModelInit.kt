@@ -541,6 +541,12 @@ internal fun SettingsViewModel.initializeSettings() {
                 }
             }
 
+            launch {
+                backgroundSettingsRepository.globalDisplayEnabledFlow.collectLatest {
+                    _globalDisplayEnabled.value = it
+                }
+            }
+
             launch(Dispatchers.IO) {
                 runCatching { pluginManager.ensureLoaded() }
             }

@@ -14,8 +14,7 @@ import kotlin.math.roundToInt
  * 页面只依赖 CSS 变量；主题切换时宿主更新变量即可，不重新加载页面。
  *
  * 变量名是插件作者可见的稳定接口，改动等于破坏插件页面，新增变量只能追加。
- * 变量按 `--aiverse-*` 生成，同时镜像一份 `--aicode-*`（含示例页用的短名），
- * 两套前缀在当前版本等价可用。
+ * 变量统一按 `--aicode-*` 生成（含示例页用的短名）。
  */
 object PluginThemeTokens {
 
@@ -26,72 +25,69 @@ object PluginThemeTokens {
         semantic: AppSemanticColors,
         fontScale: Float
     ): Map<String, String> {
-        val aiverse = linkedMapOf(
-        "--aiverse-bg" to scheme.background.toCss(),
-        "--aiverse-surface" to scheme.surface.toCss(),
-        "--aiverse-surface-variant" to scheme.surfaceVariant.toCss(),
-        "--aiverse-on-surface" to scheme.onSurface.toCss(),
-        "--aiverse-on-surface-variant" to scheme.onSurfaceVariant.toCss(),
-        "--aiverse-primary" to scheme.primary.toCss(),
-        "--aiverse-on-primary" to scheme.onPrimary.toCss(),
-        "--aiverse-primary-container" to scheme.primaryContainer.toCss(),
-        "--aiverse-primary-soft" to scheme.primary.copy(alpha = 0.12f).toCss(),
-        "--aiverse-tertiary" to scheme.tertiary.toCss(),
-        "--aiverse-tertiary-soft" to scheme.tertiary.copy(alpha = 0.12f).toCss(),
-        "--aiverse-outline" to scheme.outline.toCss(),
-        "--aiverse-outline-soft" to scheme.outline.copy(alpha = 0.12f).toCss(),
-        "--aiverse-error" to scheme.error.toCss(),
-        "--aiverse-success" to semantic.success.toCss(),
-        "--aiverse-success-soft" to semantic.success.copy(alpha = 0.12f).toCss(),
-        "--aiverse-warning" to semantic.warning.toCss(),
-        "--aiverse-warning-soft" to semantic.warning.copy(alpha = 0.12f).toCss(),
-        "--aiverse-page-bg" to semantic.pageBackground.toCss(),
-        "--aiverse-card-surface" to semantic.cardSurface.toCss(),
-        "--aiverse-subtle-text" to semantic.subtleText.toCss(),
-        "--aiverse-subtle-border" to semantic.subtleBorder.toCss(),
-        "--aiverse-space-xs" to px(Spacing.xs.value),
-        "--aiverse-space-sm" to px(Spacing.sm.value),
-        "--aiverse-space-md" to px(Spacing.md.value),
-        "--aiverse-space-lg" to px(Spacing.lg.value),
-        "--aiverse-space-xl" to px(Spacing.xl.value),
-        "--aiverse-radius-xs" to px(Radius.xs.value),
-        "--aiverse-radius-sm" to px(Radius.sm.value),
-        "--aiverse-radius-md" to px(Radius.md.value),
-        "--aiverse-radius-md-large" to px(Radius.mdLarge.value),
-        "--aiverse-radius-lg" to px(Radius.lg.value),
-        "--aiverse-radius-xl" to px(Radius.xl.value),
-        "--aiverse-font-scale" to String.format(Locale.US, "%.2f", fontScale),
-        "--aiverse-touch-target" to "44px",
-        "--aiverse-switch-track" to if (isDark(scheme)) "#334155" else "#E2E8F0",
-        "--aiverse-switch-thumb" to if (isDark(scheme)) "#F8FAFC" else "#FFFFFF",
-        "--aiverse-font-sans" to "system-ui, -apple-system, \"Noto Sans CJK SC\", sans-serif",
-        "--aiverse-font-mono" to "ui-monospace, \"Roboto Mono\", monospace",
-        "--aiverse-text-field-border" to if (isDark(scheme)) {
-            scheme.outlineVariant.copy(alpha = 0.6f).toCss()
-        } else {
-            scheme.outlineVariant.toCss()
-        },
-        "--aiverse-text-field-focused-bg" to if (isDark(scheme)) {
-            scheme.surfaceVariant.copy(alpha = 0.8f).toCss()
-        } else {
-            semantic.cardSurface.toCss()
-        },
-        "--aiverse-text-field-disabled-border" to scheme.outlineVariant
-            .copy(alpha = if (isDark(scheme)) 0.3f else 0.5f).toCss(),
-        "--aiverse-text-field-disabled-text" to scheme.onSurface.copy(alpha = 0.38f).toCss(),
-        "--aiverse-dialog-surface" to scheme.surfaceContainerHigh.toCss()
+        val aicode = linkedMapOf(
+            "--aicode-bg" to scheme.background.toCss(),
+            "--aicode-surface" to scheme.surface.toCss(),
+            "--aicode-surface-variant" to scheme.surfaceVariant.toCss(),
+            "--aicode-on-surface" to scheme.onSurface.toCss(),
+            "--aicode-on-surface-variant" to scheme.onSurfaceVariant.toCss(),
+            "--aicode-primary" to scheme.primary.toCss(),
+            "--aicode-on-primary" to scheme.onPrimary.toCss(),
+            "--aicode-primary-container" to scheme.primaryContainer.toCss(),
+            "--aicode-primary-soft" to scheme.primary.copy(alpha = 0.12f).toCss(),
+            "--aicode-tertiary" to scheme.tertiary.toCss(),
+            "--aicode-tertiary-soft" to scheme.tertiary.copy(alpha = 0.12f).toCss(),
+            "--aicode-outline" to scheme.outline.toCss(),
+            "--aicode-outline-soft" to scheme.outline.copy(alpha = 0.12f).toCss(),
+            "--aicode-error" to scheme.error.toCss(),
+            "--aicode-success" to semantic.success.toCss(),
+            "--aicode-success-soft" to semantic.success.copy(alpha = 0.12f).toCss(),
+            "--aicode-warning" to semantic.warning.toCss(),
+            "--aicode-warning-soft" to semantic.warning.copy(alpha = 0.12f).toCss(),
+            "--aicode-page-bg" to semantic.pageBackground.toCss(),
+            "--aicode-card-surface" to semantic.cardSurface.toCss(),
+            "--aicode-subtle-text" to semantic.subtleText.toCss(),
+            "--aicode-subtle-border" to semantic.subtleBorder.toCss(),
+            "--aicode-space-xs" to px(Spacing.xs.value),
+            "--aicode-space-sm" to px(Spacing.sm.value),
+            "--aicode-space-md" to px(Spacing.md.value),
+            "--aicode-space-lg" to px(Spacing.lg.value),
+            "--aicode-space-xl" to px(Spacing.xl.value),
+            "--aicode-radius-xs" to px(Radius.xs.value),
+            "--aicode-radius-sm" to px(Radius.sm.value),
+            "--aicode-radius-md" to px(Radius.md.value),
+            "--aicode-radius-md-large" to px(Radius.mdLarge.value),
+            "--aicode-radius-lg" to px(Radius.lg.value),
+            "--aicode-radius-xl" to px(Radius.xl.value),
+            "--aicode-font-scale" to String.format(Locale.US, "%.2f", fontScale),
+            "--aicode-touch-target" to "44px",
+            "--aicode-switch-track" to if (isDark(scheme)) "#334155" else "#E2E8F0",
+            "--aicode-switch-thumb" to if (isDark(scheme)) "#F8FAFC" else "#FFFFFF",
+            "--aicode-font-sans" to "system-ui, -apple-system, \"Noto Sans CJK SC\", sans-serif",
+            "--aicode-font-mono" to "ui-monospace, \"Roboto Mono\", monospace",
+            "--aicode-text-field-border" to if (isDark(scheme)) {
+                scheme.outlineVariant.copy(alpha = 0.6f).toCss()
+            } else {
+                scheme.outlineVariant.toCss()
+            },
+            "--aicode-text-field-focused-bg" to if (isDark(scheme)) {
+                scheme.surfaceVariant.copy(alpha = 0.8f).toCss()
+            } else {
+                semantic.cardSurface.toCss()
+            },
+            "--aicode-text-field-disabled-border" to scheme.outlineVariant
+                .copy(alpha = if (isDark(scheme)) 0.3f else 0.5f).toCss(),
+            "--aicode-text-field-disabled-text" to scheme.onSurface.copy(alpha = 0.38f).toCss(),
+            "--aicode-dialog-surface" to scheme.surfaceContainerHigh.toCss()
         )
         return buildMap {
-            putAll(aiverse)
-            aiverse.forEach { (k, v) ->
-                if (k.startsWith("--aiverse-")) put("--aicode-" + k.removePrefix("--aiverse-"), v)
-            }
+            putAll(aicode)
             // 示例页面用 --aicode-text/--aicode-background/--aicode-text-secondary；
             // 旧插件也会用 --aicode-on-background，缺失时浅色主题会回退到浅灰文字导致几乎不可见。
-            put("--aicode-text", aiverse["--aiverse-on-surface"] ?: "#1f2328")
-            put("--aicode-background", aiverse["--aiverse-bg"] ?: "#ffffff")
-            put("--aicode-on-background", aiverse["--aiverse-on-surface"] ?: "#1f2328")
-            put("--aicode-text-secondary", aiverse["--aiverse-on-surface-variant"] ?: "#59636e")
+            put("--aicode-text", aicode["--aicode-on-surface"] ?: "#1f2328")
+            put("--aicode-background", aicode["--aicode-bg"] ?: "#ffffff")
+            put("--aicode-on-background", aicode["--aicode-on-surface"] ?: "#1f2328")
+            put("--aicode-text-secondary", aicode["--aicode-on-surface-variant"] ?: "#59636e")
         }
     }
 

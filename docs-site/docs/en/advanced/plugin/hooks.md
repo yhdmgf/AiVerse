@@ -4,11 +4,11 @@ description: "AiVerse Docs — Lifecycle Hooks: Common payload fields for all ho
 
 # Lifecycle Hooks
 
-## hooks: 34 events
+## hooks: 35 events
 
 Common payload fields for all hooks: `runId`, `sessionId`, `mode`, `scope`, `agentName` (may be null). Only the four `plugin.*` events carry `{ pluginId, version, ... }` and are **dispatched only to the plugin the event is about**; `provider.model.*` payloads are `{ providerId, model, source: "user" }` and are likewise dispatched only to the plugin that owns the provider.
 
-### observe (29, default mode)
+### observe (30, default mode)
 
 Dispatched asynchronously; the return value is only used for logging and never affects the main flow. Per-hook timeout 30 seconds.
 
@@ -25,6 +25,7 @@ Dispatched asynchronously; the return value is only used for logging and never a
 | `chat.reasoning_effort.changed` | When the user changes the session reasoning effort, after it is persisted; fires for local sessions and external-source sessions | `sessionId`, `previousEffort` (previous effort, may be `null`), `effort`, `sessionSource`; external sessions also carry `pluginId`, `sourceKey` (no common agent fields) |
 | `chat.mode.changed` | When the session mode actually changes; when the AI requests to exit PLAN it waits for user approval, and denial or cancellation does not trigger | `sessionId`, `mode`, `previousMode`, `source` (`user` / `agent` / `goal`), `sessionSource`; external sessions also carry `pluginId`, `sourceKey` (no common agent fields) |
 | `chat.messages.changed` | After new messages are persisted, coalesced per session; excludes streaming deltas, history import, edit, delete, and rewind | `sessionId` (no common agent fields) |
+| `chat.queue.changed` | After a queued message is enqueued, cancelled, or edited; carries no message body, query `chat.listQueuedMessages` for details | `sessionId` (no common agent fields) |
 | `chat.message.edited` | After the user edits a message body; fires for both local sessions and sessions provided by external sources, with the edited body in `content` for external sessions | `sessionId`, `messageId`, `sessionSource`; external sessions also carry `content`, `pluginId`, `sourceKey` (no common agent fields) |
 | `chat.messages.deleted` | After the user deletes messages; deleting a user message includes the whole following turn in `messageIds`; fires for both local sessions and sessions provided by external sources | `sessionId`, `messageIds`, `sessionSource`; external sessions also carry `pluginId`, `sourceKey` (no common agent fields) |
 | `chat.approval.changed` | When a chat tool authorization, question, or plan approval enters pending, is resolved, or is cancelled; excludes plugin-private authorization | `sessionId`, `requestId`, `kind` (`tool` / `plan` / `question`), `status` (`pending` / `resolved` / `cancelled`; no common agent fields) |

@@ -20,6 +20,7 @@ import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.Call
 import okhttp3.Callback
 import okhttp3.OkHttpClient
@@ -31,14 +32,15 @@ sealed interface ApkDownloadResult {
     /** 下载完成且（若有摘要）校验通过；[file] 已落在 filesDir，可直接交给安装器。 */
     data class Success(val file: File, val sha256: String) : ApkDownloadResult
 
-    /** 镜像与直连都失败，[message] 为最后一次失败原因。 */
+    /** 下载失败，[message] 为失败原因。 */
     data class Failure(val message: String) : ApkDownloadResult
 }
 
 /**
  * 更新包下载：**64 分片 Range 并发 + 断点续传**，全部片合并后校验 sha256。
  *
- * 默认先走镜像源加速，失败自动回退直连 GitHub 重试一次。与 [UpdateCheckService] 一样必须挂
+ * 按 JSON 镜像地址 → 应用内置 GitCode 镜像 → `browser_download_url` 官方直链的顺序尝试，
+ * 每个地址最多 120 秒；前一个失败或超时才切换下一个。与 [UpdateCheckService] 一样必须挂
  * [AppProxy.okHttpAuthenticator]——OkHttp 默认不响应代理的 407 质询，漏挂会让配了代理的用户
  * 下载必然失败（检测却正常，现象很迷惑）。
  *
@@ -46,7 +48,7 @@ sealed interface ApkDownloadResult {
  * 用持久目录而非 cacheDir：已下载通过自检的包要保留到安装完成，避免被系统低存储清理或
  * 「清理缓存」擦掉，下次检测同版本时直接复用本地包安装，不必重下。
  * 分片落 `filesDir/update/<fileName>.parts/part-<i>`，某片已完整则下次跳过（断点续传）；
- * 全部完成合并到 `<fileName>`，合并时边写边算 sha256 并与 GitHub API 的 `digest` 核对。
+ * 全部完成合并到 `<fileName>`，合并时边写边算 sha256 并与清单里的 `digest` 核对。
  * 服务器不支持 Range（或拿不到总大小）时回退单流下载。
  */
 @Singleton
@@ -62,17 +64,20 @@ class ApkDownloader @Inject constructor(
     }
 
     /**
-     * 下载 [url] 指向的更新包。固定尝试三个地址（与设置里的镜像源无关）：
-     * ① gitcode 镜像（[buildGitcodeUrl]）→ ② 直连 GitHub → ③ v6.gh-proxy.org 镜像。
+     * 下载更新包，依次尝试：JSON 的镜像地址 [mirrorUrl] → 应用内置 GitCode 镜像
+     * [builtInMirrorUrl] → 官方直链 [url]（`browser_download_url`），去重后逐个尝试。
+     * 每个地址最多等待 [DOWNLOAD_TIMEOUT_MS] 毫秒。
      *
-     * [expectedSize] / [expectedSha256] 任一不符都视为该地址失败（继续换下一个地址），
-     * 因为镜像返回 HTML 错误页或半截文件时 HTTP 状态码可能仍是 200。
+     * [expectedSize] / [expectedSha256] 任一不符都视为该地址失败，因为镜像返回 HTML 错误页或
+     * 半截文件时 HTTP 状态码可能仍是 200。
      */
     suspend fun download(
         url: String,
         fileName: String,
         expectedSize: Long,
         expectedSha256: String?,
+        mirrorUrl: String? = null,
+        builtInMirrorUrl: String? = null,
         onProgress: (downloaded: Long, total: Long) -> Unit
     ): ApkDownloadResult = withContext(Dispatchers.IO) {
         val dir = File(context.filesDir, UPDATE_DIR).apply { mkdirs() }
@@ -82,20 +87,22 @@ class ApkDownloader @Inject constructor(
             if (f.name != fileName && !f.name.startsWith("$fileName.parts")) f.delete()
         }
         val dest = File(dir, fileName)
-
-        val candidates = buildList {
-            buildGitcodeUrl(url)?.let(::add)
-            add(url)
-            (V6_MIRROR + url).takeIf { it != url }?.let(::add)
-        }
+        val candidates = listOfNotNull(
+            mirrorUrl?.takeIf { it.isNotBlank() },
+            builtInMirrorUrl?.takeIf { it.isNotBlank() },
+            url
+        ).distinct()
 
         var lastError = ""
         for (candidate in candidates) {
             val result = runCatching {
-                downloadChunked(candidate, dir, dest, fileName, expectedSize, expectedSha256, onProgress)
+                withTimeoutOrNull(DOWNLOAD_TIMEOUT_MS) {
+                    downloadChunked(candidate, dir, dest, fileName, expectedSize, expectedSha256, onProgress)
+                }
             }
             result.getOrNull()?.let { return@withContext ApkDownloadResult.Success(dest, it) }
-            lastError = result.exceptionOrNull()?.message.orEmpty().ifBlank { context.getString(R.string.apk_download_failed) }
+            lastError = result.exceptionOrNull()?.message.orEmpty()
+                .ifBlank { context.getString(R.string.apk_download_timeout) }
             // 换下一个地址前清掉半成品分片与目标文件，避免混用两个源的片
             File(dir, "$fileName.parts").deleteRecursively()
             dest.delete()
@@ -395,17 +402,6 @@ class ApkDownloader @Inject constructor(
 
     private data class HeadInfo(val contentLength: Long, val rangeSupported: Boolean)
 
-    /**
-     * 把 GitHub 原始 release 下载地址转成 gitcode 镜像（固定仓库 `aiverse/aiverse`，与设置镜像源无关）。
-     * 仅当 URL 含 `/releases/download/` 时生效，否则返回 null（跳过该镜像）。
-     */
-    private fun buildGitcodeUrl(original: String): String? {
-        val marker = "/releases/download/"
-        val idx = original.indexOf(marker)
-        if (idx < 0) return null
-        return "https://gitcode.com/aiverse/aiverse" + original.substring(idx)
-    }
-
     private companion object {
         const val UPDATE_DIR = "update"
         const val CHUNKS = 64
@@ -414,7 +410,7 @@ class ApkDownloader @Inject constructor(
         const val CONNECT_TIMEOUT_SECONDS = 15L
         const val READ_TIMEOUT_SECONDS = 30L
         const val PROGRESS_INTERVAL_MS = 100L
-        /** 固定备选镜像（与设置里的镜像源无关，仅当直连也失败时使用）。 */
-        const val V6_MIRROR = "https://v6.gh-proxy.org/"
+        /** 单个地址的整包超时时间：120 秒内下不完就切换下一个地址（或失败）。 */
+        const val DOWNLOAD_TIMEOUT_MS = 120_000L
     }
 }

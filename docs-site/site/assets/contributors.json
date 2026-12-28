@@ -4,7 +4,7 @@
     {
       "name": "yhdmgf",
       "login": "yhdmgf",
-      "avatarUrl": "/assets/avatars/yhdmgf.png",
+      "avatarUrl": "/avatar.php?u=yhdmgf",
       "commits": 1010,
       "areas": [
         "APP",
@@ -16,7 +16,7 @@
     {
       "name": "aiverse-app",
       "login": "aiverse-app",
-      "avatarUrl": "/assets/avatars/aiverse-app.png",
+      "avatarUrl": "/avatar.php?u=aiverse-app",
       "commits": 96,
       "areas": [
         "APP",
@@ -28,7 +28,7 @@
     {
       "name": "Cherish_Meng",
       "login": "liulei92",
-      "avatarUrl": "/assets/avatars/liulei92.png",
+      "avatarUrl": "/avatar.php?u=liulei92",
       "commits": 23,
       "areas": [
         "APP",

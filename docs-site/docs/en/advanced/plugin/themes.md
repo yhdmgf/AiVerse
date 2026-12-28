@@ -25,7 +25,7 @@ A plugin can contribute theme packs: the host loads JSON specs from the manifest
 
 ## Theme JSON (schemaVersion 1)
 
-Top-level keys allowed: `schemaVersion`, `name`, `app`, `icons`, `iconColors`, `terminal`, `editor`, `background` (unknown keys fail strict kotlinx parsing).
+Top-level keys allowed: `schemaVersion`, `name`, `app`, `icons`, `glyphs`, `iconColors`, `terminal`, `editor`, `background` (unknown keys fail strict kotlinx parsing).
 
 ```json
 {
@@ -46,6 +46,9 @@ Top-level keys allowed: `schemaVersion`, `name`, `app`, `icons`, `iconColors`, `
   "icons": {
     "chat.menu": { "file": "assets/chat.png", "lightColor": "#1C1B1F", "darkColor": "#E6E1E5" }
   },
+  "glyphs": {
+    "search": { "file": "assets/search.png" }
+  },
   "iconColors": {
     "light": { "normal": "#1C1B1F", "muted": "#79747E", "selected": "#6750A4" },
     "dark": { "normal": "#E6E1E5", "muted": "#938F99", "selected": "#D0BCFF" }
@@ -62,21 +65,24 @@ Field rules:
 | `name` | yes | 1–80 characters, no ISO control characters |
 | `app` | no | `{ light, dark }`, each with 10 `#RRGGBB` seed colors: `primary`, `secondary`, `tertiary`, `background`, `surface`, `surfaceVariant`, `onSurface`, `onSurfaceVariant`, `outline`, `outlineVariant`; `light.background` luminance must be ≥ 0.5 and `dark.background` < 0.5 |
 | `icons` | no | Up to 256 entries; key matches `^[a-z][a-zA-Z0-9]*(\.[a-z][a-zA-Z0-9]*)+$` (at least one dot, e.g. `chat.menu`) and ≤ 80 chars; each has `file?` (.png/.webp ≤ 256 KiB, max edge ≤ 256 px, must include an alpha channel), `lightColor?`, `darkColor?`, at least one; colors are `#RRGGBB` |
+| `glyphs` | no | Up to 256 entries; keys are Feather graphic names (e.g. `search`, `trash-2`; case, underscore, space and hyphen insensitive; normalized to lowercase kebab-case with `-` inserted before capitals and digits, e.g. `Trash2` → `trash-2`) or the `*` fallback, normalized length ≤ 80; each has `file?` (.png/.webp ≤ 256 KiB, max edge ≤ 256 px, must include an alpha channel), `lightColor?`, `darkColor?`, at least one; colors are `#RRGGBB`; unknown names or keys that collide after normalization fail validation |
 | `iconColors` | no | `{ light?, dark? }`, each may set `normal`, `muted`, `selected` as `#RRGGBB`; the two groups cannot both be empty |
 | `terminal` | no | `{ background, foreground, cursor, ansi[16] }`, all `#RRGGBB`; `ansi` must have exactly 16 colors |
 | `editor` | no | `{ light?, dark? }`, at least one; each requires `background`, `foreground`, `comment`, `string`, `keyword`, `number`, `function`, `type`, `variable`, `constant`, `operator`, optional `selection`; `light.background` luminance ≥ 0.5, `dark.background` < 0.5 |
 | `background` | no | `{ file, opacity? }`; image .png/.webp/.jpg/.jpeg ≤ 4 MiB, max edge ≤ 8192 px and total pixels ≤ 24 million; `opacity` 0–0.2, default 0.15 |
 
-- At least one appearance slot must be present (`app` / `icons` / `iconColors` / `terminal` / `editor` / `background`), otherwise `CONTAINS_INVALID` (`theme: no appearance data`).
+- At least one appearance part must be present (`app` / `icons` / `glyphs` / `iconColors` / `terminal` / `editor` / `background`), otherwise `CONTAINS_INVALID` (`theme: no appearance data`).
+- Entries in `icons` / `glyphs` with only `file` keep the image's original colors; `lightColor` / `darkColor` tint the icon for the current light or dark mode, and a bitmap keeps its original colors when the current mode has no color configured. This suits monochrome mask icons.
+- Icons resolve in this order: `icons` slot key (fine-grained, only wired position keys listed by the host) → `glyphs` graphic name (coarse-grained, shared by every use of the same built-in Feather graphic) → `glyphs["*"]` (fallback for unlisted Feather graphics) → `iconColors` role color when called with a slot key → built-in icon. `iconColors` never tints theme bitmaps; unmatched built-in, brand and warning icons stay built-in.
 - Asset paths: length 1–200, at most 8 segments, no backslash/control characters, no empty segment/`.`/`..`, and must resolve inside the theme file's plugin directory; files must exist and be non-empty.
 - Colors are always `#RRGGBB` (6 hex digits). The `app` and `editor` background luminance checks let the host classify light/dark.
 
 ## Slots and selection
 
-Slot enum `ThemePackSlot`: `APP` (app accent palette), `ICONS` (icon overrides and icon colors), `TERMINAL` (terminal palette), `EDITOR` (editor palette), `BACKGROUND` (background image) — `icons` and `iconColors` together provide the `ICONS` slot.
+Slot enum `ThemePackSlot`: `APP` (app accent palette), `ICONS` (icon overrides and icon colors), `TERMINAL` (terminal palette), `EDITOR` (editor palette), `BACKGROUND` (background image) — `icons`, `glyphs` and `iconColors` together provide the `ICONS` slot.
 
 - Only themes from **enabled** plugins appear in the list (sorted by `spec.name`). Disabling, uninstalling or updating invalidates old selections whose `revision` no longer matches.
-- The host's Appearance → Plugin theme packs panel supports **independent per-slot selection**; a plugin may supply only some slots. A theme pack's plugin detail switch applies all slots it supplies.
+- The **Settings → Appearance → Customization → Theme packs** page supports **independent per-slot selection**; a plugin may supply only some slots. A theme pack's plugin detail switch applies all slots it supplies.
 - After selection the host copies the theme JSON and assets into a prepared directory and records `installRevision`; active terminal/editor palettes and background image (including opacity) come from the current slot selection and plugin generation.
 - The SDK has no host method to select a theme pack; users enable and choose themes in Settings.
 - Theme loading does no runtime process call, so `contributes.themes` needs no `runtime`; themes are an exclusive contribution and cannot share a manifest with process-backed or other contributions — a pure theme plugin declares only `contributes.themes`.

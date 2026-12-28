@@ -137,9 +137,10 @@ export function createAicodeBridge(): AicodeBridge {
     });
   };
 
-  const fileParams = (path: string, options?: FsOptions): { path: string; contextKey?: string } => {
-    const params: { path: string; contextKey?: string } = { path: String(path) };
+  const fileParams = (path: string, options?: FsOptions): { path: string; contextKey?: string; channel?: string } => {
+    const params: { path: string; contextKey?: string; channel?: string } = { path: String(path) };
     if (options && options.contextKey != null) params.contextKey = String(options.contextKey);
+    if (options && options.channel != null) params.channel = String(options.channel);
     return params;
   };
 
@@ -273,16 +274,18 @@ export function createAicodeBridge(): AicodeBridge {
     // 在当前工作区执行一次性 Shell 命令，返回 { output, exitCode, truncated }。
     // 适合环境检测等短命令，不适合常驻进程。
     bash: (command, options) => {
-      const params: { command: string; timeout?: number } = { command: String(command) };
+      const params: { command: string; timeout?: number; channel?: string } = { command: String(command) };
       if (options && options.timeout != null) params.timeout = Number(options.timeout);
+      if (options && options.channel != null) params.channel = String(options.channel);
       return call('bash', params);
     },
     // 插件显式选择共享终端标签：命令在后台运行，页面关闭也不会停止。
     // run 返回 { tabId, state }；用 poll 按偏移读增量输出，stop 发 Ctrl-C，close 关闭标签。
     terminal: {
       run: (command, options) => {
-        const params: { command: string; title?: string } = { command: String(command) };
+        const params: { command: string; title?: string; channel?: string } = { command: String(command) };
         if (options && options.title != null) params.title = String(options.title);
+        if (options && options.channel != null) params.channel = String(options.channel);
         return call('terminal.run', params);
       },
       poll: (tabId, offset) =>
@@ -324,8 +327,45 @@ export function createAicodeBridge(): AicodeBridge {
         if (options && options.after != null) params.after = Number(options.after);
         return call('chat.listMessages', params);
       },
-      sendMessage: (sessionId, text) =>
-        call('chat.sendMessage', { sessionId: String(sessionId), text: String(text) }),
+      sendMessage: (sessionId, text, options) => {
+        const params: { sessionId: string; text: string; interject?: boolean } = {
+          sessionId: String(sessionId),
+          text: String(text)
+        };
+        if (options && options.interject != null) params.interject = !!options.interject;
+        return call('chat.sendMessage', params);
+      },
+      listQueuedMessages: (sessionId) =>
+        call('chat.listQueuedMessages', { sessionId: String(sessionId) }),
+      cancelMessage: (sessionId, options) => {
+        const params: { sessionId: string; messageId?: string; all?: boolean } = {
+          sessionId: String(sessionId)
+        };
+        if (options && options.messageId != null) params.messageId = String(options.messageId);
+        if (options && options.all != null) params.all = !!options.all;
+        return call('chat.cancelMessage', params);
+      },
+      editMessage: (sessionId, messageId, text) =>
+        call('chat.editMessage', {
+          sessionId: String(sessionId),
+          messageId: String(messageId),
+          text: String(text)
+        }),
+      sendFile: (sessionId, path, options) => {
+        const params: {
+          sessionId: string;
+          path: string;
+          name?: string;
+          mimeType?: string;
+          text?: string;
+          channel?: string;
+        } = { sessionId: String(sessionId), path: String(path) };
+        if (options && options.name != null) params.name = String(options.name);
+        if (options && options.mimeType != null) params.mimeType = String(options.mimeType);
+        if (options && options.text != null) params.text = String(options.text);
+        if (options && options.channel != null) params.channel = String(options.channel);
+        return call('chat.sendFile', params);
+      },
       setDraft: (text, options) => {
         const params: { text: string; sessionId?: string; append?: boolean } = { text: String(text) };
         if (options && options.sessionId != null) params.sessionId = String(options.sessionId);

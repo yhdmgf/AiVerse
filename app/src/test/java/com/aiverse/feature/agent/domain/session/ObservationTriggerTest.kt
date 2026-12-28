@@ -36,6 +36,7 @@ class ObservationTriggerTest {
             approvals += Triple(kind, requestId, status)
         }
         override suspend fun messagesChanged(sessionId: String, workspacePath: String?) = Unit
+        override suspend fun queueChanged(sessionId: String, workspacePath: String?) = Unit
         override suspend fun sessionDeleted(sessionId: String, workspacePath: String?, external: ExternalSessionObservation?) = Unit
         override suspend fun sessionRewound(sessionId: String, messageId: String, option: String, workspacePath: String?, external: ExternalSessionObservation?) = Unit
         override suspend fun messageEdited(sessionId: String, messageId: String, content: String?, workspacePath: String?, external: ExternalSessionObservation?) = Unit

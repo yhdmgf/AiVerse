@@ -28,33 +28,63 @@ const HOST_BRIDGES = [
 ];
 const PAGE_SDK_SOURCE_DIR = 'plugins/page-sdk/src/aicode';
 
-/**
- * 从 Kotlin 的 `fun dispatch(` 起按花括号配平截出 `when` 块，再抓 `"方法名" ->`。
- * 直接全文件正则会把无关 `when` 里的字符串也抓进来。
- */
-function collectKotlinMethods(file) {
-  const source = readFileSync(join(root, file), 'utf8');
-  const start = source.indexOf('fun dispatch(');
-  if (start < 0) return { methods: new Set(), error: `未找到 fun dispatch(：${file}` };
-
-  const bodyStart = source.indexOf('{', start);
+function findFunctionBodyStart(source, fromIndex) {
+  const parenStart = source.indexOf('(', fromIndex);
+  if (parenStart < 0) return -1;
   let depth = 0;
-  let end = bodyStart;
-  for (let i = bodyStart; i < source.length; i += 1) {
-    if (source[i] === '{') depth += 1;
-    else if (source[i] === '}') {
+  let afterParams = -1;
+  for (let i = parenStart; i < source.length; i += 1) {
+    if (source[i] === '(') depth += 1;
+    else if (source[i] === ')') {
       depth -= 1;
       if (depth === 0) {
-        end = i;
+        afterParams = i + 1;
         break;
       }
     }
   }
+  if (afterParams < 0) return -1;
+  return source.indexOf('{', afterParams);
+}
 
-  const body = source.slice(bodyStart, end + 1);
+function collectDispatchBodies(source) {
+  const bodies = [];
+  for (const match of source.matchAll(/fun (dispatchInternal|dispatch)\s*\(/g)) {
+    // 参数默认值可能是 lambda（如 commandWorkspacePath = { workspaceRoot() }），
+    // 必须先跳过参数列表再取函数体 `{`。
+    const bodyStart = findFunctionBodyStart(source, match.index);
+    if (bodyStart < 0) continue;
+    let depth = 0;
+    for (let i = bodyStart; i < source.length; i += 1) {
+      if (source[i] === '{') depth += 1;
+      else if (source[i] === '}' && --depth === 0) {
+        bodies.push(source.slice(bodyStart, i + 1));
+        break;
+      }
+    }
+  }
+  return bodies;
+}
+
+/**
+ * 从 Kotlin 的 `fun dispatch(` / `fun dispatchInternal(` 函数体里抓 `"方法名" ->`。
+ * 直接全文件正则会把无关 `when` 里的字符串也抓进来。
+ */
+function collectKotlinMethods(file) {
+  const source = readFileSync(join(root, file), 'utf8');
+  const bodies = collectDispatchBodies(source);
   const methods = new Set();
-  for (const match of body.matchAll(/^\s*"([A-Za-z][\w.]*)"\s*->/gm)) methods.add(match[1]);
-  return { methods, error: null };
+  for (const body of bodies) {
+    for (const line of body.split('\n')) {
+      const branch = line.match(/^\s*((?:"[A-Za-z][A-Za-z0-9_.]*"\s*,\s*)*"[A-Za-z][A-Za-z0-9_.]*")\s*->/);
+      if (!branch) continue;
+      for (const name of branch[1].matchAll(/"([A-Za-z][A-Za-z0-9_.]*)"/g)) methods.add(name[1]);
+    }
+  }
+  return {
+    methods,
+    error: bodies.length === 0 ? `未找到 dispatch 函数：${file}` : null
+  };
 }
 
 /** 页面 SDK 的真实转发点：`call('命名空间.方法')`；读拆分后的 TS 源码。 */
@@ -91,7 +121,7 @@ function main() {
     problems.push(
       `页面 SDK 会调用但宿主没有对应分支（运行期必然 METHOD_UNKNOWN）：\n` +
         unimplemented.map((m) => `  - ${m}`).join('\n') +
-        `\n  改 ${PAGE_SDK} 或补宿主 dispatch 分支`
+        `\n  改 ${PAGE_SDK_SOURCE_DIR} 或补宿主 dispatch 分支`
     );
   }
 

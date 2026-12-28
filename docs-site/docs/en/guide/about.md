@@ -8,9 +8,9 @@ description: "AiVerse Docs — About and Updates: The card at the top shows the 
 
 ## Version and Checking for Updates
 
-The card at the top shows the app icon, app name, and a one-line description; the "Version" row below it shows the current version number.
+The card at the top shows the app icon, app name, and a one-line description; the "Version" row below it shows the current version number. Official and Debug builds support update checks; the Beta build does not show Update settings and tapping the version row does not check for updates either.
 
-**Tap the version row to check for updates manually**: it queries the GitHub release list for a newer version (filtered by the update channel you selected). When a new version is found, a dialog pops up saying "New version found" and lists **the complete changelog from your current version to the latest version**; tapping "Download and install" downloads the package matching your device's architecture inside the app (through the accelerated mirror by default), and once verified it directly launches the system installer — the first time you need to allow the app to "install unknown apps"; after granting, return to the app and tap "Install" once more. The package is already downloaded and won't be downloaded again.
+**Tap the version row to check for updates manually**: depending on the mirror source and update channel in Update settings, it queries the two sources in order, waiting up to 15 seconds for each — with "Prefer mirror source" selected (default) it queries our update feed first, and with "Prefer direct GitHub" selected it queries the GitHub release list first; if the first source times out, fails, or cannot be parsed, it immediately switches to the other one, and only reports an error when both fail. The stable channel reads `https://dl.aivapp.cn/stable.json` (latest stable release only), and the latest/preview channel reads `https://dl.aivapp.cn/rc.json` (latest release only: the latest stable release when stable is newest, otherwise the latest RC release); when switching to GitHub, the list is filtered by the update channel you selected. A valid feed array is trusted even if it contains only one entry, so the app stops there without trying the other source. When a new version is found, a dialog pops up saying "New version found" and lists **the complete changelog from your current version to the latest version**; tapping "Download and install" downloads the package matching your device's architecture inside the app (trying the JSON `mirror_download_url` mirror first, then the app's built-in GitCode mirror, then the official GitHub link, switching only on failure or timeout), and once verified it directly launches the system installer — the first time you need to allow the app to "install unknown apps"; after granting, return to the app and tap "Install" once more. The package is already downloaded and won't be downloaded again.
 
 Closing the dialog during the download won't interrupt it; tapping the "Version" row again returns to the progress screen. If the download fails, the dialog explains the reason, and you can tap "Retry" or switch to "Download in browser" to fetch the package yourself from the Release page.
 
@@ -20,7 +20,7 @@ If it says **the package signature doesn't match the current app**, the package 
 
 ## Automatic Update Checks
 
-"Automatic update checks", "Update channel", and "Download mirror source" now live under the "Update settings" row on the About page, collapsed by default; tap once to expand.
+"Automatic update checks", "Update channel", and "Mirror source" now live under the "Update settings" row on the About page, collapsed by default; tap once to expand.
 
 Enabled by default. Every time you open the app and reach the home page, it checks asynchronously in the background — **once per launch, with no interval throttling**. When a new version is found, the update dialog pops up automatically; on network failure it fails silently without bothering you.
 
@@ -31,27 +31,31 @@ After turning it off, it no longer checks automatically, but tapping the version
 "Stable" by default:
 
 -   **Stable**: only checks official releases and filters out RC previews.
--   **Latest**: includes RC previews.
+-   **Preview**: checks both official releases and preview (RC) updates.
 
-Switch to Latest if you want to try new features early; stay on Stable if you prefer stability.
+Switch to Preview if you want to try new features early; stay on Stable if you prefer stability.
 
-Whichever channel you choose, what gets downloaded is the package for the version shown in the dialog itself: if the Latest channel detects an RC preview, you get that RC's package, not an older stable one; when you tap "Download in browser" it also jumps straight to the corresponding Release page by that version's tag.
+Whichever channel you choose, what gets downloaded is the package for the version shown in the dialog itself: if the Preview channel detects an RC preview, you get that RC's package, not an older stable one; when you tap "Download in browser" it also jumps straight to the corresponding Release page by that version's tag.
 
-## Download Mirror Sources
+## Mirror Source
 
-The in-app update package download **always tries three addresses in a fixed order**, falling back automatically (unrelated to the "Download mirror source" setting):
+Defaults to "Prefer mirror source", including for existing users after upgrading. With that option, update checks prefer `https://dl.aivapp.cn`; with "Prefer direct GitHub", they prefer GitHub directly. Choosing direct GitHub does not disable the mirror — it only moves the mirror to the second source tried. Both sources use a **15-second** timeout, and a timeout or error on the first source immediately switches to the other one instead of waiting out the full 15 seconds. Tapping the "Mirror source" row opens a bottom-sheet single-choice list, the same interaction as "Update Channel".
 
-1.  **gitcode mirror**: `https://gitcode.com/aiverse/aiverse` (a GitHub mirror reachable directly from mainland China).
-2.  **Direct GitHub**: downloads straight from `github.com`.
-3.  **v6.gh-proxy.org mirror**: the `https://v6.gh-proxy.org/` acceleration node.
+## Update Package Download URL
 
-It tries gitcode first; if the download fails (network error, or a mismatched file size or sha256), it switches to the direct connection automatically, and only if that fails too does it use the v6 mirror; the download is reported as failed only when all three addresses fail. So a single source being unavailable won't deadlock the update — it just takes a bit longer.
+The in-app update package download tries the following addresses in order, switching only on failure or timeout:
 
-The "Download mirror source" setting on the settings page is only for configuring a custom acceleration prefix (with presets for the gh-proxy CDN, preferred nodes, and direct GitHub, supporting the `{url}` placeholder syntax — fill it in and tap "Save"). It is separate from the in-app update package download: updates always follow the fixed order above and are unaffected by it, while the plugin store's "Download mirror" setting uses the CDN by default, falling back to a backup mirror then direct access, and can be changed or left blank for direct access.
+1.  **JSON `mirror_download_url`**: used first when provided by the update JSON.
+2.  **Built-in GitCode mirror**: replaces the GitHub asset prefix with `https://gitcode.com/aiverse/aiverse` using the same path.
+3.  **Official `browser_download_url`**: GitHub Releases `https://github.com/yhdmgf/AiVerse/releases`.
+
+Whether the manifest comes from our update feed or falls back to the GitHub API, the app derives the built-in GitCode mirror from each GitHub asset URL as the second candidate. Each address gets at most **120 seconds**: if it hasn't completed within 120 seconds, or fails (network error, or a mismatched file size or sha256), it automatically switches to the next address; the download is reported as failed only when all addresses fail, and you can tap "Retry" or use "Download in browser".
+
+The "Download mirror source" setting on the settings page is only for configuring a custom acceleration prefix (with presets for the gh-proxy CDN, preferred nodes, and direct GitHub, supporting the `{url}` placeholder syntax — fill it in and tap "Save"). It is separate from the in-app update package download: updates always use the JSON mirror, built-in GitCode mirror and official GitHub URL in order and are unaffected by it, while the plugin store's "Download mirror" setting uses the CDN by default, falling back to a backup mirror then direct access, and can be changed or left blank for direct access.
 
 ## Other Entries
 
-The "Help & About" group of the main Settings menu also holds **User Guide** (opens this site) and **Re-run onboarding** (walks through the first-launch agreement, permission and appearance setup again). The About page itself contains:
+The "Help & About" group of the main Settings menu also holds **User Guide** (opens this site) and **Re-run onboarding** (restarts the spotlight-style onboarding walkthrough, not the first-launch wizard, see "Onboarding" below). The About page itself contains:
 
 -   **GitHub repository**: opens the source repository in the system browser.
 -   **Feedback**: jumps to GitHub to create a new issue, making it easy to report bugs or suggest features.
@@ -70,11 +74,34 @@ Below it is the **Contributor Wall** row, collapsed by default like the update s
 
 The wall loads a snapshot bundled with the app first, so it isn't blank on open, and then quietly refreshes in the background while you're looking at it — new contributors appear without reinstalling or clearing data. The list only ever grows: someone credited once stays on the wall, including contributors with no commits to their name (for example people who filed issues or gave feedback).
 
-## First-Launch Confirmation
+## First-Launch Wizard
 
-When you launch the app for the first time, an agreement confirmation dialog covers the main interface, containing two blue links: "Terms of Service" and "Privacy Policy". Tapping either link opens the full text in the system browser; after reading, return to the app to decide whether to agree. The main interface stays visible while the confirmation state is being read; first-launch onboarding and automatic update checks start only after you agree.
+On first install (or if the wizard was not finished), the app opens a **full-screen launch wizard**; nothing of the main UI is rendered behind it. It has 4 pages (5 on Beta builds), with step dots at the top, "Exit / Back" at bottom left and "Agree and continue / Next / Get started" at bottom right. Middle pages cannot be skipped, only stepped back:
 
--   **Disagree**: exits the app.
--   **Agree**: you can continue using it, and the confirmation state is remembered so you won't be prompted again on later launches.
+1.  **Agreement**: contains two blue links, "Terms of Service" and "Privacy Policy", each opening the full text in the system browser. Returning to the app, tap "Agree and continue" to save your acceptance and move on; tapping "Exit" on this first page quits the app. After agreeing you can still read both documents under "Settings → About".
+2.  **System permissions**: notifications, background running / auto-start, storage, install apps, overlay and more — all optional; you can continue without granting any, and adjust them later under "Settings → App permissions".
+3.  **Appearance**: choose the theme mode (follow system / light / dark), theme color and the bubble styles for user messages and AI replies. Changes take effect immediately and can be edited later under "Settings → Appearance".
+4.  **Import data from the release version** (Beta builds only): when the release version is installed, import session history, app settings, skills & memory, and MCP servers; you can continue if it is not detected. Manual import/export is always available under "Settings → Backup".
+5.  **Star the project**: optionally open GitHub to star the repository; it does not affect usage — tap "Get started" to finish.
 
-To read them again, go to "Settings → About" at any time and tap "Terms of Service" or "Privacy Policy" respectively.
+After the wizard finishes, a prompt asks "Want to go through onboarding now?": choose "Start onboarding" to begin right away, or "Not now, just start" to enter the main UI; you can restart it later under "Settings → Help & About → Re-run onboarding".
+
+## Onboarding
+
+Onboarding is a step-by-step spotlight walkthrough with 13 steps covering the whole getting-started path:
+
+1.  Set up the container environment (open the terminal)
+2.  Return from the terminal to the main UI (with a confirmation if the environment is still installing)
+3.  Open the sidebar
+4.  Enter Settings
+5.  Open AI Vendors
+6.  Add a vendor
+7.  Fill in the configuration
+8.  Fetch models
+9.  Add the fetched models
+10. Open the model panel
+11. Choose a session model
+12. Learn about AUTO mode
+13. Start chatting (send the first message)
+
+"Settings → Help & About → Re-run onboarding" resets the onboarding progress and starts again from step 1; it does not re-run the agreement, permissions or appearance wizard.

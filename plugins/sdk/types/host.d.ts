@@ -82,6 +82,9 @@ export type AicodeErrorCode =
   | 'CHAT_UI_UNAVAILABLE'
   | 'CHAT_BUSY'
   | 'MODE_UNSUPPORTED'
+  | 'MESSAGE_NOT_FOUND'
+  | 'MESSAGE_NOT_EDITABLE'
+  | 'CHANNEL_UNAVAILABLE'
   | 'APPROVAL_NOT_FOUND'
   | 'NOT_REMEMBERABLE'
   // 模型
@@ -159,7 +162,9 @@ export type ChatToolApprovalChoice = ApprovalChoice | 'allow' | 'deny';
 export type PlanApprovalChoice = 'approve' | 'refine';
 
 /** 新建会话可用的模式。 */
-export type ChatMode = 'build' | 'plan';
+export type ChatMode = 'build' | 'plan' | 'auto';
+/** 单次插件 I/O 请求的执行通道：follow 跟随当前后端，local/remote 显式指定。 */
+export type ExecutionChannel = 'follow' | 'local' | 'remote';
 
 export type ObservedChatMode = 'BUILD' | 'PLAN' | 'AUTO';
 
@@ -216,6 +221,8 @@ export interface PluginObservationPayloads {
     sourceKey?: string;
   };
   'chat.messages.changed': { sessionId: string };
+  /** 待执行消息队列发生变化；详情通过 `host.chat.listQueuedMessages` 查询。 */
+  'chat.queue.changed': { sessionId: string; sessionSource: 'local' | 'external'; pluginId?: string | null; sourceKey?: string | null };
   /** 插件提供商新增/移除模型；只派发给提供该供应商的插件。 */
   'provider.model.added': { providerId: string; model: string; source: 'user' };
   'provider.model.removed': { providerId: string; model: string; source: 'user' };
@@ -461,6 +468,7 @@ export interface ChatMessageListResult {
 export interface ChatRunStateResult {
   sessionId: string;
   run: ChatRun;
+  queuedCount?: number;
 }
 
 export interface ChatWaitForRunResult {
@@ -525,6 +533,29 @@ export interface UserQuestionAnswer {
 /** `chat.sendMessage` / `stop` / `openSession` / `deleteSession` 的受理回执。 */
 export interface ChatAcceptedResult {
   sessionId: string;
+  accepted: boolean;
+  /** sendMessage / sendFile 返回的用户消息身份；可用于取消或编辑排队消息。 */
+  messageId?: string;
+}
+
+export interface ChatQueuedMessage {
+  messageId: string;
+  text: string;
+  createdAt: number;
+  position: number;
+}
+
+export interface ChatQueuedMessagesResult {
+  sessionId: string;
+  messages: ChatQueuedMessage[];
+}
+
+export interface ChatFileResult {
+  sessionId: string;
+  messageId: string;
+  fileName: string;
+  path: string;
+  sizeBytes: number;
   accepted: boolean;
 }
 
@@ -693,7 +724,7 @@ export interface ModelReadOptions {
   /** 上次读取返回的 cursor；首次省略或传 0。 */
   cursor?: number;
   maxEvents?: number;
-  /** 没有新事件时的最长等待，默认 15000。 */
+  /** 没有新事件时的最长等待，默认 10000。 */
   waitMs?: number;
 }
 
@@ -792,7 +823,7 @@ export interface HttpRequestOptions {
   method?: 'GET' | 'HEAD' | 'POST' | 'PUT' | 'PATCH' | 'DELETE' | (string & {});
   headers?: Record<string, string>;
   body?: string;
-  /** 单位秒，默认 60。 */
+  /** 单位秒，默认 30。 */
   timeout?: number;
 }
 
@@ -1489,28 +1520,28 @@ export type WorkspaceSetParams = { backendId: string } & (
 export interface HostMethodMap {
   // 文件
   'host.fs.read': {
-    params: { path: string; offset?: number; limit?: number };
+    params: { path: string; offset?: number; limit?: number; channel?: ExecutionChannel };
     result: FsReadResult;
   };
-  'host.fs.write': { params: { path: string; content: string }; result: OkResult };
-  'host.fs.list': { params: { path: string }; result: FsListResult };
-  'host.fs.delete': { params: { path: string }; result: OkResult };
-  'host.fs.stat': { params: { path: string }; result: FsStatResult };
-  'host.fs.mkdir': { params: { path: string }; result: OkResult };
-  'host.fs.rename': { params: { from: string; to: string }; result: OkResult };
+  'host.fs.write': { params: { path: string; content: string; channel?: ExecutionChannel }; result: OkResult };
+  'host.fs.list': { params: { path: string; channel?: ExecutionChannel }; result: FsListResult };
+  'host.fs.delete': { params: { path: string; channel?: ExecutionChannel }; result: OkResult };
+  'host.fs.stat': { params: { path: string; channel?: ExecutionChannel }; result: FsStatResult };
+  'host.fs.mkdir': { params: { path: string; channel?: ExecutionChannel }; result: OkResult };
+  'host.fs.rename': { params: { from: string; to: string; channel?: ExecutionChannel }; result: OkResult };
   'host.fs.copy': {
-    params: { from: string; to: string; overwrite?: boolean };
+    params: { from: string; to: string; overwrite?: boolean; channel?: ExecutionChannel };
     result: OkResult;
   };
-  'host.fs.append': { params: { path: string; content: string }; result: OkResult };
-  'host.fs.readBinary': { params: { path: string }; result: FsBinaryResult };
-  'host.fs.writeBinary': { params: { path: string; base64: string }; result: OkResult };
+  'host.fs.append': { params: { path: string; content: string; channel?: ExecutionChannel }; result: OkResult };
+  'host.fs.readBinary': { params: { path: string; channel?: ExecutionChannel }; result: FsBinaryResult };
+  'host.fs.writeBinary': { params: { path: string; base64: string; channel?: ExecutionChannel }; result: OkResult };
 
   // App 与命令
   'host.app.isForeground': { params: NoParams; result: boolean };
   'host.app.info': { params: NoParams; result: AppInfo };
   /** `timeout` 单位秒，默认 30、上限 300。 */
-  'host.bash': { params: { command: string; timeout?: number }; result: BashResult };
+  'host.bash': { params: { command: string; timeout?: number; channel?: ExecutionChannel }; result: BashResult };
   'host.shizuku.exec': {
     params: { command: string; timeout?: number };
     result: BashResult;
@@ -1530,7 +1561,7 @@ export interface HostMethodMap {
 
   // 终端
   'host.terminal.run': {
-    params: { command: string; title?: string };
+    params: { command: string; title?: string; channel?: ExecutionChannel };
     result: TerminalRunResult;
   };
   'host.terminal.poll': {
@@ -1560,8 +1591,32 @@ export interface HostMethodMap {
     result: ChatMessageListResult;
   };
   'host.chat.sendMessage': {
-    params: { sessionId: string; text: string };
+    /** `interject` 为 true 且目标会话忙碌时不进入队列，作为用户插话搭车注入当前轮次。 */
+    params: { sessionId: string; text: string; interject?: boolean };
     result: ChatAcceptedResult;
+  };
+  'host.chat.listQueuedMessages': {
+    params: { sessionId: string };
+    result: ChatQueuedMessagesResult;
+  };
+  'host.chat.cancelMessage': {
+    params: { sessionId: string; messageId?: string; all?: boolean };
+    result: { sessionId: string; cancelled: number };
+  };
+  'host.chat.editMessage': {
+    params: { sessionId: string; messageId: string; text: string };
+    result: { sessionId: string; messageId: string; queued: boolean; ok: boolean };
+  };
+  'host.chat.sendFile': {
+    params: {
+      sessionId: string;
+      path: string;
+      name?: string;
+      mimeType?: string;
+      text?: string;
+      channel?: ExecutionChannel;
+    };
+    result: ChatFileResult;
   };
   'host.chat.setDraft': {
     params: { text: string; sessionId?: string; append?: boolean; at?: 'cursor' };

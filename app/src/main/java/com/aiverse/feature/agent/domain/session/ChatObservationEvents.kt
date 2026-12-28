@@ -59,6 +59,9 @@ interface ChatObservationEvents {
 
     suspend fun messagesChanged(sessionId: String, workspacePath: String? = null)
 
+    /** 会话待执行请求队列发生变化；不携带消息正文。 */
+    suspend fun queueChanged(sessionId: String, workspacePath: String? = null)
+
     /** 本地会话删除成功后触发；级联删除的子会话逐个触发。 */
     suspend fun sessionDeleted(
         sessionId: String,
@@ -103,6 +106,7 @@ object NoOpChatObservationEvents : ChatObservationEvents {
     override suspend fun reasoningEffortChanged(sessionId: String?, previousEffort: String?, effort: String, workspacePath: String?, external: ExternalSessionObservation?) = Unit
     override suspend fun approvalChanged(sessionId: String?, requestId: String, kind: String, status: String) = Unit
     override suspend fun messagesChanged(sessionId: String, workspacePath: String?) = Unit
+    override suspend fun queueChanged(sessionId: String, workspacePath: String?) = Unit
     override suspend fun sessionDeleted(sessionId: String, workspacePath: String?, external: ExternalSessionObservation?) = Unit
     override suspend fun sessionRewound(sessionId: String, messageId: String, option: String, workspacePath: String?, external: ExternalSessionObservation?) = Unit
     override suspend fun messageEdited(sessionId: String, messageId: String, content: String?, workspacePath: String?, external: ExternalSessionObservation?) = Unit

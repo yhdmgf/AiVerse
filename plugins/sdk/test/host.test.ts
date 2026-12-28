@@ -9,6 +9,7 @@ import type {
   ExecutionBackendExecParams,
   ExecutionBackendFsOp,
   ExecutionBackendFsParams,
+  ExecutionChannel,
   JsonValue,
   ExecutionBackendTerminalParams,
   ExternalSessionMessage,
@@ -21,6 +22,8 @@ import type {
   ObservedChatMode,
   OkResult,
   PluginLanguageServerRef,
+  ProviderModelsResult,
+  ProviderRegisterResult,
   ThemePackSpec,
   ThemePackTerminal,
   ThemePluginManifest,
@@ -32,7 +35,8 @@ import type {
   WorkflowStreamEvent,
   WorkflowTurnCancelParams,
   WorkflowTurnRequest,
-  WorkspaceItem
+  WorkspaceItem,
+  WorkspaceSetParams
 } from '@jieapi/plugin-sdk';
 
 type Equal<A, B> =
@@ -166,18 +170,15 @@ export type TerminalListResultType = Assert<
 >;
 
 /** 入参保留了宿主必需的字段与可选字段。 */
-export type StatParams = Assert<Equal<HostParamsOf<'host.fs.stat'>, { path: string }>>;
+export type StatParams = Assert<Equal<HostParamsOf<'host.fs.stat'>, { path: string; channel?: ExecutionChannel }>>;
 export type CopyParams = Assert<
-  Equal<HostParamsOf<'host.fs.copy'>, { from: string; to: string; overwrite?: boolean }>
+  Equal<HostParamsOf<'host.fs.copy'>, { from: string; to: string; overwrite?: boolean; channel?: ExecutionChannel }>
 >;
 export type NoParamsMethod = Assert<Equal<HostParamsOf<'host.app.info'>, Record<string, never>>>;
 
 /** 执行后端与工作区类型。 */
 export type WorkspacesUpsertParams = Assert<
-  Equal<
-    HostParamsOf<'host.workspaces.upsert'>,
-    { backendId: string; workspaces: WorkspaceItem[] }
-  >
+  Equal<HostParamsOf<'host.workspaces.upsert'>, WorkspaceSetParams>
 >;
 export type WorkspacesRemoveParams = Assert<
   Equal<
@@ -186,13 +187,22 @@ export type WorkspacesRemoveParams = Assert<
   >
 >;
 export type WorkspacesSetParams = Assert<
-  Equal<
-    HostParamsOf<'host.workspaces.set'>,
-    { backendId: string; workspaces: WorkspaceItem[] }
-  >
+  Equal<HostParamsOf<'host.workspaces.set'>, WorkspaceSetParams>
 >;
 export type WorkspacesUpsertResult = Assert<
-  Equal<HostResultOf<'host.workspaces.upsert'>, OkResult>
+  Equal<HostResultOf<'host.workspaces.upsert'>, { ok: boolean; count: number }>
+>;
+export type ProvidersRegisterResult = Assert<
+  Equal<HostResultOf<'host.providers.register'>, ProviderRegisterResult>
+>;
+export type ProvidersListModelsResult = Assert<
+  Equal<HostResultOf<'host.providers.listModels'>, ProviderModelsResult>
+>;
+export type ProvidersAddModelResult = Assert<
+  Equal<HostResultOf<'host.providers.addModel'>, ProviderModelsResult>
+>;
+export type ProvidersSetApiKeyResult = Assert<
+  Equal<HostResultOf<'host.providers.setApiKey'>, { providerId: string; hasKey: boolean }>
 >;
 export type WorkspacesSetDefaultModelParams = Assert<
   Equal<
@@ -311,10 +321,6 @@ async function implicitInference(): Promise<void> {
   const addResult = await providers.addModel({ providerId: 'main', model: 'gpt-5' });
   const keyResult = await providers.setApiKey({ providerId: 'main', apiKey: 'k' });
   const externalWithEffort: ExternalSessionSummary = { sessionId: 'ext-1', reasoningEffort: 'high' };
-  type ProviderRegisterCreated = Assert<Equal<typeof registerResult.created, boolean>>;
-  type ProviderModelsResult = Assert<Equal<typeof listResult.providerId, string>>;
-  type ProviderAddResult = Assert<Equal<typeof addResult.providerId, string>>;
-  type ProviderKeyResult = Assert<Equal<typeof keyResult.providerId, string>>;
   const fsParams: ExecutionBackendFsParams[] = [
     { backendId: 'ssh-main', op: 'readFile', path: '/srv/project/a.txt' },
     { backendId: 'ssh-main', op: 'readBytes', path: '/srv/project/a.txt', maxBytes: 4096 },

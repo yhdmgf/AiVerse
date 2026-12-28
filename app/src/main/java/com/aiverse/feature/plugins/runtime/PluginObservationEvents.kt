@@ -292,6 +292,11 @@ class PluginObservationEvents internal constructor(
         }
     }
 
+    override suspend fun queueChanged(sessionId: String, workspacePath: String?) {
+        val ref = resolveRef(sessionId, workspacePath) ?: return
+        emit("chat.queue.changed", sessionId, ref) {}
+    }
+
     private suspend fun resolveRef(sessionId: String, workspacePath: String?): ObservationWorkspaceRef? {
         if (BackendExecutionContext.binding() != null) return captureBoundWorkspaceRef()
         if (!workspacePath.isNullOrBlank()) workspaceRefOfPath(workspacePath)?.let { return it }

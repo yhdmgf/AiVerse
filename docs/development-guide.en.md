@@ -4,6 +4,8 @@
 
 This document answers one question: **what every piece of the AiVerse repository actually does** on the way from an empty machine to building, opening a PR and cutting a release — the build configuration, signing, repository Secrets, every workflow under `.github/workflows/`, and how they connect.
 
+If this is your first time in the repository, read the [Contributing Guide](../CONTRIBUTING.md) first, then use section 2 below to get the project running. Day-to-day code changes and PRs need neither signing keys nor repository Secrets; sections 5 and 6 are for building signed packages locally or maintaining releases, Nightly and mirror sync.
+
 For code architecture, layering rules and the change workflow, see [CLAUDE.md](../CLAUDE.md) at the repository root; this guide does not repeat them.
 
 ---
@@ -47,14 +49,57 @@ Two hard constraints:
 
 ## 2. Getting the project to run
 
+This section starts from a first-time contributor's point of view: what to do after cloning, which configuration you can ignore for now, and where the built APK ends up.
+
+### 2.1 First decide what you need to configure
+
+| Your goal | Signing key (section 5) | Repository Secrets (section 6) |
+|---|---|---|
+| Change code or docs and open a PR | Not needed | Not needed |
+| Build and install a debug package locally | Not needed | Not needed |
+| Produce a debug package with the same signature as CI, or build release / beta | Needed | Not needed |
+| Trigger Nightly, stable releases or mirror sync | Needed for release / Nightly | Corresponding Secrets needed |
+
+For a first contribution, stick to the first two rows; you do not need to set up the release key or tokens locally.
+
+### 2.2 Prepare the tools
+
+1. Install **JDK 17** and confirm `java -version` reports 17;
+2. Install Android Studio (recommended) or Android SDK Command-line Tools, then install in SDK Manager:
+   - Android SDK Platform **36**;
+   - Android SDK Build-Tools **35.0.1**;
+   - NDK **27.0.12077973** (Gradle will also try to download it on the first build if missing);
+3. Install Git; install Node.js only for plugin SDK work and Python 3.11+ only for sync or migration scripts;
+4. Run `./gradlew --version` to confirm the repository's bundled Gradle (8.14) is used, not a system-wide one.
+
+### 2.3 Get the code and create a branch
+
+To try the project locally you can clone the main repository directly:
+
 ```bash
 git clone https://github.com/yhdmgf/AiVerse.git
 cd AiVerse
 ```
 
-1. **SDK path**: create `local.properties` in the repository root with one line, `sdk.dir=/path/to/Android/Sdk`. The file is gitignored.
-2. **Open in Android Studio**: sync, pick the `universalDebug` variant and run.
-3. **Or build from the command line**:
+To open a PR, fork the repository first, clone your fork and add the upstream remote:
+
+```bash
+git clone https://github.com/<your-github-login>/AiVerse.git
+cd AiVerse
+git remote add upstream https://github.com/yhdmgf/AiVerse.git
+git fetch upstream
+git checkout -b feat/your-change upstream/main
+```
+
+### 2.4 Configure the SDK and build
+
+Create `local.properties` in the repository root with one line (the file is gitignored):
+
+```properties
+sdk.dir=/path/to/Android/Sdk
+```
+
+Open the project in Android Studio, sync, pick the `universalDebug` variant and run; or build from the command line:
 
 ```bash
 # Compile smoke test (the most common one; builds a single flavor)
@@ -71,9 +116,26 @@ On machines with limited memory (≤ 8 GB) cap the heap, or the Kotlin compiler 
   -Dorg.gradle.jvmargs="-Xmx3072m -XX:MaxMetaspaceSize=768m -XX:+UseParallelGC"
 ```
 
-Avoid the aggregate tasks `assembleDebug`, `build` and `test`: they run across all three flavors.
+Avoid the aggregate tasks `assembleDebug`, `build` and `test`: they run across all three flavors. The debug APK is written to:
 
-Nothing needs to be configured for a first build. Without a keystore the debug build uses Android Studio's default debug certificate; the app installs and runs fine. It just does not share a signature with CI-produced debug builds, so installing one over the other fails with a signature mismatch.
+```text
+app/build/outputs/apk/universal/debug/app-universal-debug.apk
+```
+
+Install it on a connected emulator or device:
+
+```bash
+adb install -r app/build/outputs/apk/universal/debug/app-universal-debug.apk
+```
+
+### 2.5 First launch
+
+- The debug package uses `com.aiverse.debug`, so it can coexist with the stable app, with an isolated data directory;
+- After accepting the agreement on first launch, go to Settings → AI Providers and add your own model API key before chatting or running the AI agent;
+- You can browse the UI and debug local features without a key;
+- The debug version name is derived from git like the other builds, and debug builds take part in in-app update checks.
+
+Nothing needs to be configured for a first build. Without a keystore the debug build uses Android Studio's default debug certificate and installs fine; it just does not share a signature with CI-produced debug builds, so installing one over the other fails with a signature mismatch. Uninstall the local debug build before installing CI's `app-universal-debug.apk`. Release and beta variants do not fall back to the debug certificate; configure the release key as described in section 5.
 
 ---
 
@@ -97,7 +159,7 @@ The flavor only changes the ABI and the bundled container image (`assets/contain
 | `beta` | `com.aiverse.beta` | Nightly test builds | Release certificate | Yes (R8) |
 | `release` | `com.aiverse` | Stable releases and rc previews | Release certificate | Yes (R8) |
 
-The three application IDs differ, so all three can coexist on one device. The debug build's version name is pinned to `9.9.9` so the in-app update check never nudges a development device toward the stable release.
+The three application IDs differ, so all three can coexist on one device. Debug builds use a git-derived version name and support in-app update checks for verifying the update flow; beta test builds still do not take part in update checks.
 
 ---
 
@@ -126,6 +188,16 @@ CI builds can force a version name with `-PversionNameOverride=1.0.7` (the relea
 
 ## 5. Signing: local and CI
 
+The signing key decides whether an APK can install as an update over an older one. AiVerse's stable releases, RC builds, betas and the CI-signed debug package all use the same release keystore; without it locally, only builds that need the release signature are affected.
+
+### 5.1 When you need the keystore
+
+- **Code changes / PRs / local `universalDebug`**: not needed, the default debug certificate is enough;
+- **Installing over CI's `app-universal-debug.apk`**: you need the same release keystore as CI;
+- **Building release / beta locally, cutting a release or debugging signature issues**: you need the release keystore.
+
+### 5.2 Local setup
+
 Signing is read from `app/keystore.properties` with four fixed lines:
 
 ```properties
@@ -135,20 +207,34 @@ keyAlias=<alias>
 keyPassword=<key password>
 ```
 
-`*.jks`, `*.keystore` and `keystore.properties` are all gitignored. **Never commit them.**
+Drop `AiVerse.jks` and `keystore.properties` into `app/`; debug, beta and release all pick up the key automatically. `*.jks`, `*.keystore` and `keystore.properties` are all gitignored. **Never commit them.** Run `git status --short` before committing to confirm they are untracked.
 
-- **Locally**: drop the two files into `app/` and debug, beta and release all pick up the key automatically.
-- **In CI**: each run restores `app/AiVerse.jks` and `app/keystore.properties` from repository Secrets and discards them afterwards (the PR check deletes them right after signing).
+Inspect the keystore:
 
-To generate a fresh key (only for a new repository, or after a leak):
+```bash
+keytool -list -v -keystore app/AiVerse.jks -alias <alias>
+```
+
+Verify the built APK's signature:
+
+```bash
+apksigner verify --print-certs app/build/outputs/apk/universal/debug/app-universal-debug.apk
+```
+
+### 5.3 Generate a new keystore (new repositories only)
+
+A published stable release must keep using the same key forever; a different key means existing users cannot install updates. Generate a new one only for a new repository, or when you explicitly accept that users must uninstall and reinstall:
 
 ```bash
 keytool -genkeypair -v -keystore app/AiVerse.jks -alias <alias> \
   -keyalg RSA -keysize 2048 -validity 10000
-base64 -w0 app/AiVerse.jks      # this output goes into ANDROID_KEYSTORE_BASE64
 ```
 
-Once a stable release is out, the key must stay the same forever: with a different key, existing users cannot install an update over their current install.
+Set the passwords and certificate details when prompted, then write the same alias and passwords into `app/keystore.properties`. Back up the keystore and passwords offline: if the key is lost you can no longer ship updatable releases. If you suspect a leak, contact the maintainers to assess the impact first; do not simply switch keys and publish, or every existing user will be unable to upgrade.
+
+### 5.4 How CI restores signing
+
+Each CI run restores `app/AiVerse.jks` and `app/keystore.properties` from repository Secrets and discards them afterwards (the PR check deletes them right after signing). See section 6 for the Secrets to configure.
 
 At build time the certificate's MD5 and SHA-256 are also computed, split into randomly ordered fragments and written to `BuildConfig` (`SIG_MD5_SEGMENTS` / `SIG_SHA256_SEGMENTS`). `SignatureGuard` reassembles and compares them at runtime to detect re-signed packages. Without `keystore.properties` both arrays are empty and the check is skipped.
 
@@ -156,21 +242,91 @@ At build time the certificate's MD5 and SHA-256 are also computed, split into ra
 
 ## 6. Repository Secrets
 
-Location: repository **Settings → Secrets and variables → Actions**.
+Location: repository **Settings → Secrets and variables → Actions → New repository secret**. Repository Secrets are visible to every workflow with access, so follow least privilege and never reuse a personal master token.
+
+### 6.1 At a glance
 
 | Secret | Used by | Purpose | How to get it |
 |---|---|---|---|
-| `ANDROID_KEYSTORE_BASE64` | `pr-check` / `nightly-build` / `android-release` | Base64 text of the release keystore | `base64 -w0 app/AiVerse.jks` |
+| `ANDROID_KEYSTORE_BASE64` | `pr-check` / `nightly-build` / `android-release` | Base64 text of the release keystore | `base64 < app/AiVerse.jks \| tr -d '\n'` |
 | `ANDROID_KEYSTORE_PASSWORD` | same | Keystore password | Set when the keystore was created |
 | `ANDROID_KEY_ALIAS` | same | Key alias | Same |
 | `ANDROID_KEY_PASSWORD` | same | Key password | Same |
-| `BETA_RELEASE_TOKEN` | `nightly-build` | PAT used to read and write releases on the beta repository `yhdmgf/aiverse-beta` | GitHub personal access token with Contents read/write on `aiverse-beta` |
-| `GITEE_TOKEN` | `sync-mirror` | Push code and releases to the Gitee mirror | Gitee personal access token with repository access to `aiverse-app/aiverse` |
-| `GITCODE_TOKEN` | `sync-mirror` | Push code and releases to the GitCode mirror | GitCode personal access token with repository access to `aiverse/aiverse` |
+| `BETA_RELEASE_TOKEN` | `nightly-build` | PAT to read and write Releases on the beta repository `yhdmgf/aiverse-beta` | GitHub Fine-grained PAT scoped to `aiverse-beta` with Contents read/write |
+| `GITEE_TOKEN` | `sync-mirror` | Push code and Releases to the Gitee mirror | Gitee personal token with repo and Releases access to `yhdmgf/aiverse` |
+| `GITCODE_TOKEN` | `sync-mirror` | Push code and Releases to the GitCode mirror | GitCode personal token with repo and Releases access to `aiverse/aiverse` |
 
-There is also `secrets.GITHUB_TOKEN`, which needs no setup: GitHub injects it automatically. It is used to list releases, delete an old release and trigger other workflows.
+There is also `secrets.GITHUB_TOKEN`, which needs no setup: GitHub injects it automatically. It is used to list releases, delete old releases and trigger other workflows.
 
-**PRs from forks cannot read these Secrets.** CI sees empty values for them and every workflow has a fallback (see section 11).
+**PRs from forks cannot read these Secrets.** CI sees empty values and every workflow has a fallback (see section 11).
+
+### 6.2 Creating each Secret
+
+#### The four Android signing Secrets
+
+Generate or obtain `app/AiVerse.jks` as described in section 5, then produce a single-line base64 string:
+
+```bash
+base64 < app/AiVerse.jks | tr -d '\n'
+```
+
+Paste the output into `ANDROID_KEYSTORE_BASE64`; fill the other three with the password, alias and key password from `keystore.properties`. Using the `gh` CLI is safer because passwords are entered interactively and stay out of shell history:
+
+```bash
+gh auth login
+
+gh secret set ANDROID_KEYSTORE_BASE64 --repo yhdmgf/AiVerse \
+  < <(base64 < app/AiVerse.jks | tr -d '\n')
+gh secret set ANDROID_KEYSTORE_PASSWORD --repo yhdmgf/AiVerse
+gh secret set ANDROID_KEY_ALIAS --repo yhdmgf/AiVerse
+gh secret set ANDROID_KEY_PASSWORD --repo yhdmgf/AiVerse
+```
+
+On Windows or without `gh`, add each Secret in the GitHub UI; do not truncate the base64 text.
+
+#### `BETA_RELEASE_TOKEN`
+
+1. Open GitHub → Settings → Developer settings → Personal access tokens → **Fine-grained tokens** → Generate new token;
+2. Set Resource owner to `yhdmgf` and Repository access to only `yhdmgf/aiverse-beta`;
+3. Under Repository permissions grant at least **Contents: Read and write** (Metadata becomes read-only automatically);
+4. The token is shown once; copy it immediately into the repository Secret `BETA_RELEASE_TOKEN`.
+
+Do not grant write access to the main repository, and do not use a classic PAT with access to all repositories.
+
+#### `GITEE_TOKEN`
+
+1. Sign in to Gitee, open personal settings → Security settings → Private tokens and generate a new token;
+2. Grant repository / project read-write permissions and make sure the account can push to and manage Releases on `yhdmgf/aiverse`;
+3. Save it as `GITEE_TOKEN` and verify with the API:
+
+```bash
+curl -sf -H "Authorization: Bearer $GITEE_TOKEN" \
+  https://gitee.com/api/v5/repos/yhdmgf/aiverse
+```
+
+#### `GITCODE_TOKEN`
+
+1. Sign in to GitCode, open personal settings → Access tokens and create a token;
+2. Grant repository contents and Releases read/write on `aiverse/aiverse`;
+3. Save it as `GITCODE_TOKEN` and verify with the API:
+
+```bash
+curl -sf -H "Authorization: Bearer $GITCODE_TOKEN" \
+  https://api.gitcode.com/api/v5/repos/aiverse/aiverse
+```
+
+### 6.3 Confirming the Secrets work
+
+- **The four signing Secrets**: manually trigger **PR check** or inspect the build / sign job of any PR; the log should show signing restored from Secrets and an `app-universal-debug` artifact produced. Fork PRs without Secrets only emit a warning; that is expected.
+- **`BETA_RELEASE_TOKEN`**: Actions → **Nightly Build** → Run workflow; `prepare` should read tags and releases from `aiverse-beta` and continue to the build. An invalid token fails at this step.
+- **`GITEE_TOKEN` / `GITCODE_TOKEN`**: Actions → **Sync Mirror** → Run workflow and inspect the `sync-gitee` and `sync-gitcode` job logs.
+
+### 6.4 Storage and rotation
+
+- GitHub Secrets are masked in logs, but never copy tokens, base64 text or passwords into code, issues, PRs, chat or screenshots;
+- If a token is suspected to have leaked, revoke it on the corresponding platform immediately, create a new one and update the GitHub Secret;
+- A leaked keystore cannot be fixed by simple revocation; contact the maintainers to assess the release impact first;
+- When leaving the maintainer team or changing permissions, revoke old tokens and delete the corresponding Secrets.
 
 ---
 
@@ -256,8 +412,8 @@ Pushing to `main` or pushing a `v*` tag does **not** trigger a release.
 
 Two parallel jobs:
 
-- `sync-gitee`: compares the Gitee `main` HEAD using `GITEE_TOKEN`; if different, force-pushes `main` and all tags, then runs `scripts/sync-gitee-releases.py --all` to copy release bodies and APK assets.
-- `sync-gitcode`: the same logic targeting GitCode, using `GITCODE_TOKEN` and `scripts/sync-gitcode-releases.py`.
+- `sync-gitee`: compares the Gitee `main` HEAD using `GITEE_TOKEN`; if different, force-pushes `main` and all tags, then runs `scripts/sync-gitee-releases.py --all`. Gitee's personal / community plan allows **1 GiB** of release assets per repository (100 MB per file). The script keeps the newest complete releases that fit within 1 GiB minus a 32 MiB safety margin, and removes APK assets of older releases as whole versions while keeping their release notes and source archives. It checks capacity beforehand and rolls back a release's uploads on failure, so it never leaves a half-synced version. Run `python3 scripts/sync-gitee-releases.py --all --dry-run` to preview the cleanup and upload plan read-only.
+- `sync-gitcode`: the same logic targeting GitCode, using `GITCODE_TOKEN` and `scripts/sync-gitcode-releases.py`. GitCode does not have Gitee's 1 GiB asset limit, so every release's APKs are synced.
 
 Release syncing is idempotent; existing releases are skipped. Only one run at a time is allowed, to avoid uploading assets twice.
 
@@ -317,6 +473,7 @@ The mapping must come from the **same build**; mappings from different builds ca
 - PRs opened from forks cannot read repository Secrets in CI. `pr-check` keeps the raw AGP output and emits a warning instead of failing. That debug build is signed differently from the official one, so installing it over an official build conflicts; uninstall first.
 - The commit count in the version number and the attribution in announcements belong to the account that pushes; check your git author identity before committing.
 - The JDK, NDK and Gradle versions used by CI are those in the workflow files. Match them locally to avoid "builds on my machine, fails in CI".
+- **Contributor wall after merge**: in the app, open **Settings → About → Contributor Wall** to see contributors' commit author, GitHub ID, avatar, commit count and areas. The data is generated by `sync-contributors.yml` from the `main` commit history (daily at 00:00 / 12:00 Beijing time, or manually). Contributors are grouped by the Git author name used at commit time (`git config user.name`), so multiple emails under the same name are merged; link your commit email to your GitHub account so your GitHub ID and avatar can be resolved. Non-code contributions such as design, translation and feedback can be added by maintainers through `extra_contributors`.
 
 ---
 

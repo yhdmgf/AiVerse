@@ -499,8 +499,8 @@ fun AIEditorTheme(
     preset: AppThemePreset = AppThemePreset.DEFAULT,
     dynamicColor: Boolean = false,
     iconColorful: Boolean = true,
-    userBubbleStyle: ChatBubbleStyle = ChatBubbleStyle.CLASSIC_OUTLINE,
-    assistantBubbleStyle: ChatBubbleStyle = ChatBubbleStyle.CLASSIC_OUTLINE,
+    userBubbleStyle: ChatBubbleStyle = ChatBubbleStyle.DEFAULT_USER,
+    assistantBubbleStyle: ChatBubbleStyle = ChatBubbleStyle.DEFAULT_ASSISTANT,
     chatFontSizeSp: Int = 16,
     inputFontSizeSp: Int = 16,
     codeFontSizeSp: Int = 13,
@@ -548,21 +548,24 @@ fun AIEditorTheme(
         if (pack == null) {
             ThemeIconSet()
         } else {
-            val entries = pack.icons.mapValues { (_, spec) ->
+            fun iconEntry(spec: ThemePackIcon): ThemeIconEntry {
                 val hex = (if (darkTheme) spec.darkColor ?: spec.lightColor else spec.lightColor ?: spec.darkColor)
-                ThemeIconEntry(
+                return ThemeIconEntry(
                     file = spec.file?.let { rel -> themePackDir?.let { File(it, rel) } },
                     tint = hex?.let {
                         runCatching { Color((0xFF000000L or it.removePrefix("#").toLong(16)).toInt()) }.getOrNull()
                     }
                 )
             }
+            val entries = pack.icons.mapValues { (_, spec) -> iconEntry(spec) }
+            val glyphs = pack.glyphs.mapValues { (_, spec) -> iconEntry(spec) }
             val roleHex = if (darkTheme) pack.iconColors?.dark else pack.iconColors?.light
             fun roleColor(hex: String?) = hex?.let {
                 runCatching { Color((0xFF000000L or it.removePrefix("#").toLong(16)).toInt()) }.getOrNull()
             }
             ThemeIconSet(
                 entries = entries,
+                glyphs = glyphs,
                 colors = listOfNotNull(
                     roleColor(roleHex?.normal)?.let { ThemeIconRole.NORMAL to it },
                     roleColor(roleHex?.muted)?.let { ThemeIconRole.MUTED to it },
@@ -590,8 +593,8 @@ fun AIEditorTheme(
         LocalHyperOSStyle provides isHyperOS,
         LocalSurfaceGlassStyle provides isGlass,
         LocalIconColorful provides iconColorful,
-        LocalUserBubbleStyle provides userBubbleStyle,
-        LocalAssistantBubbleStyle provides assistantBubbleStyle,
+        LocalUserBubbleStyle provides (pluginStyleTokens?.userBubbleStyle ?: userBubbleStyle),
+        LocalAssistantBubbleStyle provides (pluginStyleTokens?.assistantBubbleStyle ?: assistantBubbleStyle),
         LocalChatFontSizeSp provides chatFontSizeSp,
         LocalInputFontSizeSp provides inputFontSizeSp,
         LocalChatCodeFontSizeSp provides codeFontSizeSp,

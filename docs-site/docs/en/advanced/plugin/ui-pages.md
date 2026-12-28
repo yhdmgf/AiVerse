@@ -72,13 +72,11 @@ The host still creates one page bridge and cache per entry, so each entry can op
 ## Loading assets
 
 The full HTML shell is in [page build](/en/advanced/plugin/source-build#html-shell). `/__aicode/theme.css` provides theme variables and `/__aicode/aicode.js` injects the page bridge; Vue, Vue Router, the component library and styles are all bundled with the plugin.
-
 Page entries use packaged `.html` / `.htm`, and assets load through the host virtual domain; size limits are in [install limits](/en/advanced/plugin/packaging#install-limits).
 
 ## Page routing
 
 Pages that need routing install and bundle `vue-router` themselves:
-
 ```ts
 import { createRouter, createWebHashHistory } from 'vue-router';
 
@@ -148,7 +146,7 @@ File paths are real absolute paths of the current execution environment: contain
 
 A single read is capped at 512 KiB, a write at 1 MiB, and directory listings return at most 500 entries. In local mode the host only maps the container rootfs, the workspace and `~/.aiverse`, so other private app directories have no container path and are unreachable.
 
-File methods accept `{contextKey}` in their last `options` argument. When the context has changed the request returns `STALE_CONTEXT`, blocking operations of an old project still queued:
+File methods accept `{contextKey}` and an optional `channel` (`follow` default / `local` local PRoot / `remote` current SSH server, which requires remote mode) in their `options` argument (`options` is the second argument for `fs.watch`), except that the page wrappers `aicode.fs.rename` and `aicode.fs.copy` currently forward only `contextKey` (`copy` also forwards `overwrite`) and not `channel`. When the context has changed the request returns `STALE_CONTEXT`, blocking operations of an old project still queued:
 
 ```js
 const ctx = await aicode.context();
@@ -159,15 +157,15 @@ const file = await aicode.fs.read(ctx.workspace + '/README.md', {contextKey: ctx
 
 | Method | Effect |
 | --- | --- |
-| `aicode.bash(command, options?)` | Runs a one-shot command in the current workspace, returns `{output, exitCode, truncated}`; `options.timeout` is in seconds, default 30, max 300 |
-| `aicode.terminal.run(command, options?)` | Creates a shared terminal tab, returns `{tabId, state}`; `options.title` optional |
+| `aicode.bash(command, options?)` | Runs a one-shot command in the selected channel's workspace, returns `{output, exitCode, truncated}`; `options.timeout` is in seconds, default 30, max 300; `options.channel` optional |
+| `aicode.terminal.run(command, options?)` | Creates a shared terminal tab bound to the creating channel, returns `{tabId, state}`; `options.title` and `options.channel` optional |
 | `aicode.terminal.poll(tabId, offset)` | Returns `{output, offset, state, exitCode?, truncated}`; `state` is `running` / `finished` / `cancelled` |
 | `aicode.terminal.stop(tabId)` | Sends Ctrl-C; closes the tab if it has not exited after 2 seconds |
 | `aicode.terminal.close(tabId)` | Closes the tab |
 | `aicode.terminal.write(tabId, text, options?)` | Writes input plus a newline; `options.appendNewline` defaults to true, text capped at 4000 characters |
 | `aicode.terminal.list()` | Lists tabs created by this plugin as `{tabId, title, command, state}` |
 
-`aicode.bash` fits short commands such as version checks and status queries and must not start resident processes or interactive programs. The terminal page initializes the command environment; before that, the exit code is `null` and the output contains a hint.
+`aicode.bash` fits short commands such as version checks and status queries and must not start resident processes or interactive programs. `options.channel` on file, watch, command and terminal methods (`follow` / `local` / `remote`) affects only that call without changing global execution mode; invalid values fail with `PARAM_INVALID`, and unsupported channels fail with `CHANNEL_UNAVAILABLE`. The terminal page initializes the command environment; before that, the exit code is `null` and the output contains a hint. In remote mode an explicit `local` binds no local workspace and falls back to the local container HOME as the workspace root.
 
 Terminal output polls by offset; the host keeps only the latest 128 KiB and sets `truncated` beyond that. Closing a page never stops a command; disabling or uninstalling the plugin closes every tab it created.
 
@@ -180,26 +178,30 @@ Plugins can create sessions in the current workspace, read sessions and messages
 | Method | Effect |
 | --- | --- |
 | `aicode.chat.listSessions(options?)` | Returns `{sessions}`; `options.includeSubagents` defaults to false, `options.limit` defaults to 50 with a max of 200 |
-| `aicode.chat.createSession(options?)` | Returns `{session}`; `options.title` up to 100 characters, `options.mode` accepts only `build` / `plan` (`auto` is user-selectable only) |
+| `aicode.chat.createSession(options?)` | Returns `{session}`; `options.title` up to 100 characters, `options.mode` supports `build` / `plan` / `auto` |
 | `aicode.chat.listMessages(sessionId, options?)` | Returns `{sessionId, messages, hasMore}`; `options.limit` defaults to 50 with a max of 200, `options.before` / `options.after` are millisecond timestamps and mutually exclusive |
-| `aicode.chat.sendMessage(sessionId, text)` | Appends a user message and starts an AI turn; `text` up to 32000 characters |
-| `aicode.chat.setDraft(text, options?)` | Writes text into the input box; `options.sessionId` defaults to the current session, `options.append` appends, and `options.at: "cursor"` inserts at the current cursor/selection (replaces a selection and leaves the cursor after the inserted text). Requires a live chat page |
+| `aicode.chat.sendMessage(sessionId, text, options?)` | Appends a user message and starts an AI turn (queues while busy); `text` up to 32000 characters; `options.interject: true` delivers a user interjection into a busy session instead; returns `{sessionId, accepted, messageId}` |
+| `aicode.chat.listQueuedMessages(sessionId)` | Returns `{sessionId, messages: [{messageId, text, createdAt, position}]}` for the pending queue |
+| `aicode.chat.cancelMessage(sessionId, options?)` | `options.messageId` cancels one queued message, `options.all: true` clears the queue; returns `{sessionId, cancelled}`; providing neither fails with `PARAM_INVALID`, and `MESSAGE_NOT_FOUND` is returned when nothing matches |
+| `aicode.chat.editMessage(sessionId, messageId, text)` | `text` must be non-empty and up to 32000 characters; prefers a queued message (`queued: true`), otherwise edits a persisted user message (`queued: false`; fails with `MESSAGE_NOT_EDITABLE` when not editable, `MESSAGE_NOT_FOUND` when missing) |
+| `aicode.chat.sendFile(sessionId, path, options?)` | Reads and sends an attachment; optional `options.name` / `options.mimeType` / `options.text` (omitted `text` uses the host default file notice) and `options.channel` (`follow` / `local` / `remote`, default `follow`); returns `{sessionId, messageId, fileName, path, sizeBytes, accepted}`; a missing or non-file path fails with `NOT_FOUND`, exceeding the send-file size limit fails with `TOO_LARGE` |
+| `aicode.chat.setDraft(text, options?)` | Writes text into the input box; `options.sessionId` defaults to the current session and `options.append` appends. The page wrapper currently does not forward `options.at: "cursor"` (only process-side `host.chat.setDraft` supports it). Requires a live chat page |
 | `aicode.chat.stop(sessionId)` | Stops the running AI turn of that session |
 | `aicode.chat.openSession(sessionId)` | Switches the chat page to that session |
 | `aicode.chat.getSession(sessionId)` | Returns one session |
 | `aicode.chat.renameSession(sessionId, title)` | Renames; title up to 100 characters |
 | `aicode.chat.pinSession(sessionId, pinned)` | Pins or unpins |
 | `aicode.chat.deleteSession(sessionId)` | Returns `{sessionId, accepted}`, meaning the delete request is queued; the chat page cancels in-flight work and deletes the session and messages |
-| `aicode.chat.getRunState(sessionId)` | Returns `{sessionId, run}` where `run` has `running`, `status`, `startedAt`, `finishedAt`, `error?` |
+| `aicode.chat.getRunState(sessionId)` | Returns `{sessionId, run, queuedCount}` where `run` has `running`, `status`, `startedAt`, `finishedAt`, `error?` and `queuedCount` is the pending queue length |
 | `aicode.chat.waitForRun(sessionId, options?)` | Waits for the turn to finish; `options.timeoutMs` defaults to 120000, range 1000–600000; returns `{sessionId, timedOut, run}` |
 | `aicode.chat.listApprovals(sessionId)` | Returns `{sessionId, tool, question, plan}` for pending tool, question and plan approvals (`null` when absent) |
 | `aicode.chat.resolveToolApproval(sessionId, requestId, choice)` | `choice` is `once` / `always` / `reject` (aliases: `allow` = `once`, `deny` = `reject`); `always` only when rememberable, otherwise `NOT_REMEMBERABLE` |
 | `aicode.chat.resolveQuestion(sessionId, requestId, answers)` | `answers` is `[{question, selected: [...], customText?}]` |
 | `aicode.chat.resolvePlanApproval(sessionId, requestId, choice)` | `choice` is `approve` / `refine` (`reject` is an alias for `refine`) |
 
-Session and message reads are limited to the current workspace; session IDs from other workspaces return `SESSION_FORBIDDEN`. `sendMessage` / `setDraft` / `stop` / `openSession` / `deleteSession` require a live chat page ViewModel (true whenever the app main UI exists), otherwise `CHAT_UI_UNAVAILABLE`; a full request queue returns `CHAT_BUSY`. Other common codes are `PLUGIN_INACTIVE`, `WORKSPACE_UNAVAILABLE`, `SESSION_NOT_FOUND`, `MODE_UNSUPPORTED` and `PARAM_INVALID`.
+Session and message reads are limited to the current workspace; session IDs from other workspaces return `SESSION_FORBIDDEN`. `sendMessage` / `sendFile` / `setDraft` / `stop` / `openSession` / `deleteSession` require a live chat page ViewModel (true whenever the app main UI exists), otherwise `CHAT_UI_UNAVAILABLE`; a full request queue returns `CHAT_BUSY`. Other common codes are `PLUGIN_INACTIVE`, `WORKSPACE_UNAVAILABLE`, `SESSION_NOT_FOUND`, `MODE_UNSUPPORTED` and `PARAM_INVALID`.
 
-`sendMessage` only means the request is queued and never waits for the AI. Plugins can watch the page `chat.run.finished` event, the existing `agent.run.finished` hook (payload includes `sessionId`), or call `waitForRun` / `listMessages`. Message objects carry `id`, `role`, `content`, `timestamp`, `toolName`, `isError`, compaction markers, token counts, and optionally `reasoning` (up to 8000 characters), `toolCalls` (up to 50, each with arguments up to 4000 characters) and `attachments` (up to 20, without host local paths).
+`sendMessage` only means the request was accepted and never waits for the AI. `sendFile` also accepts an optional `channel` (`follow` default / `local` / `remote` current SSH server) for reading the source file only; page file, terminal and `sendFile` methods use the same `options.channel` rules (except `rename` / `copy` noted above). Plugins can watch the page `chat.run.finished` event, the existing `agent.run.finished` hook (payload includes `sessionId`), or call `waitForRun` / `listMessages`. Message objects carry `id`, `role`, `content`, `timestamp`, `toolName`, `isError`, compaction markers, token counts, and optionally `reasoning` (up to 8000 characters), `toolCalls` (up to 50, each with arguments up to 4000 characters) and `attachments` (up to 20, without host local paths).
 
 ```js
 const created = await aicode.chat.createSession({title: 'Plugin quick question', mode: 'build'});

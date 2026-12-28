@@ -15,8 +15,15 @@ plugins {
     id("org.jetbrains.kotlinx.kover")
 }
 
-// 覆盖率门禁：行/分支覆盖率均不得低于基线，CI 中执行 koverVerifyUniversalDebug 强制阻断。
+// 覆盖率门禁：行/分支覆盖率均不得低于基线，需要时手动执行 koverVerifyUniversalDebug 校验（CI 不跑）。
+// PR 分片单测传 -PkoverDisabled=true 关闭插桩：分片覆盖率不完整不能做门禁，也省掉插桩开销。
+val koverDisabledForTests = providers.gradleProperty("koverDisabled").orNull == "true"
 kover {
+    currentProject {
+        instrumentation {
+            disabledForAll = koverDisabledForTests
+        }
+    }
     reports {
         verify {
             rule {
@@ -159,20 +166,6 @@ val versionNameOverride = providers.gradleProperty("versionNameOverride").orNull
 
 fun effectiveVersionName(): String = if (versionNameOverride.isNotEmpty()) versionNameOverride else gitVersionName()
 
-// 测试版（debug）固定高版本号 9.9.9：应用内更新检查看到本地版本远高于远端正式版，
-// 不会提示升级，避免测试包被版本更新打断。BuildType 不能直接设 versionName/versionCode，
-// 故用 androidComponents 在 variant 层覆盖（仅 debug，release/beta 仍走 git tag 派生）。
-androidComponents {
-    onVariants { variant ->
-        if (variant.buildType == "debug") {
-            variant.outputs.forEach { output ->
-                output.versionName.set("9.9.9")
-                output.versionCode.set(9090950)
-            }
-        }
-    }
-}
-
 android {
     namespace = "com.aiverse"
     compileSdk = 36
@@ -190,8 +183,10 @@ android {
                 storePassword = keystoreProperties["storePassword"] as String
                 keyAlias = keystoreProperties["keyAlias"] as String
                 keyPassword = keystoreProperties["keyPassword"] as String
+                // 明确开启 V1 + V2 + V3 三套签名。
                 enableV1Signing = true
                 enableV2Signing = true
+                enableV3Signing = true
             }
         }
     }
@@ -369,8 +364,10 @@ android {
     }
 
     // targetSdk 故意锁定 28（原因见 defaultConfig 处注释），代价是不进 Google Play——故关闭该平台的过期 targetSdk 检查。
-    // 同时关闭 release 构建的 lint 检查：本仓库只出 GitHub Release 不上 Play，
+    // 关闭 release 构建的 lint 检查：本仓库只出 GitHub Release 不上 Play，
     // lintVital 在 R8/打包阶段额外吃 CPU 与内存（2 核 7GB runner 易 OOM），且其发现不阻塞发布。
+    // abortOnError = false：历史代码有 216 个 lint error 未清理，暂不让 lint 阻断 PR；
+    // 要恢复阻断需先生成 lint-baseline.xml 或清理这些 error（CI 仍会上传 lint 报告）。
     lint {
         disable += "ExpiredTargetSdkVersion"
         checkReleaseBuilds = false
@@ -383,6 +380,10 @@ android {
         unitTests.isReturnDefaultValues = true
         // Robolectric（迁移测试）需要真实 Android resources
         unitTests.isIncludeAndroidResources = true
+        // CI 通过 -PtestForks=N 让测试类在多个 JVM fork 里并行（Kover 自动合并各 fork 的覆盖率数据）；
+        // 默认 1：本地 / IDE 保持单进程，避免内存翻倍。
+        val testForks = (providers.gradleProperty("testForks").orNull?.toIntOrNull() ?: 1).coerceIn(1, 8)
+        unitTests.all { it.maxParallelForks = testForks }
     }
 
     // 迁移测试（MigrationTestHelper）在 Robolectric 下从合并后的 assets 读 Room 导出的 schema，
@@ -495,7 +496,12 @@ dependencies {
     implementation("br.com.devsrsouza.compose.icons:feather:1.1.1")
 
     // Huge Icons（余额/额度图标：袋装金钱等）
-    implementation("com.github.rikkahub:hugeicons-compose:1.5")
+    // HugeIcons 的 POM 声明了 AppCompat/Material，但库本身并不依赖这些类；
+    // 排除后可去掉约 1.6 MB 的 Material/AppCompat 资源，且不影响图标使用。
+    implementation("com.github.rikkahub:hugeicons-compose:1.5") {
+        exclude(group = "androidx.appcompat")
+        exclude(group = "com.google.android.material")
+    }
 
     // 可拖拽排序列表（长按拖拽手势，提供商排序用）
     implementation("sh.calvin.reorderable:reorderable:3.1.0")

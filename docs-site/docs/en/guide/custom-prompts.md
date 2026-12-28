@@ -22,10 +22,24 @@ You can also manage prompts without touching the file system, directly in **Sett
 -   Only the highest-priority copy takes effect for a given number, with priority **Project > Global > Local > Built-in**; the rest are shadowed.
 -   Tap a row to edit its content. Saving writes by default to the layer currently in effect for that number; "Local/Built-in" layers are not writable, so edits there fall to the Global layer by default, and on the edit page you can switch the scope to the Project layer (when a workspace is present).
 -   All snippets can be swiped left; Project/Global snippets can delete their current override, after which it automatically falls back to the next layer; the delete button for Local/Built-in snippets is grayed out and cannot be deleted.
+-   **Drag to reorder**: long-press a snippet's content area and drag up or down to change its order; releasing renumbers and saves the list in the new order immediately, changing the injection order of the system prompt. Dragging is disabled in multi-select mode.
+-   **Bulk delete**: tap the multi-select button at the top right and select several custom snippets to delete together; see 〈Bulk Delete〉 below.
+-   **Reset custom prompts**: the circular-arrow button at the top right deletes all custom prompts in the Project and Global layers so every number falls back to the built-in version; this cannot be undone. It does not change the "Fully disable built-in prompts" switch.
+-   **Fully disable built-in prompts**: the top switch on the page (hint: "Keep only your snippets; you must supply all rules yourself, enable with care") is equivalent to creating the `.no-builtin` file in the global custom directory; turning it off re-enables built-in prompts.
 -   The "+" at the top right adds a new snippet using an unused number. When editing, the summary and body are filled in separately; the summary is shown in the list and on the preview page and is not injected into the AI. When writing files by hand, a leading `&lt;!-- Summary -->` is likewise recognized as the summary, and the body preview hides that comment.
 -   **Enable / disable individually** (**from 1.0.3**): each snippet row has a switch on the right, so you can disable a single snippet on its own — once disabled it is no longer injected into the system prompt, but it stays in the list with its number unchanged, and its title and summary are shown in a muted color; you can re-enable it at any time. This is a separate layer from the top-level "fully disable built-in prompts": the master switch turns off all built-in prompts at once, while a snippet's switch only affects that one snippet.
 -   **Import from file** (**from 1.0.3**): when editing a snippet, the top right of the body area has "Import from file", which opens the system file picker to choose a `.md` / `.txt` text file, and the App fills the body box with its content: the title defaults to the file name (without extension), and a leading `&lt;!-- Summary -->` comment is extracted as the summary. Importing only fills the editor — you still have to tap "Save" at the top right for it to take effect; if the file can't be read it shows "Import failed, unable to read file".
 -   On first entry, a usage announcement pops up automatically, and the Info button at the top right lets you review it at any time.
+
+### Default Skill Install Scope
+
+At the top of **Settings → Skills** there is also a "**Default skill install scope**" row. It decides where the AI installs a skill when you ask it to install one without specifying a scope:
+
+-   **Project** (default): the AI installs to the current project's `.aiverse/skills/<name>/`, visible only in this project.
+-   **Global**: the AI installs to `~/.aiverse/skills/<name>/`, shared across all projects.
+-   Tap the row to open a single-choice dialog for "Project / Global"; the change is saved immediately, with no restart or page reload needed.
+-   This default only affects the AI's default choice when installing a skill. It does not change the rule that tapping "+" on the Skills page to add a skill manually defaults to "Global".
+-   The current value is also exposed to the AI as the system prompt variable <span v-pre>`{{AIVERSE_SKILL_DEFAULT_SCOPE}}`</span>; switch to "Global" here if you want the AI to install into the global scope by default.
 
 ### Bulk Delete
 
@@ -115,12 +129,13 @@ There are three ways to edit: modify directly in the terminal with `vi` / `nano`
 
 ## Fully Disabling Built-in Prompts
 
-Create a file named `.no-builtin` under `prompts.custom/` (the content doesn't matter — its existence is what takes effect), and the **main agent's** system prompt will then consist only of the numbered snippets you have written at the top level of `prompts.custom/`:
+Turn on the "Fully disable built-in prompts" switch at the top of **Settings → Prompts**, or create a file named `.no-builtin` under `prompts.custom/` (the content doesn't matter — its existence is what takes effect). The **main agent's** system prompt will then consist only of the numbered snippets you have written at the top level of `prompts.custom/`:
 
 -   No built-in snippet is injected anymore, and the skill list, subagent list, memory, project rules, workspace, and current time are no longer appended automatically;
 -   For whatever dynamic content you need, use the variables below in your own snippets to pull it back in;
 -   It only affects the main agent — subagents still have built-in snippets injected according to their own definitions;
 -   If there are no recognizable numbered snippets in `prompts.custom/`, the system prompt will be empty, so make sure you have at least one `NN-xxx.md`.
+-   Turning off the top "Fully disable built-in prompts" switch deletes the `.no-builtin` marker and re-enables built-in prompts; the top-right "Reset custom prompts" button does not delete this marker, so turn the switch off separately if needed.
 
 This Is "Full Takeover"
 
@@ -137,6 +152,10 @@ Replaced with
 `&#123;&#123;AIVERSE_SKILLS&#125;&#125;`
 
 The list of available skills (one per line)
+
+`&#123;&#123;AIVERSE_SKILL_DEFAULT_SCOPE&#125;&#125;`
+
+The default skill install scope ("项目（当前工作区）" or "全局", controlled by the top row in Settings → Skills)
 
 `&#123;&#123;AIVERSE_SUBAGENTS&#125;&#125;`
 
@@ -177,6 +196,10 @@ The current date (`yyyy-MM-dd`)
 `&#123;&#123;AIVERSE_SUBAGENT_NAME&#125;&#125;`
 
 The current subagent's name (only set when rendering a subagent's prompt)
+
+`&#123;&#123;AIVERSE_GOAL&#125;&#125;`
+
+When the current session goal is active, the goal autonomous-loop prompt block; empty when no goal is active
 
 Variables Are Expanded In Place in Any Snippet
 
@@ -265,10 +288,6 @@ Prompt for long-conversation context compression
 
 EXPERT mode reminder (injected on demand; covers the expert-team roles and `reviewPr`)
 
-`agent/goal.md`
-
-Prompt for the goal-driven autonomous loop (injected on demand)
-
 `agent/input-optimizer.md`
 
 Rewrite prompt used by the "Optimize input" button (loaded on demand)
@@ -291,7 +310,9 @@ Instruction body of the `/init` command (analyze the code base and generate/impr
 
 ## Restoring Defaults
 
-Delete the corresponding file under `~/.aiverse/prompts.custom/` and that snippet reverts to the default version; delete the whole `prompts.custom/` directory to restore everything (deleting `.no-builtin` as well re-enables the built-in prompts).
+Tap the reset icon at the top right of **Settings → Prompts** to clear all custom prompts in the Project and Global layers; the confirmation dialog notes that this cannot be undone. It does not change the "Fully disable built-in prompts" switch.
+
+You can also delete the corresponding file under `~/.aiverse/prompts.custom/` manually and that snippet reverts to the default version; delete the whole `prompts.custom/` directory to restore everything (deleting `.no-builtin` as well re-enables the built-in prompts).
 
 ## Notes
 

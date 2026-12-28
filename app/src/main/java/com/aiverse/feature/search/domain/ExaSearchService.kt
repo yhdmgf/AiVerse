@@ -50,14 +50,11 @@ object ExaSearchService : SearchService<SearchServiceOptions.ExaOptions> {
                 val response = runCatching {
                     json.decodeFromString<ExaData>(bodyRaw)
                 }.onFailure {
-                    it.printStackTrace()
-                    println(bodyRaw)
                     error("Failed to decode response: $bodyRaw")
                 }.getOrThrow()
 
                 return@withContext Result.success(mapSearchResult(response))
             } else {
-                println(response.body?.string())
                 error("response failed #${response.code}")
             }
         }

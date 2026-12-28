@@ -21,6 +21,7 @@ import android.webkit.JavascriptInterface
 import android.webkit.JsPromptResult
 import android.webkit.JsResult
 import android.webkit.MimeTypeMap
+import android.webkit.SslErrorHandler
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
 import android.webkit.ValueCallback
@@ -120,6 +121,7 @@ data class BrowserTabState(
     val title: String = "",
     val loading: Boolean = false,
     val error: String? = null,
+    val errorIsSsl: Boolean = false,
     val devToolsOpen: Boolean = false
 )
 
@@ -132,7 +134,9 @@ data class BrowserState(
     val customUserAgent: String = "",
     val currentUserAgent: String = "",
     /** 面板可见时等待用户处理的网页对话框（alert/confirm/prompt）。 */
-    val pendingDialog: BrowserDialog? = null
+    val pendingDialog: BrowserDialog? = null,
+    /** 面板可见时等待用户确认的 SSL 证书警告。 */
+    val sslWarning: BrowserSslWarning? = null
 ) {
     val activeTab: BrowserTabState? get() = tabs.firstOrNull { it.id == activeTabId } ?: tabs.firstOrNull()
     val url: String get() = activeTab?.url.orEmpty()
@@ -146,6 +150,16 @@ data class BrowserDialog(
     val type: String,
     val message: String,
     val defaultValue: String?
+)
+
+/** 等待用户确认的 SSL 证书警告。 */
+data class BrowserSslWarning(
+    val host: String,
+    val reason: String,
+    val issuedTo: String = "",
+    val issuedBy: String = "",
+    val validFrom: String = "",
+    val validTo: String = ""
 )
 
 data class BrowserConsoleEntry(
@@ -175,6 +189,14 @@ class BrowserManager @Inject constructor(
      */
     suspend fun evaluateJavaScript(script: String, tabId: String? = null): String? =
         evaluateJavaScriptImpl(script, tabId)
+
+    /** 用户确认忽略当前标签页的 SSL 证书错误并继续加载；rememberHost 为 true 时本次会话内不再询问该主机。 */
+    suspend fun proceedSslError(tabId: String? = null, rememberHost: Boolean = false): Boolean =
+        proceedSslErrorInternal(tabId, rememberHost)
+
+    /** 用户取消 SSL 证书警告，阻止本次加载。 */
+    suspend fun cancelSslError(tabId: String? = null): Boolean =
+        cancelSslErrorInternal(tabId)
 
     companion object {
         internal const val TAG = "BrowserManager"
@@ -224,13 +246,20 @@ class BrowserManager @Inject constructor(
         var title: String = "",
         var loading: Boolean = false,
         var error: String? = null,
+        var errorIsSsl: Boolean = false,
         var devToolsOpen: Boolean = false,
         val consoleLogs: ArrayDeque<BrowserConsoleEntry> = ArrayDeque(),
         var pendingDialog: BrowserDialog? = null,
         var pendingDialogResult: JsResult? = null,
         var dialogTimeout: Runnable? = null,
         val pendingJsCalls: ConcurrentHashMap<String, CompletableDeferred<String>> = ConcurrentHashMap(),
-        var loadDeferred: CompletableDeferred<Result<String>>? = null
+        var loadDeferred: CompletableDeferred<Result<String>>? = null,
+        /** 面板可见时挂起的 SSL 错误处理器，等待用户选择继续访问或取消。 */
+        var pendingSslHandler: SslErrorHandler? = null,
+        /** 与 pendingSslHandler 对应的警告信息，供对话框展示。 */
+        var pendingSslWarning: BrowserSslWarning? = null,
+        /** 当前页面曾由用户放行过证书错误，需在离开时清除 WebView 的按 host 放行记录。 */
+        var sslProceeded: Boolean = false
     ) {
         fun toState(): BrowserTabState = BrowserTabState(
             id = id,
@@ -238,12 +267,15 @@ class BrowserManager @Inject constructor(
             title = title,
             loading = loading,
             error = error,
+            errorIsSsl = errorIsSsl,
             devToolsOpen = devToolsOpen
         )
     }
 
     internal val mainHandler = Handler(Looper.getMainLooper())
     internal val tabs = mutableListOf<TabHolder>()
+    /** 本次浏览会话中用户勾选「不再询问」而直接放行的 SSL 主机。 */
+    internal val sessionAllowedSslHosts = mutableSetOf<String>()
     internal var activeTabId: String = ""
     internal var tabSeq = 1
     internal var containerView: FrameLayout? = null

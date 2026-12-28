@@ -320,6 +320,7 @@ class SystemPromptProvider @Inject constructor(
                 append(identity)
                 append("\n\n")
             }
+            appendCustomModePrompt(agentContext)
             append(staticRuleSource.build(agentContext))
         }
         val skillsContent = activeSkillsSource.build(agentContext)
@@ -361,6 +362,7 @@ class SystemPromptProvider @Inject constructor(
                 append(identity)
                 append("\n\n")
             }
+            appendCustomModePrompt(ctx)
             append(promptFragmentCatalog.renderCustomOnly(ctx.projectRoot))
         }
         if (content.isEmpty()) {
@@ -495,6 +497,19 @@ class SystemPromptProvider @Inject constructor(
         out = out.replace(SUBAGENT_NAME_VAR, subAgentName)
         out = out.replace(GOAL_VAR, goal.orEmpty())
         return out
+    }
+
+    /** 把插件自定义模式提示词接在角色身份之后、静态规则之前；空内容不占位。 */
+    private fun StringBuilder.appendCustomModePrompt(ctx: AgentContext) {
+        val prompt = ctx.customModePrompt?.trim()?.takeIf { it.isNotEmpty() } ?: return
+        val name = ctx.customModeName?.trim()?.takeIf { it.isNotEmpty() }
+        if (name != null) {
+            append("# 当前自定义模式：")
+            append(name)
+            append("\n\n")
+        }
+        append(prompt)
+        append("\n\n")
     }
 
     private fun currentDate(): String =

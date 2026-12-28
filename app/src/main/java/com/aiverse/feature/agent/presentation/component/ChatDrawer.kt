@@ -35,7 +35,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ProgressIndicatorDefaults
-import androidx.compose.material3.Icon
+import com.aiverse.core.ui.AppIcon as Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
@@ -938,7 +938,7 @@ private fun SessionListContent(
             restore = { it.toSet() }
         )
     ) { mutableStateOf(emptySet<String>()) }
-    // 时间分组折叠状态：按分组 key 记忆；默认全部展开，置顶组始终展开。
+    // 分组折叠状态：按分组 key 记忆；默认全部展开。
     var collapsedGroupKeys by rememberSaveable(
         stateSaver = listSaver<Set<String>, String>(
             save = { it.toList() },
@@ -990,43 +990,38 @@ private fun SessionListContent(
         // 每个分组占一个 item、组内 forEach 全量渲染会让 LazyColumn 失去惰性：
         // 「最近 30 天」这种分组有上百个会话时，一个 item 就要组合上百行。分组头与会话各自成 item。
         groups.forEach { group ->
-            val isPinned = group.groupKey == "pinned"
-            val collapsed = !isPinned && group.groupKey in collapsedGroupKeys
+            val collapsed = group.groupKey in collapsedGroupKeys
             val selectedInGroup = if (selectionMode) {
                 group.sessions.count { it.id in selectedSessionIds }
             } else 0
             item(key = "group-${group.groupKey}", contentType = "group-header") {
                 val label = group.sessions.firstOrNull()?.let { sessionGroupLabel(group.groupKey, it) } ?: ""
-                if (isPinned) {
-                    SettingsGroupHeader(text = label)
-                } else {
-                    CollapsibleGroupHeader(
-                        text = label,
-                        expanded = !collapsed,
-                        onToggle = {
-                            collapsedGroupKeys = if (collapsed) {
-                                collapsedGroupKeys - group.groupKey
-                            } else {
-                                collapsedGroupKeys + group.groupKey
-                            }
-                        },
-                        trailing = {
-                            Text(
-                                text = if (selectionMode && selectedInGroup > 0) {
-                                    stringResource(
-                                        R.string.session_group_selected,
-                                        selectedInGroup,
-                                        group.sessions.size
-                                    )
-                                } else {
-                                    stringResource(R.string.session_group_count, group.sessions.size)
-                                },
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                CollapsibleGroupHeader(
+                    text = label,
+                    expanded = !collapsed,
+                    onToggle = {
+                        collapsedGroupKeys = if (collapsed) {
+                            collapsedGroupKeys - group.groupKey
+                        } else {
+                            collapsedGroupKeys + group.groupKey
                         }
-                    )
-                }
+                    },
+                    trailing = {
+                        Text(
+                            text = if (selectionMode && selectedInGroup > 0) {
+                                stringResource(
+                                    R.string.session_group_selected,
+                                    selectedInGroup,
+                                    group.sessions.size
+                                )
+                            } else {
+                                stringResource(R.string.session_group_count, group.sessions.size)
+                            },
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                )
             }
             if (!collapsed) {
             itemsIndexed(
@@ -1055,7 +1050,6 @@ private fun SessionListContent(
                         isExecuting = isExecuting,
                         awaitingPermission = session.id in awaitingPermissionSessionIds,
                         awaitingQuestion = session.id in awaitingQuestionSessionIds,
-                        pinned = session.isPinned,
                         selectionMode = selectionMode,
                         checked = session.id in selectedSessionIds,
                         triState = if (subSessions.isEmpty()) null else {
@@ -1111,7 +1105,6 @@ private fun SessionListContent(
                                         isExecuting = subState is AgentUIState.Loading ||
                                             subState is AgentUIState.Streaming,
                                         awaitingPermission = sub.id in awaitingPermissionSessionIds,
-                                        pinned = false,
                                         selectionMode = selectionMode,
                                         checked = sub.id in selectedSessionIds,
                                         onCheckedChange = { onToggleSelectSession(sub) },

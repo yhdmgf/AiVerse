@@ -51,8 +51,11 @@ fun LaunchGate(
     val themeMode by themeSettings.themeModeFlow.collectAsStateWithLifecycle(
         initialValue = AppThemeMode.AUTO
     )
-    val bubbleStyle by themeSettings.userBubbleStyleFlow.collectAsStateWithLifecycle(
-        initialValue = ChatBubbleStyle.CLASSIC_OUTLINE
+    val userBubbleStyle by themeSettings.userBubbleStyleFlow.collectAsStateWithLifecycle(
+        initialValue = ChatBubbleStyle.DEFAULT_USER
+    )
+    val assistantBubbleStyle by themeSettings.assistantBubbleStyleFlow.collectAsStateWithLifecycle(
+        initialValue = ChatBubbleStyle.DEFAULT_ASSISTANT
     )
     val themePresetId by themeSettings.themePresetIdFlow.collectAsStateWithLifecycle(
         initialValue = null as String?
@@ -76,10 +79,12 @@ fun LaunchGate(
             betaHandoffAvailable = betaHandoffAvailable,
             themeMode = themeMode,
             themePresetId = themePresetId,
-            bubbleStyle = bubbleStyle,
+            userBubbleStyle = userBubbleStyle,
+            assistantBubbleStyle = assistantBubbleStyle,
             onThemeModeChange = { mode -> scope.launch { themeSettings.setThemeMode(mode) } },
             onThemePresetChange = { id -> scope.launch { themeSettings.setThemePresetId(id) } },
-            onBubbleStyleChange = { style -> scope.launch { themeSettings.setBubbleStyle(style) } },
+            onUserBubbleStyleChange = { style -> scope.launch { themeSettings.setUserBubbleStyle(style) } },
+            onAssistantBubbleStyleChange = { style -> scope.launch { themeSettings.setAssistantBubbleStyle(style) } },
             onImportFromRelease = {
                 // 复用原有 deep link：拉起正式版的授权页，由它把数据写回测试版。
                 scope.launch { betaHandoffRepository.markPromptDismissed() }

@@ -31,6 +31,7 @@ class WorkspacePathMapperTest {
         val mapper = newMapper()
         every { workspaceRepository.currentPath() } returns tmp.newFolder("workspace").absolutePath
         every { containerInstaller.aiverseDir } returns tmp.newFolder("aiverse")
+        every { containerInstaller.projectsDir } returns tmp.newFolder("projects")
         every { containerInstaller.rootfsDirFor(any()) } returns tmp.newFolder("rootfs")
         return mapper
     }
@@ -48,6 +49,7 @@ class WorkspacePathMapperTest {
     private fun newMapper(): WorkspacePathMapper {
         every { workspaceRepository.currentPath() } returns wsRoot
         every { containerInstaller.aiverseDir } returns File(aiverseDir)
+        every { containerInstaller.projectsDir } returns File("/data/projects")
         every { containerInstaller.rootfsDirFor(any()) } returns File(rootfsDir)
         every { containerSettingsRepository.activeProfileIdFlow } returns emptyFlow()
         every { pathHomeResolver.home() } returns home
@@ -235,5 +237,32 @@ class WorkspacePathMapperTest {
     @Test
     fun toChatReference_relativePath_isPreserved() {
         assertEquals("build.gradle.kts", WorkspacePathMapper.toChatReference("build.gradle.kts"))
+    }
+
+    // ---------- 本地工作区根挂载到容器 /root/projects ----------
+
+    @Test
+    fun projectsRoot_mapsContainerPathToHostAndBack() {
+        val mapper = newMapper()
+        assertEquals(File("/data/projects"), mapper.toHostFile("/root/projects"))
+        assertEquals(File("/data/projects/repo/.worktrees/wt"), mapper.toHostFile("/root/projects/repo/.worktrees/wt"))
+        assertEquals(
+            "/root/projects/repo/.worktrees/wt",
+            mapper.toContainerPath("/data/projects/repo/.worktrees/wt")
+        )
+    }
+
+    @Test
+    fun projectsRoot_currentWorkspaceTakesPriorityOverProjectsRoot() {
+        val projectsDir = tmp.newFolder("projects")
+        val ws = File(projectsDir, "repo").apply { mkdirs() }
+        val mapper = newMapper()
+        every { workspaceRepository.currentPath() } returns ws.absolutePath
+        every { containerInstaller.projectsDir } returns projectsDir
+
+        assertEquals(ws, mapper.toHostFile("~/workspace"))
+        assertEquals("~/workspace", mapper.toContainerPath(ws.absolutePath))
+        assertEquals("/root/projects/other", mapper.toContainerPath(File(projectsDir, "other").absolutePath))
+        assertEquals(File(projectsDir, "other"), mapper.toHostFile("/root/projects/other"))
     }
 }

@@ -56,6 +56,12 @@ Once the scheduled tasks plugin is turned off, `/schedule` no longer shows up in
 
 "Settings → Scheduled Tasks" gives a visual list: create, enable/disable, delete, open task details and execution history — no commands needed.
 
+-   **Create a task**: tap "+" at the top-right, fill in the task name, and choose one of three trigger modes: Periodic / One-time / Custom. Periodic mode offers minute, hour, daily, weekly, and monthly templates where you fill in the interval, date, or time; One-time and Custom let you enter the trigger expression directly. The dialog previews the next run time live and shows a hint when it cannot be parsed; it refuses to create when the name or instruction is empty or the trigger expression is invalid. Separate tags with commas.
+-   **Import / export**: the top of the list has "Export tasks JSON" (copies to the clipboard with a confirmation toast) and "Import tasks JSON" (paste a previously exported JSON; same IDs are overwritten).
+-   **Batch delete**: long-press a task to enter multi-select; the bottom action bar supports select all and batch delete (with a second confirmation). A task row can also be swiped left to delete or toggled directly.
+
+Turning off the built-in "Scheduled Tasks" row at the top of "Settings → Plugins → Installed" hides the Scheduled Tasks entry in Settings and stops stored tasks from firing while keeping them; turn it on again to restore.
+
 ## How execution works
 
 - Due tasks are picked up by a background worker that polls periodically; **scheduling starts as soon as the app launches**, nothing to trigger manually

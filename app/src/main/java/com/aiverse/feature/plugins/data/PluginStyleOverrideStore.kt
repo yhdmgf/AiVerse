@@ -118,7 +118,7 @@ class PluginStyleOverrideStore @Inject constructor(
         const val TAG = "PluginStyleOverride"
         const val FILE_NAME = "appearance.json"
 
-        /** 20 个字段的 JSON 撑死几 KiB，超过这个尺寸说明文件不是本宿主写的。 */
+        /** 22 个字段的 JSON 撑死几 KiB，超过这个尺寸说明文件不是本宿主写的。 */
         const val MAX_FILE_BYTES = 64 * 1024L
     }
 }

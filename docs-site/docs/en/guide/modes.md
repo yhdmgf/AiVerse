@@ -40,7 +40,25 @@ Expert mode is coordinated by the Lead (the main brain): it first understands th
 -   Built-in expert roles (research, implementation, review, testing) are available, and you can also define custom roles on the fly; experts discuss with each other directly as equals by id, each reporting to the Lead, and the Lead consolidates.
 -   Permissions are the same level as BUILD: modification operations still pop up for authorization, making it stricter than AUTO.
 -   The read-only `reviewPr` tool, aimed at Expert mode, fetches the changes of a remote GitHub PR (commits, file list, diff) for review; it is registered in the global tool table, so the AI can call it in other modes too — the Git page's "Ask AI to review" uses exactly this.
--   The number of sub-agents running at the same time globally is capped by the limit in "Preferences" (6 by default); when the limit is reached, wait for some to finish before dispatching new tasks.
+-   The number of subagents running at the same time under each parent session is capped by the limit in "Preferences" (20 by default, range 1–100), and the quota is counted per session. Exceeding it rejects a new dispatch with a limit-reached message instead of queuing; wait for running subagents to finish, or stop some with `stop`, before dispatching again.
+
+## Plugin Modes
+
+In addition to the built-in BUILD / PLAN / AUTO / EXPERT modes, installing and enabling a plugin that declares `contributes.modes` lists plugin-provided modes below the built-in modes separated by a divider (no separate group heading is shown); when there are no plugin modes, the divider is omitted. Selecting a plugin mode lets the plugin define its name, icon, system prompt, and tool allow/deny lists, while permissions are still evaluated using its base mode (`build` / `plan` / `expert`; `auto` is not allowed). The mode menu itself is only for switching and has no create entry; custom modes are created on the plugin's config page.
+
+### Create Custom Modes with Mode Manager
+
+The official "Mode Manager" plugin (`aiverse.mode-manager`) includes a visual editor for adding, editing and deleting modes without writing a manifest:
+
+1. Open "Settings → Plugins → Plugin store", search for and install "Mode Manager", then turn on its enable switch in the "Installed" list.
+2. Go back to "Settings → Plugins → Installed", tap "Mode Manager", and switch to the "Plugin config" segmented tab at the top of its detail page.
+3. On the config page, tap "Add mode" and fill in the name, icon name (such as `shield`, `file`, `activity`, `code`; leave it empty to show no icon in the menu), base permission mode (`build`, `plan` or `expert`), system prompt, and optional tool allow/deny lists. An empty allow list means no restriction; the deny list always applies. Each plugin can add up to 16 modes.
+4. Tap "Save", return to chat and tap the mode button on the left of the input field — the new or modified mode appears below the built-in modes. Reopen the menu or send the next message to apply it; no plugin reinstall is needed.
+
+It ships with three sample modes — "Code Review" (read-only `plan`), "Documentation" (`build`) and "Test & Fix" (`build`) — which you can use as-is, edit or delete in the config page. Switching plugin modes mid-run follows the same rules as built-in modes.
+
+- Official example `aiverse.research-mode`: provides a read-only "Deep Research" mode and demonstrates a static, runtime-free mode-only plugin.
+- Configuration is written to the plugin's own `data://modes.json` and saved with the plugin data. Disabling or uninstalling the plugin removes its modes from the menu; if a session's stored plugin mode can no longer be found, the session falls back to its saved base permission mode.
 
 ## The AI Can Also Request a Switch
 

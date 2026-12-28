@@ -29,9 +29,11 @@ When the next request is expected to use this proportion of the model's availabl
 
 Switching workspaces follows the same preference.
 
-**Max concurrent subagents** (default 6, integers no less than 1)
+**Default mode for new sessions** (default BUILD)
 
-Caps how many subagents can run at the same time; beyond the limit you need to wait for running tasks to finish or pause some manually. Raising it lets more subagents run in parallel but consumes more resources.
+-   **Remember last choice**: reuse the BUILD, AUTO, or EXPERT mode you last switched to manually in chat; PLAN only applies to that one session. If you have never switched manually, or the last choice was PLAN, new sessions start in BUILD.
+-   **Fixed BUILD / PLAN / AUTO / EXPERT**: every new session starts in that mode, ignoring your last manual switch.
+-   This only affects sessions created afterward; existing sessions keep their current mode.
 
 **Expand reasoning by default** (disabled by default)
 
@@ -50,10 +52,6 @@ Controls whether a column of navigation buttons appears on the side while you sc
 Controls how chat history is handled when you remove an external local workspace added via "Add external workspace". When enabled, removing an external local workspace also deletes its sessions and messages; when disabled, only the association is removed and the chat history is kept, so re-adding the same directory later still shows the history.
 
 Deleting the app's built-in workspaces and remote workspaces is not affected by this switch: when you delete them, both the directory and the chat history are removed together.
-
-**Auto-expand reasoning** (disabled by default)
-
-Controls whether a model's reasoning (thinking) cards are expanded by default. When enabled, thinking cards open automatically so you can read the reasoning as it arrives; when disabled, they stay collapsed and you tap to expand the ones you want to read.
 
 ## Input
 
@@ -81,7 +79,17 @@ During a streaming reply, the longest allowed wait between two adjacent response
 
 The App periodically probes the HTTP/2 connection and disconnects when it finds the connection has stopped responding, handling it according to the retry settings; HTTP/1.1 connections do not support this probing. When the UI shows "retrying", it may be waiting for backoff, or it may already have sent the next request and be waiting for content.
 
-The number of exponential-backoff retries after a network request fails (not counting the first request; the wait starts at 0.5 seconds, doubles each time, and is capped at 10 seconds per attempt). Within the same request, even if the connection drops again after some content has already been output, the network retry count accumulates rather than restarting. Entering 0 means failures report an error directly without retrying. This is also affected by multi-Key automatic switching — failures classified as an invalid Key will first try switching to another Key and resending.
+The number of exponential-backoff retries after a network request fails (not counting the first request). The wait starts at **Retry base delay**, doubles on each attempt, and is capped by **Retry max delay**.
+
+**Retry base delay** (500 ms by default, accepts 1–60000)
+
+How long to wait before the first retry. Lower it to retry sooner, or raise it for a more conservative backoff.
+
+**Retry max delay** (10000 ms by default, accepts 1–60000)
+
+The upper bound for a single retry wait. If the base delay is set higher than the current max delay, the max delay is raised to match the base delay so the backoff still has room to grow.
+
+Within the same request, even if the connection drops again after some content has already been output, the network retry count accumulates rather than restarting. Entering 0 means failures report an error directly without retrying. This is also affected by multi-Key automatic switching — failures classified as an invalid Key will first try switching to another Key and resending.
 
 ## Tools
 
@@ -91,7 +99,9 @@ Controls MCP network requests and the connection phase. HTTP initialize, tools/l
 
 **sendFile per-file limit** (100MB by default, accepts an integer greater than 0)
 
-The maximum size allowed for a single file when the AI sends a file to the chat area with `sendFile`. Files over the limit are not sent, and the AI receives the reason for the failure. Increasing the limit allows larger files, but a single file is first copied into the app's private directory before being shown, so very large files may consume considerable storage.
+The maximum size allowed for a single file when the AI sends a file to the chat area with `sendFile`. The tool description carries this limit; increasing the limit allows larger files, but a single file is first copied into the app's private directory before being shown, so very large files may consume considerable storage.
+
+`sendFile` validates the whole batch atomically: one call can send at most 10 files, and every path must exist, be a regular file and stay under the per-file limit. If any check fails, nothing is sent; the AI receives the failure reason listing every failed item (file not found, path is not a file, over the N MB limit with its actual size) and can retry after fixing the paths. The optional `names` parameter sets custom display names one-to-one with `paths` (a different count fails immediately). Only metadata such as path, name, type and size is returned to the model — file contents never enter the model context.
 
 **MCP on-demand tool loading** (disabled by default)
 
@@ -111,6 +121,6 @@ The total input plus output tokens the autonomous loop may consume, counted cumu
 
 ## Subagents
 
-**Max concurrent subagents** (6 by default, accepts 1–32)
+**Max concurrent subagents** (20 by default, accepts 1–100)
 
-The number of subagents that may run at the same time. When more are requested than the limit allows, the extras wait until a slot frees up. Raise it if you routinely fan out many subagents in parallel and your device can handle the load; lower it to keep things light For everything else about subagents, see [Subagents](https://www.aivapp.cn/en/guide/subagent).
+The maximum number of subagents that may run at the same time under each parent session. The quota is counted per session: filling one session's quota does not affect another session. If a parent session tries to dispatch more subagents than its remaining quota allows, that dispatch fails directly with a limit-reached message instead of queuing; wait for running subagents to finish, or stop some with `stop` first and then create new ones. Raise it if you routinely fan out many subagents in parallel and your device can handle the load; lower it to keep things light. For everything else about subagents, see [Subagents](https://www.aivapp.cn/en/guide/subagent).

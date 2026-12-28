@@ -108,6 +108,7 @@
     const fileParams = (path, options) => {
       const params = { path: String(path) };
       if (options && options.contextKey != null) params.contextKey = String(options.contextKey);
+      if (options && options.channel != null) params.channel = String(options.channel);
       return params;
     };
     function closeOverlay(overlayId) {
@@ -237,6 +238,7 @@
       bash: (command, options) => {
         const params = { command: String(command) };
         if (options && options.timeout != null) params.timeout = Number(options.timeout);
+        if (options && options.channel != null) params.channel = String(options.channel);
         return call("bash", params);
       },
       // 插件显式选择共享终端标签：命令在后台运行，页面关闭也不会停止。
@@ -245,6 +247,7 @@
         run: (command, options) => {
           const params = { command: String(command) };
           if (options && options.title != null) params.title = String(options.title);
+          if (options && options.channel != null) params.channel = String(options.channel);
           return call("terminal.run", params);
         },
         poll: (tabId, offset) => call("terminal.poll", { tabId: String(tabId), offset: Number(offset) || 0 }),
@@ -285,7 +288,36 @@
           if (options && options.after != null) params.after = Number(options.after);
           return call("chat.listMessages", params);
         },
-        sendMessage: (sessionId, text) => call("chat.sendMessage", { sessionId: String(sessionId), text: String(text) }),
+        sendMessage: (sessionId, text, options) => {
+          const params = {
+            sessionId: String(sessionId),
+            text: String(text)
+          };
+          if (options && options.interject != null) params.interject = !!options.interject;
+          return call("chat.sendMessage", params);
+        },
+        listQueuedMessages: (sessionId) => call("chat.listQueuedMessages", { sessionId: String(sessionId) }),
+        cancelMessage: (sessionId, options) => {
+          const params = {
+            sessionId: String(sessionId)
+          };
+          if (options && options.messageId != null) params.messageId = String(options.messageId);
+          if (options && options.all != null) params.all = !!options.all;
+          return call("chat.cancelMessage", params);
+        },
+        editMessage: (sessionId, messageId, text) => call("chat.editMessage", {
+          sessionId: String(sessionId),
+          messageId: String(messageId),
+          text: String(text)
+        }),
+        sendFile: (sessionId, path, options) => {
+          const params = { sessionId: String(sessionId), path: String(path) };
+          if (options && options.name != null) params.name = String(options.name);
+          if (options && options.mimeType != null) params.mimeType = String(options.mimeType);
+          if (options && options.text != null) params.text = String(options.text);
+          if (options && options.channel != null) params.channel = String(options.channel);
+          return call("chat.sendFile", params);
+        },
         setDraft: (text, options) => {
           const params = { text: String(text) };
           if (options && options.sessionId != null) params.sessionId = String(options.sessionId);

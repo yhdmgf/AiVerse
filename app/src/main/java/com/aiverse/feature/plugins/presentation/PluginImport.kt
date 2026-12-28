@@ -32,6 +32,7 @@ import com.aiverse.core.theme.Spacing
 import com.aiverse.core.ui.AdaptiveModalBottomSheet
 import com.aiverse.feature.plugins.domain.PluginError
 import com.aiverse.feature.plugins.domain.PluginErrorCode
+import com.aiverse.feature.plugins.domain.PluginInstallOrigin
 import com.aiverse.feature.settings.presentation.component.SettingsGroup
 import com.aiverse.feature.settings.presentation.component.SettingsGroupHeader
 
@@ -51,7 +52,11 @@ internal fun PluginImportHost(viewModel: PluginsViewModel) {
     when (val current = state) {
         PluginImportState.Idle -> Unit
         PluginImportState.Reading -> ProgressDialog(R.string.plugins_reading)
-        is PluginImportState.Failed -> ImportFailedDialog(current.errors, onDismiss = viewModel::dismissImport)
+        is PluginImportState.Failed -> ImportFailedDialog(
+            errors = current.errors,
+            messageRes = current.messageRes,
+            onDismiss = viewModel::dismissImport
+        )
         is PluginImportState.Preview -> PluginPreviewSheet(
             state = current,
             onInstall = viewModel::confirmInstall,
@@ -72,22 +77,32 @@ private fun ProgressDialog(@StringRes titleRes: Int) {
 }
 
 @Composable
-private fun ImportFailedDialog(errors: List<PluginError>, onDismiss: () -> Unit) {
+private fun ImportFailedDialog(
+    errors: List<PluginError>,
+    @StringRes messageRes: Int?,
+    onDismiss: () -> Unit
+) {
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.plugins_import_failed_title)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                errors.take(MAX_LISTED_ERRORS).forEach { error ->
-                    Text(text = pluginErrorMessage(error), style = MaterialTheme.typography.bodyMedium)
-                }
-                val hidden = errors.size - MAX_LISTED_ERRORS
-                if (hidden > 0) {
-                    Text(
-                        text = stringResource(R.string.plugins_import_failed_more, hidden),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                if (errors.isNotEmpty()) {
+                    errors.take(MAX_LISTED_ERRORS).forEach { error ->
+                        Text(text = pluginErrorMessage(error), style = MaterialTheme.typography.bodyMedium)
+                    }
+                    val hidden = errors.size - MAX_LISTED_ERRORS
+                    if (hidden > 0) {
+                        Text(
+                            text = stringResource(R.string.plugins_import_failed_more, hidden),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                } else {
+                    messageRes?.let { res ->
+                        Text(text = stringResource(res), style = MaterialTheme.typography.bodyMedium)
+                    }
                 }
             }
         },
@@ -142,13 +157,22 @@ private fun PluginPreviewSheet(
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-            state.sourceLabel?.let { source ->
-                Text(
-                    text = if (state.officialSource) {
+            val sourceText = when (state.origin.kind) {
+                PluginInstallOrigin.KIND_REPOSITORY -> state.sourceLabel?.let {
+                    stringResource(R.string.plugins_install_source_repository, it)
+                }
+                PluginInstallOrigin.KIND_LINK -> stringResource(R.string.plugins_install_source_link)
+                else -> state.sourceLabel?.let { source ->
+                    if (state.officialSource) {
                         stringResource(R.string.plugins_install_source_official, source)
                     } else {
                         stringResource(R.string.plugins_install_source_community, source)
-                    },
+                    }
+                }
+            }
+            sourceText?.let { text ->
+                Text(
+                    text = text,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

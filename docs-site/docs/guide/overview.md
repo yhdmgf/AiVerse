@@ -34,18 +34,18 @@ description: "AiVerse 文档「功能总览」：本页作为使用手册的快�
 
 | 入口 | 说明 |
 | --- | --- |
-| 偏好设置 | 全局偏好：无效模型清理、启动时会话、回车发送、首字节与数据块间隔超时、重试次数、自动压缩阈值、sendFile 单文件上限（1.0.0 起）→ [文档](https://www.aivapp.cn/guide/general) |
-| 外观主题、背景图、语言 | 主题明暗、预设配色、动态取色、插件主题包（整套/分项切换）、聊天气泡样式、字号与界面缩放、界面密度、圆角、输入框快捷栏、自定义背景图、主题包导入导出、多语言 → [文档](https://www.aivapp.cn/guide/appearance) |
+| 偏好设置 | 全局偏好：无效模型清理、启动时会话、新会话默认模式、回车发送、首字节与数据块间隔超时、重试次数与退避延迟、自动压缩阈值、sendFile 单文件上限与批量原子校验（1.0.0 起）→ [文档](https://www.aivapp.cn/guide/general) |
+| 外观主题、背景图、语言 | 主题明暗、预设配色、动态取色、插件主题包（整套/分项切换）、聊天气泡样式、字号与界面缩放、界面字体、界面密度、圆角、代码显示、文件、输入框快捷栏、自定义背景图、主题包导入导出、多语言 → [文档](https://www.aivapp.cn/guide/appearance) |
 | 终端设置 | 终端配色、字体大小与光标样式 → [文档](https://www.aivapp.cn/guide/terminal) |
 
 ### AI 配置与扩展
 
 | 入口 | 说明 |
 | --- | --- |
-| AI 供应商 | 接入模型服务、管理模型列表、多 Key（1.0.0 起）与自定义名称 / 权重徽章（1.0.3 起）、思考强度 → [文档](https://www.aivapp.cn/guide/providers) |
+| AI 供应商 | 接入模型服务（OpenAI / Anthropic / Gemini 兼容、账号订阅型供应商）、管理模型列表、多 Key（1.0.0 起）与自定义名称 / 权重徽章（1.0.3 起）、思考强度、服务档位 → [文档](https://www.aivapp.cn/guide/providers) |
 | 免费供应商 | 无需付费 Key 即可使用的模型服务清单与接入方法 → [文档](https://www.aivapp.cn/guide/free-providers) |
 | 模型思考模式 | 各模型真实支持的思考档位、能否关闭思考、怎么判断是否生效 → [文档](https://www.aivapp.cn/advanced/reasoning-modes) |
-| 默认与专用模型 | 新会话默认模型，以及识图、生图、标题总结的专用模型 → [文档](https://www.aivapp.cn/guide/default-models) |
+| 默认与专用模型 | 新会话默认模型，以及识图、生图、子代理档位、标题总结、优化输入与上下文压缩的专用模型 → [文档](https://www.aivapp.cn/guide/default-models) |
 | MCP 服务器 | 接入外部工具，全局与项目两级配置 → [文档](https://www.aivapp.cn/guide/mcp) |
 | 技能 | 按需加载的专项能力扩展包 → [文档](https://www.aivapp.cn/guide/skills) |
 | 插件 | 安装第三方插件给 AI 扩展工具、技能、子代理、供应商与界面入口，含插件商店与应用内登录 → [文档](https://www.aivapp.cn/guide/scripts) |
@@ -72,7 +72,7 @@ description: "AiVerse 文档「功能总览」：本页作为使用手册的快�
 
 | 入口 | 说明 |
 | --- | --- |
-| 工具授权 | AI 调用工具的授权规则 → [文档](https://www.aivapp.cn/guide/permissions) |
+| 工具授权 | AI 调用工具的授权规则、安全防护（禁用安全拦截、一键允许所有工具）、技能文件写入白名单 → [文档](https://www.aivapp.cn/guide/permissions) |
 | 软件权限 | 安装未知应用、存储、电池优化、自启动、Shizuku、悬浮球、手机控制无障碍等系统权限 → [文档](https://www.aivapp.cn/guide/app-permissions) |
 | 后台运行 | 后台保活、屏幕常亮、AI 完成通知、实时通知、授权审批通知 → [文档](https://www.aivapp.cn/guide/background-run) |
 
@@ -83,14 +83,14 @@ description: "AiVerse 文档「功能总览」：本页作为使用手册的快�
 | Token 统计 | 用量、费用估算、调用明细 → [文档](https://www.aivapp.cn/guide/token-stats) |
 | 存储空间 | 按类别看聊天、容器、工作区等占用，并清理临时数据（1.0.0 起）→ [文档](https://www.aivapp.cn/guide/storage) |
 | 备份与还原 | 加密导出导入配置与工作区 → [文档](https://www.aivapp.cn/guide/backup) |
-| 日志 | 查看运行日志、崩溃报告 → [文档](https://www.aivapp.cn/guide/logs) |
+| 日志 | 应用日志、AI 请求日志、崩溃追踪；搜索过滤、分享单文件、打包全部诊断日志、按分类或全部清空 → [文档](https://www.aivapp.cn/guide/logs) |
 | 常见错误提示 | 重试气泡分类含义、常见 HTTP 错误码与排查 → [文档](https://www.aivapp.cn/guide/error-codes) |
 
 ### 帮助与关于
 
 | 入口 | 说明 |
 | --- | --- |
-| 关于 | 版本信息、检查更新与首次启动确认流程 → [文档](https://www.aivapp.cn/guide/about) |
+| 关于 | 版本信息、检查更新、首次启动向导与新手引导 → [文档](https://www.aivapp.cn/guide/about) |
 | 用户协议 | 使用规则、AI 与操作风险、第三方费用及开源权利 → [文档](https://www.aivapp.cn/terms) |
 | 隐私政策 | 数据保存、联网传输、日志、备份与删除 → [文档](https://www.aivapp.cn/privacy) |
 

@@ -1,5 +1,5 @@
 ---
-description: "AiVerse Docs — Quick Start: From installation to your first AI conversation."
+description: "AiVerse Docs — Quick Start: From system requirements and installation to permissions and model setup, this guide gets you to your first AI conversation and covers the basics."
 ---
 
 # Quick Start
@@ -43,58 +43,44 @@ AiVerse ships three kinds of builds for different purposes. Pick the one you nee
 Beta builds are published to [aiverse-beta Releases](https://github.com/yhdmgf/aiverse-beta/releases). If your commit has not been built on the schedule yet, wait for the next scheduled run (00:00 / 06:00 / 12:00 / 18:00 Beijing time).
 :::
 
-## 1. First Launch & Onboarding Guide
+## 1. Configure an AI Vendor
 
-Open AiVerse and you will land on the chat home with a fresh empty conversation. Grant storage permission on first use — otherwise the AI cannot access files on your phone.
-
-On first launch, AiVerse shows a 4/5-step setup wizard: terms, system permissions, appearance, an optional stable-build import for beta, and a Star page. After tapping "Get started", it asks whether to start the spotlight onboarding; choose "Start onboarding" to continue, or "Skip for now" and restart it later via "Settings → Re-run onboarding". The permission page only shows notifications and background at first; storage, app installs, overlay, and autostart are under "More permissions".
-
-## 2. Configure an AI Vendor
+::: tip Setup wizard and onboarding on first launch
+The first launch walks through a 4/5-page setup wizard: agreement, system permissions, appearance, an extra release-data import page on Beta, and a final page to star the project. After tapping "Get started", it asks whether to enter onboarding: choose "Start onboarding" for the spotlight walkthrough, or "Skip for now" and restart it later via "Settings → Re-run onboarding". The permissions page lists only notifications and background running at first; storage, app installs, overlay and auto-start are under "More permissions".
+:::
 
 AiVerse does not provide models itself; you need to connect a model service first.
 
 1. Tap the menu button at the top-left of the home page to open the sidebar, then tap "Settings" at the bottom.
-2. Go to "AI Config → AI Vendors" and tap the + at the top-right to create one.
-3. Fill in four fields:
+2. Go to "AI Config → AI Vendors" and tap the + at the top-right to create one; fill in four fields on the "Config" tab:
    - **Name**: an alias, e.g. "OpenAI Official".
    - **Upstream Format**: pick one of `OpenAI` / `Anthropic` / `Gemini`. Third-party relay services usually use `OpenAI`.
    - **API Key**: your key, like `sk-xxx`.
-   - **Base URL**: the API root. The official URL is pre-filled once you pick an upstream format; when using a third-party relay, clear the default and enter the relay's address. Note: **do not include `/v1` or anything after it**.
-
-The entry saves automatically — no manual save button.
-
-## 3. Add Models
-
-1. Tap the vendor you just created to open its edit page, then switch to the "Models" tab at the bottom.
-2. Two ways to add models:
-   - Tap "Fetch Models" to sync the available list from the server and check the ones you want.
+   - **Base URL**: the API root. **Leave it blank to use the official URL for the selected upstream format**; when using a third-party relay, enter the relay service's address.
+3. Switch to the "Models" tab at the bottom to add models:
+   - Tap "Fetch models" to sync the available list from the server, tap the "+" on the right of each row to add one by one, or tap "Add all" at the top-right to add them all at once.
    - Tap + at the top-right to type a model name manually (e.g. `gpt-4o`). Use this when a relay doesn't return the full model list.
-3. Optional: tap a model row to edit its metadata (context window, pricing, and capability toggles like image input and tool calls).
+   - Optional: tap a model row to edit its metadata (context window, pricing, and capability toggles like image input and tool calls).
 
-Models save automatically after being added.
+The entry saves automatically when you leave the edit page — there is no separate save button.
 
-## 4. Select a Model
+## 2. Select a Model
 
-Back on the chat home, tap the model button in the toolbar above the input box and pick the model you just added. The search box at the top filters models, and models are grouped by vendor.
+Back on the chat home, tap the model button in the toolbar below the input box and pick the model you just added. The search box at the top filters models; models are grouped by vendor and tapping a group title collapses or expands it.
 
-## 5. Prepare the Execution Environment
+## 3. Prepare the Execution Environment
 
-Go to "Settings → Runtime → Container & Images". Two choices:
+The built-in local container is used by default and needs no configuration. On first use, open the terminal from the home page: the app prepares the current execution environment automatically (extracting the system, installing base tools); wait for it to finish as prompted, and then the AI can run commands normally.
 
-- **Local container** (default): uses the built-in Alpine Linux, nothing to configure (see [Container & Images](https://www.aivapp.cn/en/guide/container)).
-- **Remote SSH**: use a remote server as the execution backend (see [Remote SSH Mode](https://www.aivapp.cn/en/guide/remote-ssh)).
+To use a remote server as the execution backend, see [Remote SSH Mode](https://www.aivapp.cn/en/guide/remote-ssh); for detailed container and image settings, see [Container & Images](https://www.aivapp.cn/en/guide/container).
 
-::: tip Open the terminal once first
-The first-time container preparation (extracting the system, installing base tools) only triggers when you enter the **terminal page**. So go to the terminal from the title bar once, complete the initialization menu when prompted, and only then can the AI execute commands reliably.
-:::
+## 4. Start a Conversation
 
-## 6. Start a Conversation
-
-Type in the input box and hit send. The mode button on the left of the input box switches between BUILD, PLAN, AUTO and EXPERT — see [Four Modes](https://www.aivapp.cn/en/guide/modes) for the differences.
+Type in the input box and hit send. The mode button on the left of the toolbar below the input box switches between BUILD, PLAN, AUTO and EXPERT — see [Four Modes](https://www.aivapp.cn/en/guide/modes) for the differences. To allow tool authorization automatically, switch to AUTO with the same mode button; for first-time use, confirm the current workspace and execution environment first.
 
 ## Useful Tips
 
-- The model selected in an empty conversation on the home page becomes the default for new conversations.
-- Image recognition, image generation and title summarization can each have a dedicated model (see [Default & Dedicated Models](https://www.aivapp.cn/en/guide/default-models)).
-- The AI records a snapshot before modifying code, so you can roll back safely with one tap (see [Checkpoints & Undo](https://www.aivapp.cn/en/guide/checkpoint)).
+- The model selected in an empty conversation on the home page is recorded as the default model for new conversations and reused automatically.
+- Image recognition, image generation and title summarization can each have a dedicated model; see [Default & Dedicated Models](https://www.aivapp.cn/en/guide/default-models).
+- The AI records a snapshot before modifying code, so you can roll back safely with one tap; see [Checkpoints & Undo](https://www.aivapp.cn/en/guide/checkpoint).
 - Before long-running tasks like compilation, enable background keep-alive in [Background Running](https://www.aivapp.cn/en/guide/background-run) to prevent the system from killing the process when switching away.

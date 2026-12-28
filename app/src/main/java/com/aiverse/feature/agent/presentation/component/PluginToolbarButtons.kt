@@ -1,7 +1,7 @@
 package com.aiverse.feature.agent.presentation.component
 
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Icon
+import com.aiverse.core.ui.AppIcon as Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable

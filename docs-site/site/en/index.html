@@ -49,7 +49,7 @@
         <div class="cta-row">
           <a class="btn btn-filled btn-lg btn-main" href="/en/download">
             <span class="bic"><span class="ic"><svg viewBox="0 0 24 24"><path d="M12 4v11"/><path d="m7.5 11 4.5 4.5 4.5-4.5"/><path d="M5 20h14"/></svg></span></span>
-            <span class="btx"><b>Download APK</b><small>Latest stable v1.0.6 · about 20 MB</small></span>
+            <span class="btx"><b>Download APK</b><small id="heroStableMeta">Loading version…</small></span>
           </a>
           <a class="btn btn-tonal btn-lg" href="/en/guide?k=guide">Quick Start<span class="ic"><svg viewBox="0 0 24 24"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg></span></a>
         </div>
@@ -75,8 +75,8 @@
             <p class="pr"><span class="caret"></span></p>
           </div>
           <div class="term-foot">
-            <div class="tf"><small>Latest stable</small><b>v1.0.6</b></div>
-            <div class="tf"><small>Latest preview</small><b>v1.0.7-rc2</b></div>
+            <div class="tf"><small>Latest stable</small><b id="heroStable">Loading version…</b></div>
+            <div class="tf"><small>Latest preview</small><b id="heroPreview">Loading version…</b></div>
           </div>
         </div>
       </div>
@@ -163,5 +163,46 @@
 </nav>
 
 <script src="/assets/app.js" defer></script>
+
+<script>
+(function () {
+  var EN = (document.documentElement.lang || '').indexOf('en') === 0;
+  document.addEventListener('DOMContentLoaded', function () {
+    if (!window.AivReleases) return;
+    window.AivReleases.fetch().then(function (list) {
+      var data = window.AivReleases.latest(list);
+      if (data.stable) {
+        var tag = data.stable.tag_name;
+        var arm = null;
+        (data.stable.assets || []).some(function (a) {
+          if (a && String(a.name || '').indexOf('AiVerse-arm64') === 0) { arm = a; return true; }
+          return false;
+        });
+        var mb = arm && arm.size ? Math.round(arm.size / 1048576) + ' MB' : '';
+        var meta = document.getElementById('heroStableMeta');
+        if (meta) meta.textContent = EN
+          ? 'Latest stable ' + tag + (mb ? ' · about ' + mb : '')
+          : '最新正式版 ' + tag + (mb ? ' · 约 ' + mb : '');
+        var stableEl = document.getElementById('heroStable');
+        if (stableEl) stableEl.textContent = tag;
+      } else {
+        var stableEl = document.getElementById('heroStable');
+        if (stableEl) stableEl.textContent = 'No stable';
+      }
+      var previewEl = document.getElementById('heroPreview');
+      if (previewEl) previewEl.textContent = data.preview
+        ? data.preview.tag_name
+        : 'No preview';
+    }).catch(function () {
+      var meta = document.getElementById('heroStableMeta');
+      if (meta) meta.textContent = 'Failed to load version';
+      ['heroStable', 'heroPreview'].forEach(function (id) {
+        var el = document.getElementById(id);
+        if (el) el.textContent = 'Load failed';
+      });
+    });
+  });
+})();
+</script>
 </body>
 </html>

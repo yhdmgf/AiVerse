@@ -1,6 +1,7 @@
 package com.aiverse.feature.settings.presentation.component
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -20,7 +21,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
+import com.aiverse.core.ui.AppIcon as Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -37,6 +38,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.unit.Dp
 import com.aiverse.core.ui.ChevronRotationStyle
 import com.aiverse.core.ui.ExpandableChevronIcon
+import com.aiverse.core.ui.pressScale
+import com.aiverse.core.ui.rememberPressInteraction
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.luminance
@@ -300,9 +303,20 @@ internal fun SettingsRow(
     leading: (@Composable () -> Unit)? = null
 ) {
     val t = LocalUIDensityTokens.current
+    val interaction = rememberPressInteraction()
     val baseModifier = modifier
         .fillMaxWidth()
-        .let { if (onClick != null && enabled) it.clickable { onClick() } else it }
+        .let {
+            if (onClick != null && enabled) {
+                it.pressScale(interaction)
+                    .clickable(
+                        interactionSource = interaction,
+                        indication = LocalIndication.current
+                    ) { onClick() }
+            } else {
+                it
+            }
+        }
         .padding(horizontal = t.lg, vertical = t.scale(11))
     Row(
         modifier = baseModifier.alpha(if (enabled) 1f else 0.5f),

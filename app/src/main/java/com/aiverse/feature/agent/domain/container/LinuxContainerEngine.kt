@@ -120,9 +120,11 @@ class LinuxContainerEngine @Inject constructor(
 
     init {
         CoroutineScope(Dispatchers.IO).launch {
-            containerSettingsRepository.activeProfileIdFlow.collect { id ->
-                currentProfile = resolveProfile(id)
-            }
+            runCatching {
+                containerSettingsRepository.activeProfileIdFlow.collect { id ->
+                    currentProfile = resolveProfile(id)
+                }
+            }.onFailure { FileLogger.w(TAG, "收集 profile 变化失败", it) }
         }
     }
 
@@ -180,7 +182,7 @@ class LinuxContainerEngine @Inject constructor(
          * 标记文件由脚本自身写入（内容为下方版本号，或自定义镜像用户选择手动安装时的跳过标记
          * provision-script-skipped），App 端仅读它判断是否完成。
          */
-        private const val PROVISION_VERSION = "provision-script-v11"
+        private const val PROVISION_VERSION = "provision-script-v12"
     }
 
     /** 标记基础包已按 [PROVISION_VERSION] 配置完成（内容为版本号，或用户手动安装的跳过标记），按当前 profile 的 rootfs 目录存放（内置/自定义各自独立）。 */
@@ -768,6 +770,8 @@ class LinuxContainerEngine @Inject constructor(
         val aiverseDir = containerInstaller.aiverseDir.apply { mkdirs() }
         argv.add("-b")
         argv.add("${aiverseDir.absolutePath}:/root/.aiverse")
+        // 本地所有工作区根绑定到固定路径，保证 git worktree 的绝对 gitdir 在各工作区视角下都有效。
+        if (projectPath != null) appendProjectsMount(argv)
 
         // profile 的额外绑定与参数：内置与导入容器默认也在此注入（见 ContainerProfile.DEFAULT_PROOT_ARGS），
         // 与用户手动添加同一条路径，保证参数落在 argv 末尾。
@@ -778,6 +782,13 @@ class LinuxContainerEngine @Inject constructor(
         argv.addAll(profile.extraArgs)
 
         return argv
+    }
+
+    /** 把宿主工作区根目录绑定到容器内固定路径 [WorkspacePathMapper.PROJECTS_ROOT]。 */
+    private fun appendProjectsMount(argv: MutableList<String>) {
+        val projectsDir = containerInstaller.projectsDir.apply { mkdirs() }
+        argv.add("-b")
+        argv.add("${projectsDir.absolutePath}:${com.aiverse.feature.workspace.domain.WorkspacePathMapper.PROJECTS_ROOT}")
     }
 
     /** 容器内进程的标准环境变量（proot loader / 动态库 / PATH / HOME 等）。 */

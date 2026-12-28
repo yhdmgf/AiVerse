@@ -28,7 +28,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
+import com.aiverse.core.ui.AppIcon as Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -67,6 +67,7 @@ import com.aiverse.feature.plugins.domain.PluginUiSlots
 import com.aiverse.feature.plugins.domain.newmodel.PluginPage
 import com.aiverse.feature.plugins.presentation.PluginPageHost
 import com.aiverse.feature.plugins.presentation.PluginRuntimeStatusAction
+import com.aiverse.feature.plugins.presentation.PluginSettingsPage
 import com.aiverse.feature.plugins.presentation.PluginSettingsSection
 import com.aiverse.feature.plugins.presentation.PluginsViewModel
 import com.aiverse.feature.plugins.presentation.currentLanguageTag
@@ -282,6 +283,7 @@ import com.aiverse.feature.settings.presentation.setRetryMaxDelayMs
 import com.aiverse.feature.settings.presentation.setScreenOnEnabled
 import com.aiverse.feature.settings.presentation.setSendFileMaxSizeMb
 import com.aiverse.feature.settings.presentation.setSettingsBackgroundEnabled
+import com.aiverse.feature.settings.presentation.setGlobalDisplayEnabled
 import com.aiverse.feature.settings.presentation.setSettingsBackgroundImage
 import com.aiverse.feature.settings.presentation.setShowHiddenFiles
 import com.aiverse.feature.settings.presentation.setShowMessageJumper
@@ -307,6 +309,7 @@ import com.aiverse.feature.settings.presentation.setUiFontPath
 import com.aiverse.feature.settings.presentation.setUiFontScale
 import com.aiverse.feature.settings.presentation.setUpdateCheckChannel
 import com.aiverse.feature.settings.presentation.setUpdateCheckEnabled
+import com.aiverse.feature.settings.presentation.setUpdateCheckUseMirror
 import com.aiverse.feature.settings.presentation.setUserBubbleStyle
 import com.aiverse.feature.settings.presentation.setVisionModel
 import com.aiverse.feature.settings.presentation.setWelcomeEntryEnabled
@@ -405,6 +408,7 @@ fun SettingsScreen(
     val backgroundPortraitHeight by viewModel.backgroundPortraitHeight.collectAsStateWithLifecycle()
     val settingsBackgroundImagePath by viewModel.settingsBackgroundImagePath.collectAsStateWithLifecycle()
     val settingsBackgroundEnabled by viewModel.settingsBackgroundEnabled.collectAsStateWithLifecycle()
+    val globalDisplayEnabled by viewModel.globalDisplayEnabled.collectAsStateWithLifecycle()
     // 背景预览要与聊天页一致，需知道当前是否暗色主题（决定额外压暗那一层）。
     val darkTheme = when (themeMode) {
         AppThemeMode.AUTO -> isSystemInDarkTheme()
@@ -445,6 +449,7 @@ fun SettingsScreen(
     val tokenStats by viewModel.tokenStats.collectAsStateWithLifecycle()
     val updateCheckEnabled by viewModel.updateCheckEnabled.collectAsStateWithLifecycle()
     val updateCheckChannel by viewModel.updateCheckChannel.collectAsStateWithLifecycle()
+    val updateCheckUseMirror by viewModel.updateCheckUseMirror.collectAsStateWithLifecycle()
     val containerAnnouncementText by viewModel.containerAnnouncementText.collectAsStateWithLifecycle()
     val containerAnnouncementOutdated by viewModel.containerAnnouncementOutdated.collectAsStateWithLifecycle()
     val promptsAnnouncementText by viewModel.promptsAnnouncementText.collectAsStateWithLifecycle()
@@ -462,10 +467,8 @@ fun SettingsScreen(
     val proxyTestState by viewModel.proxyTestState.collectAsStateWithLifecycle()
     var showTerminalSettingsSheet by remember { mutableStateOf(false) }
 
-    // 插件分区顶栏「＋」导入与「⚙」设置按钮：触发逻辑由 PluginSettingsSection 上报（zipLauncher/设置弹层
-    // 保留在组件内，不提升），SettingsScreen 顶栏只负责触发。
+    // 插件分区顶栏「＋」导入：触发逻辑由 PluginSettingsSection 上报（zipLauncher 保留在组件内）。
     var pluginImportTrigger by remember { mutableStateOf<(() -> Unit)?>(null) }
-    var pluginSettingsTrigger by remember { mutableStateOf<(() -> Unit)?>(null) }
 
     val context = LocalContext.current
 
@@ -541,6 +544,7 @@ fun SettingsScreen(
         if (fromChat && directEntry) initialSection.toInitialSettingsSection() else null
     }
     var logReturnSection by remember { mutableStateOf(SettingsSection.Menu) }
+    var pluginSettingsReturnSection by remember { mutableStateOf(SettingsSection.Plugins) }
     var pluginDetailReturnId by rememberSaveable { mutableStateOf<String?>(null) }
     var phoneControlGrantReturn by remember { mutableStateOf(SettingsSection.PhoneControl) }
     // 插件入口页：设置页里打开的插件 HTML 页面（contributes.uiEntries 的 page 贡献）。
@@ -751,8 +755,10 @@ fun SettingsScreen(
         SettingsSection.SubAgentEditor -> subAgentEditorReturn
         SettingsSection.ContainerDownloads -> SettingsSection.Container
         SettingsSection.PluginRepo -> SettingsSection.Plugins
+        SettingsSection.PluginSettings -> pluginSettingsReturnSection
         SettingsSection.SearchProviderDetail -> SettingsSection.SearchProvider
         SettingsSection.PhoneControl -> if (expanded) null else SettingsSection.Menu
+        SettingsSection.AppearanceThemePacks -> SettingsSection.Appearance
         SettingsSection.AppearanceDensity -> SettingsSection.Appearance
         SettingsSection.AppearanceFont -> SettingsSection.Appearance
         SettingsSection.PhoneControlAccessibilityGrant -> phoneControlGrantReturn
@@ -871,8 +877,8 @@ fun SettingsScreen(
         )
     }
 
-    // 设置页背景：开关打开才铺（老用户默认关，观感不变）；没设专用图就沿用聊天页那张。
-    val settingsBackdropPath = if (settingsBackgroundEnabled) {
+    // 设置页背景：仅在全局显示关闭时由「在设置页也显示背景」在设置页内部铺图。
+    val settingsBackdropPath = if (!globalDisplayEnabled && settingsBackgroundEnabled) {
         settingsBackgroundImagePath ?: backgroundImagePath
     } else {
         null
@@ -1517,7 +1523,10 @@ fun SettingsScreen(
                                     modifier = Modifier.size(22.dp)
                                 )
                             }
-                            IconButton(onClick = { pluginSettingsTrigger?.invoke() }) {
+                            IconButton(onClick = {
+                                pluginSettingsReturnSection = current
+                                section = SettingsSection.PluginSettings
+                            }) {
                                 Icon(
                                     FeatherIcons.Settings,
                                     contentDescription = stringResource(R.string.plugins_settings_title),
@@ -1787,19 +1796,8 @@ fun SettingsScreen(
                     codeAutoFoldEnabled = codeAutoFoldEnabled,
                     codeShowLineNumber = codeShowLineNumber,
                     cornerStyleIndex = cornerStyleIndex,
-                    themes = availableThemePacks,
-                    themesLoaded = themePacksLoaded,
-                    appearanceConfiguration = appearanceConfiguration,
-                    terminalTheme = terminalSettings.theme,
-                    pluginNames = themePluginNames,
-                    themePackBusy = themePackBusy,
-                    onSelectTheme = { theme, slots -> viewModel.applyThemePack(theme, slots) },
-                    onSelectAppPreset = { viewModel.setThemePreset(it) },
-                    onUseDynamicColor = { viewModel.setDynamicColorEnabled(true) },
-                    onUseBuiltInIcons = { viewModel.useBuiltInIcons() },
-                    onSelectTerminalPreset = { viewModel.selectTerminalAppearance(it) },
-                    onUseBuiltInEditorTheme = { viewModel.useBuiltInEditorTheme() },
-                    onSelectBackground = { viewModel.selectAppearanceBackground(it) },
+                    activePackCount = appearanceConfiguration.selection.packs.values.map { it.key }.toSet().size,
+                    onOpenThemePacks = { section = SettingsSection.AppearanceThemePacks },
                     onSetFileNameDisplay = { viewModel.setFileNameDisplay(it) },
                     onSetShowHiddenFiles = { viewModel.setShowHiddenFiles(it) },
                     onSetFileIndentDensity = { viewModel.setFileIndentDensity(it) },
@@ -1833,6 +1831,21 @@ fun SettingsScreen(
                     },
                     inputBarPrefs = inputBarPrefs,
                     onInputBarPrefsChange = { viewModel.updateInputBarPrefs(it) }
+                )
+                SettingsSection.AppearanceThemePacks -> ThemePacksSettingsSection(
+                    themes = availableThemePacks,
+                    loaded = themePacksLoaded,
+                    appearance = appearanceConfiguration,
+                    terminalTheme = terminalSettings.theme,
+                    pluginNames = themePluginNames,
+                    busy = themePackBusy,
+                    onSelectTheme = { theme, slots -> viewModel.applyThemePack(theme, slots) },
+                    onSelectAppPreset = { viewModel.setThemePreset(it) },
+                    onUseDynamicColor = { viewModel.setDynamicColorEnabled(true) },
+                    onUseBuiltInIcons = { viewModel.useBuiltInIcons() },
+                    onSelectTerminalPreset = { viewModel.selectTerminalAppearance(it) },
+                    onUseBuiltInEditorTheme = { viewModel.useBuiltInEditorTheme() },
+                    onSelectBackground = { viewModel.selectAppearanceBackground(it) }
                 )
                 SettingsSection.AppearanceDensity -> DensitySettingsSection(
                     uiDensity = uiDensity,
@@ -2269,7 +2282,6 @@ fun SettingsScreen(
                 SettingsSection.Plugins -> PluginSettingsSection(
                     initialTab = if (initialPluginTab == "installed") 0 else null,
                     onImport = { pluginImportTrigger = it },
-                    onOpenSettings = { pluginSettingsTrigger = it },
                     onDetailVisibilityChanged = { pluginDetailOpen = it },
                     initialDetailPluginId = pluginDetailReturnId,
                     onDetailPluginChanged = { pluginDetailReturnId = it },
@@ -2281,8 +2293,10 @@ fun SettingsScreen(
                 )
                 SettingsSection.PluginRepo -> PluginSettingsSection(
                     onImport = { pluginImportTrigger = it },
-                    onOpenSettings = { pluginSettingsTrigger = it },
                     onDetailVisibilityChanged = { pluginDetailOpen = it }
+                )
+                SettingsSection.PluginSettings -> PluginSettingsPage(
+                    viewModel = pluginsViewModel
                 )
                 SettingsSection.SearchProvider -> {
                     val searchVm: com.aiverse.feature.search.presentation.SearchProviderViewModel =
@@ -2319,10 +2333,12 @@ fun SettingsScreen(
                     AboutSection(
                         updateCheckEnabled = updateCheckEnabled,
                         updateCheckChannel = updateCheckChannel,
+                        updateCheckUseMirror = updateCheckUseMirror,
                         onToggleUpdateCheck = { viewModel.setUpdateCheckEnabled(it) },
                         onSelectChannel = { viewModel.setUpdateCheckChannel(it) },
+                        onSelectMirror = { viewModel.setUpdateCheckUseMirror(it) },
                         onCheckUpdate = { viewModel.checkUpdate(manual = true) },
-                        isTestPackage = viewModel.isTestPackage,
+                        updateCheckSupported = viewModel.updateCheckSupported,
                         contributorWallService = aboutViewModel.contributorWallService
                     )
                 }
@@ -2514,6 +2530,9 @@ fun SettingsScreen(
             settingsImagePath = settingsBackgroundImagePath,
             settingsEnabled = settingsBackgroundEnabled,
             onToggleSettingsEnabled = { viewModel.setSettingsBackgroundEnabled(it) },
+            globalDisplayEnabled = globalDisplayEnabled,
+            globalDisplayAvailable = appearanceConfiguration.backgroundPath != null,
+            onToggleGlobalDisplay = { viewModel.setGlobalDisplayEnabled(it) },
             onPickSettingsImage = { viewModel.setSettingsBackgroundImage(it) },
             onRemoveSettingsImage = { viewModel.clearSettingsBackgroundImage() },
             onDismiss = { showBackgroundSheet = false }

@@ -8,7 +8,10 @@ description: "AiVerse Docs — Backup and Restore: At the top of the page, check
 
 ## Export
 
-At the top of the page, check the scope to export: AI providers, connections & sync (including Git credentials), chat history, MCP servers, authorization rules, app settings, memory, message favorites, skills, script plugins, and workspace files (**last**). The checked state is remembered and reused the next time you come in.
+At the top of the page, check the scope to export, in order: AI providers, connections & sync, chat history, MCP servers, authorization rules, app settings, roles, custom prompts, custom icons and chat background images, memory, message favorites, skills, plugins, Git credentials, plugin custom data entries, and **workspace files** (last). The checked state is remembered and reused the next time you come in.
+
+-   **Git credentials** are off by default and count as sensitive data; tick them only when you need to migrate Git sign-ins.
+-   Plugins that have been granted backup permission and declare backup data in their manifest appear as separate entries after **Git credentials**; entries for plugins without permission are grayed out and prompt you to grant backup permission in the plugin first.
 
 Among these, **workspace files are off by default** and sit at the **very last position** of the export scope list, needing to be turned on manually when needed. It packs all internal workspace files of local mode, including the `.git` directory, so the repository history and unpushed commits can be fully restored. External workspaces added via "Add external workspace" are original directories on your device and won't be packed. The exclusion rules are each workspace's own `.gitignore` plus the sync feature's default ignore list (`node_modules`, `build`, `dist`, etc.), and symbolic links aren't backed up.
 
@@ -41,7 +44,7 @@ Restoring workspaces overwrites directly
 
 The checked workspaces overwrite the files in the local workspace of the same name, and this cannot be undone. When there's no local workspace of the same name, one is created automatically and then written to, so you won't lose data after switching devices or reinstalling. Remote-mode workspaces (where files live on a server) don't participate in the restore.
 
-After import completes, a summary list of the restored data is shown: how many providers, Git credentials, remote connections, remote mounts, chat sessions, chat messages, todos, MCP servers, global authorization rules, memory, message favorites, skills, script plugins, and workspace files were restored.
+After import completes, a summary list of the restored data is shown: how many providers, Git credentials, remote connections, remote mounts, chat sessions, chat messages, todos, MCP servers, global authorization rules, workspace files, memory, message favorites, skills, plugins, roles, custom prompts, custom icons and backgrounds, custom dashboard scripts, local settings files, and so on were restored; corrupt data that failed to parse is reported separately as skipped.
 
 Chat sessions are placed back according to the workspace they belonged to at backup time: if a local workspace of the same name exists, they're restored into it directly; if not, an empty workspace is created automatically and the sessions are attached to it (consistent with the "Restore workspaces" auto-create logic), so after switching devices or reinstalling, each workspace's sessions won't get lumped into one place.
 
@@ -54,8 +57,8 @@ Besides exporting as a local file, you can upload backups directly to the cloud 
 
 Each target can "Test connection" to verify the configuration. Once configured:
 
--   **Upload to cloud**: exports the currently checked backup and uploads it to the selected target; you can set a passphrase to encrypt it, or leave it empty to upload in plaintext.
--   **Restore from cloud**: lists the backups on the selected target (in reverse chronological order); pick one to download and restore, with the same flow as importing from a local file (including passphrase verification and workspace selection).
+-   **Upload to cloud**: exports the currently checked backup and uploads it to the selected target; a **passphrase is required** — upload cannot start without one. Backups are always encrypted with AES-GCM; plaintext upload is not offered.
+-   **Restore from cloud**: lists the backups on the selected target (in reverse chronological order); pick one to download and restore, with the same flow as importing from a local file (including passphrase verification and workspace selection). Unneeded cloud backups can also be deleted from the list after confirmation.
 
 Every target card has "Upload" and "Restore" buttons at the bottom; tap a card to edit, and swipe left to delete.
 

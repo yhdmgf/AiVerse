@@ -125,5 +125,7 @@ data class ChatSession(
     /** 会话绑定的 Agent 工作流 ID；null 表示使用内置工作流。 */
     val workflowId: String? = null,
     /** 会话绑定的工作流持久化状态；null 表示无状态。 */
-    val workflowState: String? = null
+    val workflowState: String? = null,
+    /** 会话选中的插件自定义模式键 `<插件ID>:<局部ID>`；null 表示使用内置 [mode]。 */
+    val customModeId: String? = null
 )

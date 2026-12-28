@@ -54,6 +54,7 @@ description: "AiVerse Docs — Manifest Fields & Contribution Types: complete pl
 - `id` regex: `^[\p{L}][\p{L}\p{N}_-]{0,31}\.[\p{L}][\p{L}\p{N}_-]{0,31}$`, each segment ≤ 32 characters, Unicode letters allowed;
 - `publisher` regex: `^[a-z][a-z0-9-]{0,31}$`, lowercase ASCII only, and must equal the first segment of `id`;
 - Consequently the first segment of `id` is still restricted by `publisher` to lowercase ASCII such as `yhdmgf`; the second segment (plugin name) may use Chinese;
+- Manifest `id` must not start with `dev-` (the host reserves that prefix for development plugins).
 - `id` is also the install directory name. On the store side the first segment must be the author name; `aiverse.*` is reserved for official plugins.
 
 ### Localized text
@@ -75,7 +76,7 @@ Lookup order: full tag (`zh-CN`) → language part (`zh`) → `default` → `en`
 ### version and engines.pluginApi
 
 - `version` must be `major.minor.patch`, optionally with `-prerelease` and `+build` (the latter is dropped when parsed); no leading zeros.
-- `pluginApi` is one or more whitespace-separated comparators; all must match: `^1.1.0`, `~1.1.0`, `>=1.1.0`, `>1.1.0`, `<=2.0.0`, `<2.0.0`, `=1.1.0`, or a bare `1.1.0` (exact). `1.x`, `*`, `||` and hyphen ranges are not supported. The host's plugin API is `1.1.0`; a range that does not include it is rejected with `API_INCOMPATIBLE`. Plugins using `contributes.executionBackends`, `contributes.workflows`, `contributes.languages`, `contributes.completions`, `contributes.languageServers`, `contributes.dashboards`, or `uiEntries[].when` should require `^1.1.0`.
+- `pluginApi` is one or more whitespace-separated comparators; all must match: `^1.1.0`, `~1.1.0`, `>=1.1.0`, `>1.1.0`, `<=2.0.0`, `<2.0.0`, `=1.1.0`, or a bare `1.1.0` (exact). `1.x`, `*`, `||` and hyphen ranges are not supported. The host's plugin API is `1.1.0`; a range that does not include it is rejected with `API_INCOMPATIBLE`. Plugins using `contributes.executionBackends`, `contributes.workflows`, `contributes.modes`, `contributes.languages`, `contributes.completions`, `contributes.languageServers`, `contributes.dashboards`, or `uiEntries[].when` should require `^1.1.0`.
 
 ### Icon
 
@@ -107,7 +108,7 @@ Only these 5 keys are allowed inside `runtime`. `runtime` is mandatory when: `co
 
 ## Contribution types
 
-`contributes` is an object whose allowed keys are **exactly these 24**; any other key is rejected with `UNSUPPORTED_CONTRIBUTION`. Writing `contributes` with all items empty is also invalid.
+`contributes` is an object whose allowed keys are **exactly these 25**; any other key is rejected with `UNSUPPORTED_CONTRIBUTION`. Writing `contributes` with all items empty is also invalid.
 
 | Key | Shape | Purpose | Needs runtime |
 | --- | --- | --- | --- |
@@ -115,6 +116,7 @@ Only these 5 keys are allowed inside `runtime`. `runtime` is mandatory when: `co
 | `skills` | array ≤ 64 | Skill Markdown | no |
 | `agents` | array ≤ 64 | Sub-agent definitions | no |
 | `workspaceTools` | array ≤ 64 | Page entries in the project tools drawer | no |
+| `modes` | array ≤ 16 | Plugin working modes shown below the built-in modes in the chat mode menu (separated by a divider) | no |
 | `uiEntries` | array ≤ 64 | Entries mounted into 14 host slots | only entries with a `handler` |
 | `dashboards` | array ≤ 2 | Custom panels above the chat input | yes |
 | `hooks` | array ≤ 64 | Lifecycle hooks | yes |
@@ -137,6 +139,47 @@ Only these 5 keys are allowed inside `runtime`. `runtime` is mandatory when: `co
 | `configPage` | string | Config page inside the plugin detail | no |
 
 Every `id` inside an array is a local ID: regex `^[A-Za-z][A-Za-z0-9_-]{0,63}$`, unique within its array (`DUPLICATE_ID`).
+
+### modes
+
+Each item declares a plugin-defined working mode. A mode adds no new permission semantics: at runtime permissions are still evaluated with the built-in mode mapped from `baseMode`; the plugin only defines the name, icon, prompt and tool filter. Like `configPage`, `modes` needs no `runtime`.
+
+```json
+{
+  "contributes": {
+    "modes": [
+      {
+        "id": "review",
+        "name": { "default": "Code Review", "zh-CN": "代码审查" },
+        "description": { "default": "Read-only review.", "zh-CN": "只读审查。" },
+        "icon": "shield",
+        "baseMode": "plan",
+        "prompt": "content/review.md",
+        "toolsAllow": ["readFile", "list", "search"],
+        "toolsDeny": ["writeFile", "Bash"]
+      }
+    ]
+  }
+}
+```
+
+| Field | Required | Notes |
+| --- | --- | --- |
+| `id` | yes | Local ID, unique within the plugin; the session key is `<pluginId>:<localId>` |
+| `name` | yes | Localized text, ≤ 80 characters |
+| `description` | no | Localized text, ≤ 600 characters, empty by default |
+| `icon` | no | Built-in icon short name matching `^[a-z][a-z0-9-]{0,31}$`, default `sliders` |
+| `baseMode` | no | `build`, `plan` or `expert`, default `build`; `auto` is rejected with `FIELD_INVALID` |
+| `prompt` | no | In-package `.md` relative path; the file must exist and not be blank. The body is injected into the system prompt after the role identity |
+| `toolsAllow` | no | Tool allowlist, array ≤ 64; empty (default) means no allowlist restriction. Each item matches `^[A-Za-z][A-Za-z0-9_.-]{0,63}$` |
+| `toolsDeny` | no | Tool denylist, array ≤ 64; when a tool is in both lists, deny wins |
+
+Runtime behavior:
+
+- Once the plugin is enabled, its modes appear below the built-in modes in the chat input mode menu (separated by a divider). Selecting one stores the custom mode key on the session and permissions follow `baseMode`.
+- The effective tools are: the available tool set filtered by a non-empty `toolsAllow`, then `toolsDeny` removed. Custom modes always remove `planMode` so the session mode and custom mode cannot drift apart.
+- Disabling or uninstalling the plugin removes its modes immediately; if a session's stored key no longer resolves, the session falls back to its saved base permission mode.
+- A plugin config page can override manifest defaults by writing `data://modes.json` through the existing page bridge `aicode.fs.write`. The override file is `{ "modes": [ ... ] }`; when valid, the whole list replaces the manifest declaration. Up to 16 entries and at most 256 KiB. In override entries, `baseMode` is required (`build` / `plan` / `expert`; a missing or invalid value skips that entry) and `name` is required (string ≤ 200, localized values ≤ 600, unlike the manifest's ≤ 80 limit); `prompt` holds the prompt text inline (strings over 128 KiB characters become an empty string); other fields follow the table above. A missing, unparseable, oversized, or over-16-entry file falls back to manifest defaults, and invalid entries are skipped. The host re-reads the file when opening the mode menu or before sending a message, so saved changes take effect on the next turn.
 
 ### dashboards
 
@@ -209,11 +252,14 @@ A theme JSON is capped at 128 KiB and rejects unknown fields. `schemaVersion` mu
 | --- | --- |
 | `app` | Must provide both `light` and `dark`. Each seed has 10 color fields: `primary`, `secondary`, `tertiary`, `background`, `surface`, `surfaceVariant`, `onSurface`, `onSurfaceVariant`, `outline`, `outlineVariant`. `background` must match the mode (relative luminance at least 0.5 for light, below 0.5 for dark). |
 | `icons` | Up to 256 entries. Keys are dot-separated ASCII identifiers such as `chat.menu`; each segment starts with a lowercase letter followed by ASCII letters or digits, up to 80 characters. Each entry contains at least one of `file`, `lightColor` or `darkColor`. Only icons wired into the host are overridden; unknown keys are not shown. |
+| `glyphs` | Up to 256 entries. Keys are Feather graphic names such as `search` or `trash-2` (case, underscore, space and hyphen insensitive; normalized to lowercase kebab-case, e.g. `Trash2` → `trash-2`) or the `*` fallback; after normalization they must be a built-in Feather icon name and at most 80 characters. Each entry contains at least one of `file`, `lightColor` or `darkColor`. One graphic entry is shared by every use of that graphic across the app; unknown names fail import validation. |
 | `iconColors` | Use `light` and `dark` to supply icon role colors. Roles are `normal`, `muted` and `selected`; declare as needed, but at least one color must be present. |
 | `terminal` | Provides `background`, `foreground`, `cursor` and `ansi`. `ansi` must contain 16 colors: the first 8 standard and the last 8 bright variants. |
 | `editor` | Provide at least one of `light` / `dark`. Each provides `background`, `foreground`, `comment`, `string`, `keyword`, `number`, `function`, `type`, `variable`, `constant`, `operator`, and optional `selection`. Light backgrounds need relative luminance at least 0.5 and dark below 0.5; a missing side falls back to the built-in editor preset. |
 | `background` | `file` points to a background image in the package; `opacity` is optional, defaults to `0.15`, and ranges from `0` to `0.2`. |
 
-Image `file` paths are also relative to the ZIP root, not the theme JSON's directory. Icons accept static PNG / WebP with transparency, up to 256 KiB and 256 px per edge; backgrounds accept static PNG / JPEG / WebP, up to 4 MiB, 8192 px per edge and 24 million total pixels. No extra thumbnail is required — the host generates it. Themes never load external URLs or run scripts or pages.
+Entries in `icons` and `glyphs` with only `file` keep the image's original colors; `lightColor` / `darkColor` tint the icon for the current light or dark mode, and a bitmap keeps its original colors when the current mode has no color configured. Icons resolve in the order `icons` slot key → `glyphs` graphic name → `glyphs["*"]` fallback → `iconColors` role color when called with a slot key → built-in icon; `iconColors` never tints theme bitmaps.
+
+Image `file` paths are also relative to the ZIP root, not the theme JSON's directory. Icons and `glyphs` graphics accept static PNG / WebP with transparency, up to 256 KiB and 256 px per edge; backgrounds accept static PNG / JPEG / WebP, up to 4 MiB, 8192 px per edge and 24 million total pixels. No extra thumbnail is required — the host generates it. Themes never load external URLs or run scripts or pages.
 
 Theme packs need no runtime SDK. TypeScript projects can import `ThemePluginManifest` and `ThemePackSpec` from `@jieapi/plugin-sdk` for type checking. Package and import one as a [pure-resource theme pack](/en/advanced/plugin/packaging#pure-resource-theme-pack); after enabling it, choose the whole theme or per-slot sources in Appearance settings.

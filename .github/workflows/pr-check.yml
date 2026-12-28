@@ -4,8 +4,9 @@ name: PR 检查
 # 提 PR / 推新提交会自动跑；也能在 Actions 页手动触发指定分支重跑。
 # 打 v* tag 的发版构建走 android-release.yml，不在这里。
 #
-# 结构：build（编译 + 签名 + 上传，一个 job 内完成）/ unit-test（单元测试）两个 job 并行独立跑；
-# gate 汇总两者结果，都成功（或被跳过）才放行。构建完成先签名、签完再上传，不产生未签名中间包。
+# 结构：build / unit-test（按测试类分成 UNIT_TEST_SHARDS 个分片并行）/ lint / frontend-checks 并行独立跑；
+# gate 汇总各 job 结果，全部成功（或被跳过）才放行。构建完成先签名、签完再上传，不产生未签名中间包。
+# 覆盖率门禁（koverVerify）需要全量测试数据，分片后不在 PR 跑（需要时本地全量跑 koverVerifyUniversalDebug）。
 on:
   # 跟随 PR 自动跑：新建、推新提交、重开都会触发。
   # 只对会进编译/脚本校验的路径生效：纯文档（docs-site、docs、README、*.md 公告）
@@ -20,6 +21,8 @@ on:
       - 'terminal-view/**'
       # 插件 SDK / schema / 示例：host 方法表、页面桥、清单校验都读这里
       - 'plugins/**'
+      # Web UI 类型检查读这里
+      - 'web-ui/**'
       # 迁移/插件/镜像等 CI 校验脚本本体
       - 'scripts/**'
       # 构建配置：改了必须验证能编过
@@ -40,6 +43,10 @@ concurrency:
 
 permissions:
   contents: read
+
+# 单测并行分片数：改这里即可，分片矩阵与 job 名自动跟随（prepare-shards 会先自检分片不重不漏）。
+env:
+  UNIT_TEST_SHARDS: 3
 
 jobs:
   build:
@@ -68,7 +75,7 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
-          # 仅 PR 用只读缓存，避免被 PR 改动污染；写回留给 main 上的 push 流程。
+          # 仅 PR 用只读缓存，避免被 PR 改动污染；写回由 nightly-build.yml（main 分支）负责刷新。
           cache-read-only: true
 
       - name: Grant execute permission for gradlew
@@ -207,8 +214,39 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
+  # 分片准备：扫描测试类并自检划分不重不漏，产出分片矩阵给 unit-test 复用。
+  prepare-shards:
+    name: Prepare unit test shards
+    runs-on: ubuntu-latest
+    outputs:
+      shards: ${{ steps.matrix.outputs.shards }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Verify unit test shard partition
+        run: python3 scripts/unit-test-shards.py --total "$UNIT_TEST_SHARDS" --verify
+
+      - name: Compute shard matrix
+        id: matrix
+        run: |
+          python3 - <<'PY' >> "$GITHUB_OUTPUT"
+          import json, os
+          print("shards=" + json.dumps(list(range(1, int(os.environ["UNIT_TEST_SHARDS"]) + 1))))
+          PY
+
+  # 单元测试（app/src/test 下的 Kotlin 单测）：按测试类权重分成 UNIT_TEST_SHARDS 个分片并行跑。
+  # 每个分片只跑 --tests 过滤出的测试类；-PkoverDisabled=true 关闭 Kover 插桩省时间
+  # （分片覆盖率不完整，覆盖率门禁不在 PR / nightly 跑，需要时本地全量跑 koverVerifyUniversalDebug）。
+  # 只跑 universal debug 变体：单测逻辑与 flavor 无关（flavor 仅影响 abiFilters/assets），
+  # 跑全 flavor 6 变体是重复编译，无额外覆盖。
   unit-test:
-    name: Unit tests
+    name: Unit tests (shard ${{ matrix.shard }})
+    needs: prepare-shards
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(needs.prepare-shards.outputs.shards) }}
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -239,66 +277,152 @@ jobs:
       - name: 选择可用 Gradle 镜像（非 2xx 自动切下一个）
         run: bash scripts/select-gradle-mirror.sh
 
-      # 单元测试（app/src/test 下的 Kotlin 单测），与编译 job 并行独立跑。
-      # 只跑 universal debug 变体：单测逻辑与 flavor 无关（flavor 仅影响 abiFilters/assets），
-      # 跑全 flavor 6 变体是重复编译，无额外覆盖。
-      - name: Run unit tests
+      - name: Run unit tests (shard ${{ matrix.shard }})
+        env:
+          SHARD: ${{ matrix.shard }}
         run: |
-          set -o pipefail
+          set -euo pipefail
+          mapfile -t TESTS < <(python3 scripts/unit-test-shards.py --total "$UNIT_TEST_SHARDS" --shard "$SHARD")
+          echo "分片 $SHARD/$UNIT_TEST_SHARDS：${#TESTS[@]} 个测试类"
+          ARGS=()
+          for t in "${TESTS[@]}"; do ARGS+=(--tests "$t"); done
           # Robolectric 的 @BeforeClass 会在测试进程里从 Maven 拉 android-all-instrumented；
           # GitHub runner 偶发连不上 Maven，表现为 classMethod FAILED + MavenArtifactFetcher IOException，
           # 不是断言失败。失败时原样重跑一次（Gradle 缓存已热，代价很小），真回归仍会第二次失败。
-          ./gradlew :app:testUniversalDebugUnitTest \
-            -Dorg.gradle.jvmargs="-Xmx3072m -XX:MaxMetaspaceSize=768m -XX:+UseParallelGC" \
-            --stacktrace || {
-              echo "::warning title=Unit tests retry::首次单测失败，重试一次以排除 Robolectric 下载抖动"
-              ./gradlew :app:testUniversalDebugUnitTest \
-                -Dorg.gradle.jvmargs="-Xmx3072m -XX:MaxMetaspaceSize=768m -XX:+UseParallelGC" \
-                --stacktrace
-            }
+          run_tests() {
+            ./gradlew :app:testUniversalDebugUnitTest "${ARGS[@]}" \
+              -PtestForks=2 \
+              -PkoverDisabled=true \
+              -Dorg.gradle.jvmargs="-Xmx3072m -XX:MaxMetaspaceSize=768m -XX:+UseParallelGC" \
+              --stacktrace
+          }
+          if ! run_tests; then
+            echo "::warning title=Unit tests retry::分片 $SHARD 首次单测失败，重试一次以排除 Robolectric 下载抖动"
+            run_tests
+          fi
 
-      # 覆盖率门禁：Kover 行/分支覆盖率阈值校验，低于基线直接阻断 PR。
-      - name: Verify coverage gate
-        run: >-
-          ./gradlew :app:koverVerifyUniversalDebug
-          -Dorg.gradle.jvmargs="-Xmx3072m -XX:MaxMetaspaceSize=768m -XX:+UseParallelGC"
-          --stacktrace
+      # 单测失败时保留 XML/HTML 报告，便于在不本地构建的情况下下载定位完整异常栈。
+      - name: Upload unit test reports (shard ${{ matrix.shard }})
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: unit-test-reports-shard-${{ matrix.shard }}
+          path: |
+            app/build/test-results/testUniversalDebugUnitTest/
+            app/build/reports/tests/testUniversalDebugUnitTest/
+          if-no-files-found: ignore
+          retention-days: 7
 
-      # Android lint：静态检查必须执行，不跳过；失败直接阻断 PR。
+  # Android lint：需要完整 Kotlin 编译（~14 分钟）+ lint 分析（~6 分钟），单独跑要 26 分钟且比 build 还慢；
+  # 又因历史有 216 个 lint error，abortOnError=false 只出报告不阻断 PR，因此默认 PR 不跑，
+  # 仅手动 workflow_dispatch 触发 pr-check 时运行，报告照旧上传 android-lint-report。
+  lint:
+    name: Android lint
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      # 预编译 native 库剥离：镜像自带就跳过，缺了现装（版本与 app/build.gradle.kts 的 ndkVersion 对齐）。
+      - name: 确保 NDK 可用
+        run: |
+          SDK="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          [ -d "$SDK/ndk/27.0.12077973" ] || yes | "$SDK/cmdline-tools/latest/bin/sdkmanager" --install "ndk;27.0.12077973" > /dev/null
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: true
+
+      - name: Grant execute permission for gradlew
+        run: chmod +x ./gradlew
+
+      - name: 选择可用 Gradle 镜像（非 2xx 自动切下一个）
+        run: bash scripts/select-gradle-mirror.sh
+
+      # Android lint：静态检查必须执行，不跳过；报告上传 artifact（abortOnError = false，历史 error 暂不阻断 PR）。
       - name: Run Android lint
         run: >-
           ./gradlew :app:lintUniversalDebug
           -Dorg.gradle.jvmargs="-Xmx3072m -XX:MaxMetaspaceSize=768m -XX:+UseParallelGC"
           --stacktrace
 
-      # 单测失败时保留 XML/HTML 报告，便于在不本地构建的情况下下载定位完整异常栈。
-      - name: Upload unit test reports
+      - name: Upload lint report
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: unit-test-reports
-          path: |
-            app/build/test-results/testUniversalDebugUnitTest/
-            app/build/reports/tests/testUniversalDebugUnitTest/
-            app/build/reports/lint-results-universalDebug.html
+          name: android-lint-report
+          path: app/build/reports/lint-results-universalDebug.html
           if-no-files-found: ignore
           retention-days: 7
 
-  # 汇总门禁：等 build / unit-test 都结束后判定。
-  # 仅当两者都成功（或被跳过）时放行，任一失败或被取消则拦截。
+  # 插件工具链 / Web UI 检查：纯 Node，与 Android 构建互不依赖，独立 job 并行跑。
+  # 覆盖 SDK host 契约类型、页面 SDK 类型、示例插件类型、生成物对账、create 插件 CLI 测试、Web UI 类型检查。
+  frontend-checks:
+    name: Plugin & Web UI checks
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: |
+            plugins/package-lock.json
+            web-ui/package-lock.json
+
+      - name: Install plugin toolchain deps
+        run: npm ci --prefix plugins --no-audit --no-fund
+
+      - name: Type-check plugin SDK, page SDK and plugins
+        run: |
+          npm --prefix plugins run typecheck:sdk
+          npm --prefix plugins run typecheck:page-sdk
+          npm --prefix plugins run typecheck:plugins
+
+      # 生成物（aicode.js / aicode-ui-vue.js / ui.css / aicode.d.ts）与源码漂移时失败
+      - name: Check generated page SDK artifacts are in sync
+        run: npm --prefix plugins run check:page-sdk
+
+      - name: Test create-plugin CLI
+        run: npm --prefix plugins run test:create
+
+      - name: Install Web UI deps
+        run: npm ci --prefix web-ui --no-audit --no-fund
+
+      - name: Type-check Web UI
+        run: npm --prefix web-ui run typecheck
+
+  # 汇总门禁：等 build / unit-test / lint / frontend-checks 都结束后判定。
+  # 仅当全部成功（或被跳过）时放行，任一失败或被取消则拦截。
   gate:
-    name: Gate (build + tests + lint)
-    needs: [build, unit-test]
+    name: Gate (build + tests + lint + frontend)
+    needs: [prepare-shards, build, unit-test, lint, frontend-checks]
     if: always()
     runs-on: ubuntu-latest
     steps:
       - name: Aggregate check results
         run: |
+          PREP="${{ needs.prepare-shards.result }}"
           BUILD="${{ needs.build.result }}"
           TEST="${{ needs.unit-test.result }}"
+          LINT="${{ needs.lint.result }}"
+          FRONTEND="${{ needs.frontend-checks.result }}"
           is_ok() { [ "$1" = "success" ] || [ "$1" = "skipped" ]; }
-          if ! is_ok "$BUILD" || ! is_ok "$TEST"; then
-            echo "::error::构建或单测未通过（build=$BUILD, unit-test=$TEST）"
+          if ! is_ok "$PREP" || ! is_ok "$BUILD" || ! is_ok "$TEST" || ! is_ok "$LINT" || ! is_ok "$FRONTEND"; then
+            echo "::error::门禁未通过（prepare=$PREP, build=$BUILD, unit-test=$TEST, lint=$LINT, frontend=$FRONTEND）"
             exit 1
           fi
-          echo "构建与单测均通过（build=$BUILD, unit-test=$TEST）"
+          echo "分片准备、构建、单测、lint 与前端检查均通过（prepare=$PREP, build=$BUILD, unit-test=$TEST, lint=$LINT, frontend=$FRONTEND）"

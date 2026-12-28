@@ -23,7 +23,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
+import com.aiverse.core.ui.AppIcon as Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import com.aiverse.core.ui.AdaptiveModalBottomSheet
@@ -50,12 +50,14 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.aiverse.core.theme.Radius
 import com.aiverse.core.theme.Spacing
+import com.aiverse.feature.workspace.domain.WORKTREES_DIR
 import com.aiverse.feature.workspace.domain.model.Workspace
 import com.aiverse.feature.workspace.domain.model.WorkspaceType
 import com.aiverse.feature.workspace.presentation.WorkspaceViewModel
 import compose.icons.FeatherIcons
 import compose.icons.feathericons.Edit2
 import compose.icons.feathericons.Folder
+import compose.icons.feathericons.GitBranch
 import compose.icons.feathericons.HardDrive
 import compose.icons.feathericons.MoreHorizontal
 import compose.icons.feathericons.Plus
@@ -87,7 +89,7 @@ fun WorkspaceChip(
         verticalAlignment = Alignment.CenterVertically
     ) {
         Icon(
-            FeatherIcons.Folder,
+            if (current?.isWorktree == true) FeatherIcons.GitBranch else FeatherIcons.Folder,
             contentDescription = null,
             tint = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.size(16.dp)
@@ -197,6 +199,7 @@ internal fun WorkspaceSelectionHost(
     val deleteExternalWorkspaceSessions by viewModel.deleteExternalWorkspaceSessions.collectAsStateWithLifecycle()
     val context = LocalContext.current
     var pendingWorkspaceSelect by remember { mutableStateOf<Workspace?>(null) }
+    var pendingWorktree by remember { mutableStateOf<Workspace?>(null) }
     var showExternalWarning by remember { mutableStateOf(false) }
     var dontShowExternalWarningAgain by remember { mutableStateOf(false) }
 
@@ -278,9 +281,22 @@ internal fun WorkspaceSelectionHost(
                 viewModel.renameWorkspace(ws, newDisplayName)
             },
             onDelete = { viewModel.deleteWorkspace(it.name) },
+            onCreateWorktree = { pendingWorktree = it },
             onStopCurrentSessions = onSwitchConfirmed,
             deleteExternalWorkspaceSessions = deleteExternalWorkspaceSessions,
             onDismiss = onDismiss
+        )
+    }
+
+    pendingWorktree?.let { ws ->
+        CreateWorktreeDialog(
+            workspace = ws,
+            viewModel = viewModel,
+            onCreated = { created ->
+                pendingWorktree = null
+                select(created)
+            },
+            onDismiss = { pendingWorktree = null }
         )
     }
 
@@ -359,6 +375,7 @@ private fun WorkspaceSheet(
     onCreate: (String) -> Unit,
     onRename: (Workspace, String) -> Unit,
     onDelete: (Workspace) -> Unit,
+    onCreateWorktree: (Workspace) -> Unit,
     onStopCurrentSessions: () -> Unit,
     deleteExternalWorkspaceSessions: Boolean,
     onDismiss: () -> Unit
@@ -425,7 +442,10 @@ private fun WorkspaceSheet(
                             canDelete = workspaces.size > 1,
                             onClick = { onSelect(ws) },
                             onRename = { pendingRename = ws },
-                            onDelete = { pendingDelete = ws }
+                            onDelete = { pendingDelete = ws },
+                            canCreateWorktree = ws.available && !ws.isWorktree &&
+                                ws.type != WorkspaceType.EXTERNAL_LOCAL && ws.backendId.isBlank(),
+                            onCreateWorktree = { onCreateWorktree(ws) }
                         )
                     }
                 }
@@ -465,14 +485,14 @@ private fun WorkspaceSheet(
             title = { Text(stringResource(R.string.workspace_delete)) },
             text = {
                 Text(
-                    if (ws.type == WorkspaceType.EXTERNAL_LOCAL) {
-                        stringResource(
+                    when {
+                        ws.isWorktree -> stringResource(R.string.workspace_worktree_delete_confirm, ws.displayLabel)
+                        ws.type == WorkspaceType.EXTERNAL_LOCAL -> stringResource(
                             if (deleteExternalWorkspaceSessions) R.string.workspace_external_remove_confirm_sessions
                             else R.string.workspace_external_remove_confirm,
                             ws.name
                         )
-                    } else {
-                        stringResource(R.string.workspace_delete_confirm, ws.name)
+                        else -> stringResource(R.string.workspace_delete_confirm, ws.name)
                     }
                 )
             },
@@ -497,13 +517,18 @@ private fun WorkspaceRow(
     canDelete: Boolean,
     onClick: () -> Unit,
     onRename: () -> Unit,
-    onDelete: () -> Unit
+    onDelete: () -> Unit,
+    canCreateWorktree: Boolean,
+    onCreateWorktree: () -> Unit
 ) {
     val external = workspace.type == WorkspaceType.EXTERNAL_LOCAL
+    val worktree = workspace.isWorktree
     val disabled = !workspace.available
-    val displayPath = when (workspace.type) {
-        WorkspaceType.INTERNAL -> "projects/${workspace.name}"
-        WorkspaceType.EXTERNAL_LOCAL, WorkspaceType.REMOTE -> workspace.path
+    val displayPath = when {
+        workspace.worktreeParentPath != null ->
+            "projects/${java.io.File(workspace.worktreeParentPath).name}/$WORKTREES_DIR/${java.io.File(workspace.path).name}"
+        workspace.type == WorkspaceType.INTERNAL -> "projects/${workspace.name}"
+        else -> workspace.path
     }
     Row(
         modifier = Modifier
@@ -514,7 +539,11 @@ private fun WorkspaceRow(
         verticalAlignment = Alignment.CenterVertically
     ) {
         Icon(
-            if (external) FeatherIcons.HardDrive else FeatherIcons.Folder,
+            when {
+                worktree -> FeatherIcons.GitBranch
+                external -> FeatherIcons.HardDrive
+                else -> FeatherIcons.Folder
+            },
             contentDescription = null,
             tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.size(20.dp)
@@ -551,6 +580,22 @@ private fun WorkspaceRow(
                     color = MaterialTheme.colorScheme.error,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+        if (canCreateWorktree) {
+            Box(
+                modifier = Modifier
+                    .size(32.dp)
+                    .clip(RoundedCornerShape(Radius.sm))
+                    .clickable(enabled = !disabled, onClick = onCreateWorktree),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    FeatherIcons.GitBranch,
+                    contentDescription = stringResource(R.string.workspace_create_worktree),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(18.dp)
                 )
             }
         }
@@ -679,6 +724,98 @@ private fun RenameWorkspaceDialog(
         },
         dismissButton = {
             TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_cancel)) }
+        }
+    )
+}
+
+/**
+ * 创建工作树弹窗：选择原工作区下的工作树名称与新分支名（分支留空则与工作树同名）。
+ * 创建失败时展示 [WorkspaceViewModel.worktreeError] 的具体原因（git 输出或校验提示）。
+ */
+@Composable
+private fun CreateWorktreeDialog(
+    workspace: Workspace,
+    viewModel: WorkspaceViewModel,
+    onCreated: (Workspace) -> Unit,
+    onDismiss: () -> Unit
+) {
+    var name by remember(workspace.name) { mutableStateOf("") }
+    var branch by remember(workspace.name) { mutableStateOf("") }
+    var submitting by remember(workspace.name) { mutableStateOf(false) }
+    var error by remember(workspace.name) { mutableStateOf<String?>(null) }
+    val trimmedName = name.trim()
+    val trimmedBranch = branch.trim()
+    val fallbackError = stringResource(R.string.workspace_worktree_create_failed)
+
+    AlertDialog(
+        onDismissRequest = { if (!submitting) onDismiss() },
+        title = { Text(stringResource(R.string.workspace_create_worktree)) },
+        text = {
+            Column {
+                AppTextField(
+                    value = name,
+                    onValueChange = {
+                        name = it
+                        error = null
+                    },
+                    singleLine = true,
+                    enabled = !submitting,
+                    label = stringResource(R.string.workspace_worktree_name),
+                    placeholder = stringResource(R.string.workspace_worktree_name_hint),
+                    isError = error != null,
+                    colors = dialogTextFieldColors()
+                )
+                Spacer(Modifier.height(Spacing.sm))
+                AppTextField(
+                    value = branch,
+                    onValueChange = {
+                        branch = it
+                        error = null
+                    },
+                    singleLine = true,
+                    enabled = !submitting,
+                    label = stringResource(R.string.workspace_worktree_branch),
+                    placeholder = stringResource(R.string.workspace_worktree_branch_hint),
+                    colors = dialogTextFieldColors()
+                )
+                error?.let { message ->
+                    Spacer(Modifier.height(Spacing.xs))
+                    Text(
+                        text = message,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                enabled = trimmedName.isNotEmpty() && !submitting,
+                onClick = {
+                    submitting = true
+                    error = null
+                    viewModel.consumeWorktreeError()
+                    viewModel.createWorktree(
+                        parent = workspace,
+                        name = trimmedName,
+                        branch = trimmedBranch.ifEmpty { trimmedName }
+                    ) { created ->
+                        submitting = false
+                        if (created != null) {
+                            onCreated(created)
+                        } else {
+                            val failure = viewModel.worktreeError.value
+                            viewModel.consumeWorktreeError()
+                            error = failure ?: fallbackError
+                        }
+                    }
+                }
+            ) { Text(stringResource(R.string.common_create)) }
+        },
+        dismissButton = {
+            TextButton(enabled = !submitting, onClick = onDismiss) {
+                Text(stringResource(R.string.common_cancel))
+            }
         }
     )
 }

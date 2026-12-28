@@ -53,10 +53,6 @@ internal const val TRAILING_KEY_PLAN = "__plan__"
 /** 活动尾部（按当前 tailKind 变化的那个 item）的 key 前缀。 */
 internal const val TRAILING_KEY_ACTIVE_PREFIX = "__active__:"
 
-/** 连续新消息的入场错开间隔（ms）与总上限：一次插入很多卡片时不能让最后一张等好几秒。 */
-internal const val MESSAGE_ENTRY_STAGGER_MS = 90L
-internal const val MESSAGE_ENTRY_MAX_STAGGER_MS = 360L
-
 /** 消息未就绪时延迟多久才显示加载提示（ms）：本地读库很快，立即显示反而闪。 */
 internal const val MESSAGES_LOADING_HINT_DELAY_MS = 220L
 
@@ -135,7 +131,24 @@ internal fun canAcknowledgeStreamingAssistant(
 
 internal const val ASYNC_CHAT_ITEMS_THRESHOLD = 120
 
-internal class AsyncChatItems(val sessionId: String?, val items: List<ChatRenderItem>)
+/** 渲染列表结构依赖的输入快照：只有 messages 变化属于流式增量，可暂用后台快照。 */
+internal data class ChatItemsInputs(
+    val messages: List<AgentUIMessage>,
+    val toolOverrides: Map<String, Boolean>,
+    val turnOverrides: Map<String, Boolean>,
+    val activeTurnKey: String?,
+    val currentSessionId: String?,
+    val stableTurnKeys: Map<String, String>,
+)
+
+/** 展开/收起覆盖、运行轮次或会话与后台快照不一致时必须当帧同步重建，不能等后台。 */
+internal fun hasStructuralOverrideChange(current: ChatItemsInputs, snapshot: ChatItemsInputs): Boolean =
+    current.toolOverrides != snapshot.toolOverrides ||
+        current.turnOverrides != snapshot.turnOverrides ||
+        current.activeTurnKey != snapshot.activeTurnKey ||
+        current.currentSessionId != snapshot.currentSessionId
+
+internal class AsyncChatItems(val inputs: ChatItemsInputs, val items: List<ChatRenderItem>)
 
 /** 工具调用分组头 item 的 contentType。 */
 private const val TOOL_GROUP_CONTENT_TYPE = "tool-group"
@@ -619,3 +632,35 @@ internal data class PendingRoleSwitch(
     val boundWorkspaceLabel: String,
     val hasRunningSessions: Boolean
 )
+
+
+/**
+ * 尾部流式条目的结构信息：条目增减、可见性或收尾状态变化时才更新，不含逐字增长的文字。
+ * 仍在流式的最后一条条目里正文与思考为空串，其文字由打字机在列表项里提供。
+ */
+internal data class StreamingAssistantSlot(
+    val messageId: String,
+    val contentVisible: Boolean,
+    val reasoningVisible: Boolean,
+    val contentEmpty: Boolean,
+    val settled: Boolean,
+    val reasoningStartMs: Long?,
+    val reasoningEndMs: Long?,
+    val content: String,
+    val reasoning: String
+)
+
+internal fun StreamingAssistantMessage.toSlot(): StreamingAssistantSlot {
+    val live = !settled
+    return StreamingAssistantSlot(
+        messageId = messageId,
+        contentVisible = content.hasVisibleContent(),
+        reasoningVisible = reasoning.hasVisibleContent(),
+        contentEmpty = content.isEmpty(),
+        settled = settled,
+        reasoningStartMs = reasoningStartMs,
+        reasoningEndMs = reasoningEndMs,
+        content = if (live) "" else content,
+        reasoning = if (live && reasoningEndMs == null) "" else reasoning,
+    )
+}

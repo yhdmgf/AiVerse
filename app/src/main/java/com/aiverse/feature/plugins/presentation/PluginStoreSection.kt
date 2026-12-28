@@ -1,6 +1,7 @@
 package com.aiverse.feature.plugins.presentation
 
 import android.widget.Toast
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -31,7 +32,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
+import com.aiverse.core.ui.AppIcon as Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -42,6 +43,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -51,6 +53,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -66,6 +70,7 @@ import com.aiverse.core.theme.LocalUIDensityTokens
 import com.aiverse.core.theme.Radius
 import com.aiverse.core.theme.Spacing
 import com.aiverse.core.theme.semanticColors
+import com.aiverse.core.ui.PluginStoreSkeleton
 import com.aiverse.core.ui.SegmentedTabs
 import com.aiverse.core.ui.listBottomContentPadding
 import com.aiverse.feature.agent.presentation.component.MarkdownContent
@@ -102,13 +107,15 @@ import kotlinx.coroutines.isActive
 import com.aiverse.feature.git.presentation.refresh
 
 /** 商店列表在分类标签之外的快捷筛选。 */
+private enum class StoreListState { Loading, IndexError, Empty, SearchEmpty }
+
 /**
  * 插件商店列表：搜索框置顶，其下是「全部 / 官方 / 可更新 / 热榜 + 分类标签」筛选行。
  *
  * 语言标签沿用基线 [currentLanguageTag]（跟随当前 Compose 配置），与设置页已安装列表
  * 保持同一口径，避免走 `Locale.getDefault()` 在切语言后刷新滞后、文案卡旧语言。
  */
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 internal fun PluginStoreSection(
     onShowPreview: (PluginStorePreview) -> Unit,
@@ -176,20 +183,36 @@ internal fun PluginStoreSection(
             emptyMap()
         }
     }
-    val filteredItems = remember(state.items, visibleItems, searchQuery, selectedTag, selectedQuickFilter) {
-        // 有搜索词就搜整个商店：搜作者名能一次列出他写的全部插件，不被分类或热榜榜内名额截断。
-        searchStoreItems(state.items, searchQuery)
-            ?: visibleItems.filter { item ->
-                when (selectedQuickFilter) {
-                    StoreQuickFilter.OFFICIAL -> item.official
-                    StoreQuickFilter.UPDATABLE -> item.updateAvailable && item.compatible
-                    StoreQuickFilter.TRENDING -> true
-                    null -> selectedTag == null || selectedTag in item.plugin.tags
-                }
-            }
+    val filteredItems = remember(
+        state.items,
+        visibleItems,
+        searchQuery,
+        selectedTag,
+        selectedQuickFilter
+    ) {
+        filterAndSearchStoreItems(
+            items = state.items,
+            trendingItems = visibleItems,
+            query = searchQuery,
+            selectedTag = selectedTag,
+            quickFilter = selectedQuickFilter
+        )
     }
     // 安装/下载错误归属具体插件，只在该插件详情页展示；整页错误只处理索引错误。
     val indexError = state.error?.takeIf { it.pluginId == null }
+
+    // 吸顶表头（搜索框 + 分类栏）的实际高度：没有可显示的行时，状态内容要在表头与底部悬浮栏
+    // 之间的空白区域里居中，需要把它们从可居中区域里扣掉。
+    var searchHeaderPx by remember { mutableIntStateOf(0) }
+    var filterHeaderPx by remember { mutableIntStateOf(0) }
+    val headerReserve = with(LocalDensity.current) { (searchHeaderPx + filterHeaderPx).toDp() }
+    val storeState = when {
+        state.loading && state.items.isEmpty() -> StoreListState.Loading
+        indexError != null && state.items.isEmpty() -> StoreListState.IndexError
+        state.items.isEmpty() -> StoreListState.Empty
+        filteredItems.isEmpty() -> StoreListState.SearchEmpty
+        else -> null
+    }
 
     PullToRefreshBox(
         isRefreshing = state.refreshing,
@@ -208,111 +231,111 @@ internal fun PluginStoreSection(
             ),
             verticalArrangement = Arrangement.spacedBy(Spacing.sm)
         ) {
-            when {
-                state.loading && state.items.isEmpty() -> item(key = "loading", contentType = "loading") {
-                    Box(
-                        modifier = Modifier.fillParentMaxSize(),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(t.scale(28)),
-                            strokeWidth = t.scale(2)
+            // 搜索框与分类栏在首次加载期间就显示：用户可以提前输入关键词，页面结构也不会在加载
+            // 完成后突然上跳。
+            stickyHeader(key = "search", contentType = "search") {
+                ModelSearchField(
+                    query = searchQuery,
+                    onQueryChange = { viewModel.setBrowseQuery(it) },
+                    placeholder = stringResource(R.string.plugins_search_placeholder),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(settingsPageBackground())
+                        .onSizeChanged { searchHeaderPx = it.height }
+                        .padding(bottom = Spacing.xs)
+                )
+            }
+            stickyHeader(key = "tags", contentType = "tags") {
+                PluginFilterRow(
+                    tags = availableTags,
+                    selectedTag = selectedTag,
+                    selectedQuickFilter = selectedQuickFilter,
+                    onSelectAll = {
+                        viewModel.setBrowseTag(null)
+                        viewModel.setBrowseQuickFilter(null)
+                    },
+                    onSelectQuickFilter = { filter ->
+                        // 筛选行是单选：再点已选中的胶囊保持选中，不清回「全部」——清除统一走「全部」。
+                        viewModel.setBrowseQuickFilter(filter)
+                        viewModel.setBrowseTag(null)
+                    },
+                    onSelectTag = { tag ->
+                        viewModel.setBrowseTag(tag)
+                        viewModel.setBrowseQuickFilter(null)
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(settingsPageBackground())
+                        .onSizeChanged { filterHeaderPx = it.height }
+                        .padding(bottom = Spacing.xs)
+                )
+            }
+            if (storeState == null) {
+                itemsIndexed(
+                    items = filteredItems,
+                    key = { _, item -> "${item.source.id}:${item.plugin.id}" },
+                    contentType = { _, _ -> "store-row" }
+                ) { _, item ->
+                    LazyGroupItem {
+                        StorePluginRow(
+                            item = item,
+                            rankEntry = trendingRanks[item.storeItemKey()],
+                            languageTag = languageTag,
+                            onClick = { onOpenDetail(item) }
                         )
-                    }
-                }
-                indexError != null && state.items.isEmpty() -> item(key = "error", contentType = "empty") {
-                    StoreErrorState(
-                        error = indexError,
-                        onRetry = viewModel::refresh,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = Spacing.xl, vertical = t.scale(48))
-                    )
-                }
-                state.items.isEmpty() -> item(key = "empty", contentType = "empty") {
-                    SettingsEmptyState(
-                        icon = FeatherIcons.ShoppingBag,
-                        title = stringResource(R.string.plugins_store_empty_title),
-                        hint = stringResource(R.string.plugins_store_empty_hint),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = Spacing.xl, vertical = t.scale(48))
-                    )
-                }
-                else -> {
-                    item(key = "search", contentType = "search") {
-                        ModelSearchField(
-                            query = searchQuery,
-                            onQueryChange = { viewModel.setBrowseQuery(it) },
-                            placeholder = stringResource(R.string.plugins_search_placeholder),
-                            modifier = Modifier.padding(bottom = Spacing.xs)
-                        )
-                    }
-                    item(key = "tags", contentType = "tags") {
-                        PluginFilterRow(
-                            tags = availableTags,
-                            selectedTag = selectedTag,
-                            selectedQuickFilter = selectedQuickFilter,
-                            onSelectAll = {
-                                viewModel.setBrowseTag(null)
-                                viewModel.setBrowseQuickFilter(null)
-                            },
-                            onSelectQuickFilter = { filter ->
-                                // 筛选行是单选：再点已选中的胶囊保持选中，不清回「全部」——清除统一走「全部」。
-                                viewModel.setBrowseQuickFilter(filter)
-                                viewModel.setBrowseTag(null)
-                            },
-                            onSelectTag = { tag ->
-                                viewModel.setBrowseTag(tag)
-                                viewModel.setBrowseQuickFilter(null)
-                            },
-                            modifier = Modifier.padding(bottom = Spacing.xs)
-                        )
-                    }
-                    if (filteredItems.isEmpty()) {
-                        item(key = "search-empty", contentType = "empty") {
-                            when {
-                                // 搜索无结果、或热榜里有候选只是被搜索词筛空：沿用搜不到的空态。
-                                !trendingSelected || visibleItems.isNotEmpty() -> PluginSearchEmptyState()
-                                state.trendingLoading -> Box(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(vertical = t.scale(32)),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    CircularProgressIndicator(
-                                        modifier = Modifier.size(t.scale(28)),
-                                        strokeWidth = t.scale(2)
-                                    )
-                                }
-                                else -> SettingsEmptyState(
-                                    icon = FeatherIcons.ShoppingBag,
-                                    title = stringResource(R.string.plugins_store_trending_empty_title),
-                                    hint = stringResource(R.string.plugins_store_trending_empty_hint),
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = Spacing.xl, vertical = t.scale(48))
-                                )
-                            }
-                        }
-                    } else {
-                        itemsIndexed(
-                            items = filteredItems,
-                            key = { _, item -> "${item.source.id}:${item.plugin.id}" },
-                            contentType = { _, _ -> "store-row" }
-                        ) { _, item ->
-                            LazyGroupItem {
-                                StorePluginRow(
-                                    item = item,
-                                    rankEntry = trendingRanks[item.storeItemKey()],
-                                    languageTag = languageTag,
-                                    onClick = { onOpenDetail(item) }
-                                )
-                            }
-                        }
                     }
                 }
             }
+        }
+        // 没有可显示的行时，状态内容叠在列表之上、在表头与底部悬浮栏之间的空白区域居中，
+        // 不作为列表项排在表头正下方。
+        when (storeState) {
+            StoreListState.Loading -> PluginListStateContainer(top = headerReserve, bottom = t.pluginTabBarReserve) {
+                // 首次加载用与真实行同构的骨架屏占位，比居中转圈更能预示即将出现的内容。
+                PluginStoreSkeleton(rows = 9, modifier = Modifier.fillMaxSize(), fillHeight = true)
+            }
+            StoreListState.IndexError -> indexError?.let { error ->
+                PluginListStateContainer(top = headerReserve, bottom = t.pluginTabBarReserve) {
+                    // 索引加载失败不放单独的重试按钮，下拉刷新即可重试。
+                    SettingsEmptyState(
+                        icon = FeatherIcons.CloudOff,
+                        title = storeErrorTitle(error),
+                        hint = storeErrorHint(error) ?: error.detail,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = Spacing.xl)
+                    )
+                }
+            }
+            StoreListState.Empty -> PluginListStateContainer(top = headerReserve, bottom = t.pluginTabBarReserve) {
+                SettingsEmptyState(
+                    icon = FeatherIcons.ShoppingBag,
+                    title = stringResource(R.string.plugins_store_empty_title),
+                    hint = stringResource(R.string.plugins_store_empty_hint),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = Spacing.xl)
+                )
+            }
+            StoreListState.SearchEmpty -> PluginListStateContainer(top = headerReserve, bottom = t.pluginTabBarReserve) {
+                when {
+                    // 搜索无结果、或热榜里有候选只是被搜索词筛空：沿用搜不到的空态。
+                    !trendingSelected || visibleItems.isNotEmpty() -> PluginSearchEmptyState()
+                    state.trendingLoading -> CircularProgressIndicator(
+                        modifier = Modifier.size(t.scale(28)),
+                        strokeWidth = t.scale(2)
+                    )
+                    else -> SettingsEmptyState(
+                        icon = FeatherIcons.ShoppingBag,
+                        title = stringResource(R.string.plugins_store_trending_empty_title),
+                        hint = stringResource(R.string.plugins_store_trending_empty_hint),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = Spacing.xl)
+                    )
+                }
+            }
+            null -> Unit
         }
     }
 }
@@ -1217,24 +1240,18 @@ private fun StoreInfoValue(text: String) {
     )
 }
 
-/** 索引读取失败时的整页占位，与商店空态用同一套版式。 */
+/** 列表页的索引错误标题：网络错误只说现象，原因放到 [storeErrorHint]。 */
 @Composable
-private fun StoreErrorState(
-    error: PluginStoreError,
-    onRetry: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    SettingsEmptyState(
-        icon = FeatherIcons.CloudOff,
-        title = storeErrorMessage(error),
-        hint = error.detail?.takeIf { it.isNotBlank() },
-        actions = {
-            TextButton(onClick = onRetry) {
-                Text(stringResource(R.string.plugins_store_retry))
-            }
-        },
-        modifier = modifier
-    )
+internal fun storeErrorTitle(error: PluginStoreError): String = when (error.code) {
+    PluginStoreErrorCode.NETWORK -> stringResource(R.string.plugins_store_error_network_title)
+    else -> storeErrorMessage(error)
+}
+
+/** 列表页索引错误的补充提示；只有网络错误需要提示用户排查方向。 */
+@Composable
+internal fun storeErrorHint(error: PluginStoreError): String? = when (error.code) {
+    PluginStoreErrorCode.NETWORK -> stringResource(R.string.plugins_store_error_network_hint)
+    else -> null
 }
 
 @Composable

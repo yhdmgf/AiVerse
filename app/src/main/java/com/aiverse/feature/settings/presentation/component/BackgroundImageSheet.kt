@@ -21,10 +21,10 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import com.aiverse.core.ui.AdaptiveModalBottomSheet
+import com.aiverse.core.ui.AppSwitch
 import com.aiverse.core.ui.SegmentedTabs
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -84,6 +84,8 @@ internal fun decodeBackgroundBitmap(path: String, maxWidth: Int, maxHeight: Int)
  * @param settingsImagePath 设置页专用背景图路径，null 表示沿用聊天页那张。
  * @param settingsEnabled 设置页是否铺背景图。
  * @param onToggleSettingsEnabled 设置页背景开关回调。
+ * @param globalDisplayEnabled 是否在侧边栏会话与设置页卡片中全局显示背景图。
+ * @param onToggleGlobalDisplay 全局显示开关回调。
  * @param onPickSettingsImage 选定设置页专用图片后回调。
  * @param onRemoveSettingsImage 移除设置页专用图片回调。
  * @param onDismiss 关闭弹窗。
@@ -104,6 +106,9 @@ internal fun BackgroundImageSheet(
     settingsImagePath: String?,
     settingsEnabled: Boolean,
     onToggleSettingsEnabled: (Boolean) -> Unit,
+    globalDisplayEnabled: Boolean,
+    globalDisplayAvailable: Boolean,
+    onToggleGlobalDisplay: (Boolean) -> Unit,
     onPickSettingsImage: (Uri) -> Unit,
     onRemoveSettingsImage: () -> Unit,
     onDismiss: () -> Unit
@@ -236,6 +241,32 @@ internal fun BackgroundImageSheet(
                 }
             }
 
+            // ── 全局显示 ──：开启后侧边栏会话与设置页卡片也让背景图透出，默认开启。
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = Spacing.lg),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = stringResource(R.string.settings_background_global_display),
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = stringResource(R.string.settings_background_global_display_desc),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                AppSwitch(
+                    checked = globalDisplayEnabled,
+                    onCheckedChange = onToggleGlobalDisplay,
+                    enabled = globalDisplayAvailable
+                )
+            }
+
             // ── 设置页 ──：开关默认关，老用户只设置、不生效的观感保持不变。
             Text(
                 text = stringResource(R.string.settings_background_pages),
@@ -259,10 +290,11 @@ internal fun BackgroundImageSheet(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-                Switch(
-                    checked = settingsEnabled,
+                AppSwitch(
+                    checked = settingsEnabled || globalDisplayEnabled,
                     onCheckedChange = onToggleSettingsEnabled,
-                    enabled = imagePath != null || settingsImagePath != null
+                    // 全局显示已接管设置页底图，避免旧开关看似可调但不再生效。
+                    enabled = (imagePath != null || settingsImagePath != null) && !globalDisplayEnabled
                 )
             }
             Row(

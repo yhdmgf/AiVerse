@@ -169,6 +169,11 @@ jobs:
           distribution: temurin
           java-version: '17'
 
+      # Gradle 缓存写回：nightly 跑在 main 上，这里保存的缓存（依赖、Gradle User Home、本地 build cache）
+      # 所有 PR（pr-check 里只读缓存）都能恢复；每天 4 次定时构建让缓存保持常新，不会被 7 天未访问清理。
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
       # 预编译 native 库剥离：镜像自带就跳过，缺了现装（版本与 app/build.gradle.kts 的 ndkVersion 对齐）。
       - name: 确保 NDK 可用
         run: |

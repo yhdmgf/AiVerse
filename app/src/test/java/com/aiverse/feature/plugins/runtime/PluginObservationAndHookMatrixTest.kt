@@ -41,7 +41,7 @@ class PluginObservationAndHookMatrixTest {
     private val events = PluginObservationEvents(workspaceRepository, sessions)
     @Test
     fun hookEventSurfaceMatrix_containsExactlySupportedEvents() {
-        assertEquals(34, PluginHookEvents.ALL.size)
+        assertEquals(35, PluginHookEvents.ALL.size)
         assertEquals("app.started", PluginHookEvents.APP_STARTED)
         assertTrue(PluginHookEvents.APP_STARTED in PluginHookEvents.ALL)
         assertEquals("app.foreground.changed", PluginHookEvents.APP_FOREGROUND_CHANGED)

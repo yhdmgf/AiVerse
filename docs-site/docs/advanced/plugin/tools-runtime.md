@@ -108,14 +108,14 @@ TypeScript SDK 负责消息收发；使用其他语言或自行接入协议时�
 | `host.fs.readBinary` | `{path}` | `{base64, size}`；单次最多 512 KiB |
 | `host.fs.writeBinary` | `{path, base64}` | Base64 写入；解码后最多 1 MiB |
 
-宿主文件接口的路径规则与[页面文件接口](/advanced/plugin/ui-pages#文件)相同，支持真实路径、`~` 和 `data://`。进程另有 `AICODE_DATA_DIR` 与 `AICODE_WORKSPACE` 环境变量；SSH 模式下，`host.fs.*` 操作远端路径，进程自身的文件操作仍发生在手机容器。
+宿主文件接口的路径规则与[页面文件接口](/advanced/plugin/ui-pages#文件)相同，支持真实路径、`~` 和 `data://`。进程另有 `AICODE_DATA_DIR` 与 `AICODE_WORKSPACE` 环境变量；SSH 模式下，`host.fs.*` 默认操作远端路径，进程自身的文件操作仍发生在手机容器。`host.fs.*`、`host.bash`、`host.terminal.run` 与 `host.chat.sendFile` 可传可选 `channel`（`follow` 默认 / `local` 手机本地 / `remote` 当前 SSH 服务器，`remote` 需 App 处于远程模式）单次临时指定执行通道，不影响全局设置；非法值返回 `PARAM_INVALID`，当前模式不支持时返回 `CHANNEL_UNAVAILABLE`。远程模式下 `local` 不绑定本地工作区，工作区根回退到本地容器 HOME。
 
 ### 命令与终端
 
 | 方法 | 参数 | 返回 / 限制 |
 | --- | --- | --- |
-| `host.bash` | `{command, timeout?}` | `{output, exitCode, truncated}`；默认 30 秒，范围 1–300 秒；命令最长 4000 字符 |
-| `host.terminal.run` | `{command, title?}` | `{tabId, state}`；命令最长 4000 字符 |
+| `host.bash` | `{command, timeout?, channel?}` | `{output, exitCode, truncated}`；默认 30 秒，范围 1–300 秒；命令最长 4000 字符 |
+| `host.terminal.run` | `{command, title?, channel?}` | `{tabId, state}`；命令最长 4000 字符；标签绑定创建时的通道 |
 | `host.terminal.poll` | `{tabId, offset}` | `{output, offset, state, exitCode?, truncated}`；命令结束后 `state` 变为 `finished` 并带回真实 `exitCode`（`cancelled` 表示被 `terminal.stop` 中断）；仅保留最近 128 KiB |
 | `host.terminal.stop` | `{tabId}` | 发送 Ctrl-C，2 秒未退出则关闭 |
 | `host.terminal.close` | `{tabId}` | 关闭标签 |
@@ -129,9 +129,13 @@ TypeScript SDK 负责消息收发；使用其他语言或自行接入协议时�
 | 方法 | 参数 | 返回 / 限制 |
 | --- | --- | --- |
 | `host.chat.listSessions` | `{includeSubagents?, limit?}` | `{sessions}`；仅当前工作区，`limit` 默认 50、上限 200 |
-| `host.chat.createSession` | `{title?, mode?}` | `{session}`；`mode` 仅 `build` / `plan` |
+| `host.chat.createSession` | `{title?, mode?}` | `{session}`；`mode` 支持 `build` / `plan` / `auto` |
 | `host.chat.listMessages` | `{sessionId, limit?, before?, after?}` | `{sessionId, messages, hasMore}`；`before` / `after` 互斥 |
-| `host.chat.sendMessage` | `{sessionId, text}` | `{sessionId, accepted}`；启动普通 AI 轮次，需要聊天页存活 |
+| `host.chat.sendMessage` | `{sessionId, text, interject?}` | `{sessionId, messageId, accepted}`；`text` 非空且最长 32000 字符；会话空闲时启动普通 AI 轮次，忙碌时入队，需要聊天页存活；`interject: true` 时忙碌会话改为用户插话搭车送达 |
+| `host.chat.listQueuedMessages` | `{sessionId}` | `{sessionId, messages: [{messageId, text, createdAt, position}]}`；查看当前待执行队列 |
+| `host.chat.cancelMessage` | `{sessionId, messageId?}` 或 `{sessionId, all: true}` | `{sessionId, cancelled}`；`cancelled` 为取消数量，指定 `messageId` 未找到排队消息返回 `MESSAGE_NOT_FOUND` |
+| `host.chat.editMessage` | `{sessionId, messageId, text}` | `{sessionId, messageId, queued, ok}`；`text` 非空且最长 32000 字符；改排队消息（`queued: true`）或已落库用户消息（`queued: false`，不可编辑返回 `MESSAGE_NOT_EDITABLE`，找不到返回 `MESSAGE_NOT_FOUND`） |
+| `host.chat.sendFile` | `{sessionId, path, name?, mimeType?, text?, channel?}` | `{sessionId, messageId, fileName, path, sizeBytes, accepted}`；按 `channel` 读取源文件并作为附件发送；文件不存在或不是文件返回 `NOT_FOUND`，超过发送文件大小上限返回 `TOO_LARGE`；未传 `text` 时使用宿主默认文件提示文案 |
 | `host.chat.setDraft` | `{text, sessionId?, append?, at?}` | `{sessionId?, accepted}`；写入输入框，`append` 为 true 时追加，`at: "cursor"` 在当前光标/选区处插入，需要聊天页存活 |
 | `host.chat.stop` | `{sessionId}` | `{sessionId, accepted}`；停止该会话的 AI 轮次 |
 | `host.chat.openSession` | `{sessionId}` | `{sessionId, accepted}`；切换聊天页当前会话 |
@@ -139,14 +143,14 @@ TypeScript SDK 负责消息收发；使用其他语言或自行接入协议时�
 | `host.chat.renameSession` | `{sessionId, title}` | `{ok, session}`；重命名，标题最多 100 字 |
 | `host.chat.pinSession` | `{sessionId, pinned}` | `{ok, session}`；置顶/取消置顶 |
 | `host.chat.deleteSession` | `{sessionId}` | 删除会话；需要聊天页存活 |
-| `host.chat.getRunState` | `{sessionId}` | `{sessionId, run}` |
+| `host.chat.getRunState` | `{sessionId}` | `{sessionId, run, queuedCount}`；`queuedCount` 为待执行队列长度 |
 | `host.chat.waitForRun` | `{sessionId, timeoutMs?}` | `{sessionId, timedOut, run}`；默认 120 秒，范围 1–600 秒 |
 | `host.chat.listApprovals` | `{sessionId}` | `{sessionId, tool, question, plan}`，无待处理项为 `null` |
 | `host.chat.resolveToolApproval` | `{sessionId, requestId, choice}` | `{ok}`；`choice` 接受 `once` / `allow` / `always` / `reject` / `deny` |
 | `host.chat.resolveQuestion` | `{sessionId, requestId, answers}` | 回答 `AskUserQuestion` |
 | `host.chat.resolvePlanApproval` | `{sessionId, requestId, choice}` | `approve` / `refine` |
 
-会话范围、消息格式、运行状态与审批行为见[页面会话接口](/advanced/plugin/ui-pages#会话与消息)。进程侧可用 `host.chat.waitForRun` 或 `agent.run.finished` Hook 等待结果；`sendMessage` 仅表示入队，不等待 AI 完成。`sendMessage` / `setDraft` / `stop` / `openSession` / `deleteSession` 需要聊天页存活，否则返回 `CHAT_UI_UNAVAILABLE`。
+会话范围、消息格式、运行状态与审批行为见[页面会话接口](/advanced/plugin/ui-pages#会话与消息)。进程侧可用 `host.chat.waitForRun` 或 `agent.run.finished` Hook 等待结果；`sendMessage` 仅表示请求已受理，不等待 AI 完成。`sendMessage` / `sendFile` / `setDraft` / `stop` / `openSession` / `deleteSession` 需要聊天页存活，否则返回 `CHAT_UI_UNAVAILABLE`。
 
 ### 系统、密钥与网络
 
@@ -369,14 +373,15 @@ TypeScript 插件也可以用 SDK 的 `Card` 构建器代替手写 JSON，用法
 }
 ```
 
-在插件详情页点击「准备依赖」时，宿主按依赖缓存准备第三方库：
+在插件详情页点击「准备依赖」时，宿主准备第三方库：
 
-- **指纹缓存**：按 `runtime.type`、tool、依赖清单文件及其同目录的 `package-lock.json` / `npm-shrinkwrap.json` / `requirements.lock` 内容哈希生成指纹，缓存目录为 `aiverseDir/dependencies/<pluginId>/<fingerprint>`，完成后写入 `.complete` 标记。
-- **命中与复用**：命中缓存时直接把 `node_modules` / `.venv` 链接进插件安装目录，跳过安装；代码替换不会删除可复用的依赖。未命中时在 `dependencies/.staging/` 中安装，成功后提交缓存并清理旧/孤立缓存。
-- **npm**：在 staging 中生成仅含生产 `dependencies` 的 `package.json`，执行 `npm install --no-save --package-lock=false --no-audit --no-fund`。因此构建期 SDK、TypeScript、bundler 和 `npm ci --omit=dev` 等开发依赖不会进入运行时；运行时需要的库必须放在 `dependencies`，并在构建时 external。
-- **pip**：执行 `python3 -m venv .venv && .venv/bin/pip install --disable-pip-version-check -r <file>`。Python runtime 优先使用缓存虚拟环境中的解释器。
-- 插件安装目录里的 `node_modules` / `.venv` 可能是指向缓存的符号链接，**不要打包进发布 zip**（侧载/打包本身也会跳过它们）。
-- 准备命令在插件自己的终端标签里执行（终端默认隐藏这类标签），离开插件页后继续运行；准备结果会持久化保存，刷新或重启后仍可识别；准备期间若插件已替换或卸载，旧任务的结果不会覆盖新安装的状态。容器缺少 node/npm 或 python3 时仅提示前往终端执行「环境安装」，不会自动安装系统包。
+- **包管理器选择**：Node.js 依赖默认使用 npm，可在插件页右上角设置里的「插件依赖包管理器」切换为 pnpm；老用户没有该设置时也按 npm 处理。切换只影响之后的依赖准备和开发构建，不会自动重装已安装插件。
+- **命令与暂存目录**：宿主在 `dependencies/.staging/` 中生成仅含生产 `dependencies` 的 `package.json` 并执行固定命令（不接受插件传入）。
+- **npm（默认）**：执行 `npm install --no-save --package-lock=false --no-audit --no-fund`；沿用宿主指纹缓存 `aiverseDir/dependencies/<pluginId>/<fingerprint>`，完成后写入 `.complete` 标记，命中缓存时把 `node_modules` 软链进插件安装目录。npm 与 pnpm 的依赖指纹互相隔离。构建期 SDK、TypeScript、bundler 和 `devDependencies` 不会进入运行时；运行时需要的库必须放在 `dependencies`，并在构建时 external。
+- **pnpm（可选）**：同目录有 `package-lock.json` 且没有 `pnpm-lock.yaml` 时先执行 `pnpm import`，再执行 `pnpm install --prod --no-frozen-lockfile`。成功后把暂存的 `node_modules` 直接移入插件安装目录，并在其中记录依赖指纹；不再写入宿主依赖缓存。包文件通过容器全局 pnpm store 的硬链接共享，与开发目录及其他 pnpm 项目共用同一份实体。依赖清单或 `pnpm-lock.yaml` 变化时按指纹重新安装；插件版本替换会替换安装目录，重新点「准备依赖」即可用已预热的 store 快速重装。
+- **pip**：执行 `python3 -m venv .venv && .venv/bin/pip install --disable-pip-version-check -r <file>`，沿用宿主指纹缓存并把 `.venv` 软链进插件安装目录；Python runtime 优先使用缓存虚拟环境中的解释器。
+- 插件安装目录里的 `node_modules` / `.venv` **不要打包进发布 zip**（侧载/打包本身也会跳过它们）；pnpm 模式下 `node_modules` 是真实目录。
+- 准备命令在插件自己的终端标签里执行（终端默认隐藏这类标签），离开插件页后继续运行；准备结果会持久化保存，刷新或重启后仍可识别；准备期间若插件已替换或卸载，旧任务的结果不会覆盖新安装的状态。环境安装会随 Node.js 自动安装 pnpm；准备或开发构建缺少可用 pnpm 时会尝试用容器里已有的 npm 自动安装（固定 pnpm 10 并通过 `pnpm --version` 校验；pnpm 12 起的原生二进制在 Android PRoot 容器内可能无法执行），再尝试 corepack 准备 pnpm 10，仍失败则提示用户手动安装或切回 npm。
 
 「开发中」的插件不走这套流程：它直接读取开发目录，依赖也使用开发目录里已有的 `node_modules` 或 `.venv`，详情页没有「准备依赖」按钮。详见[开发者侧载](/advanced/plugin/quick-start#_3-开发者侧载)。
 

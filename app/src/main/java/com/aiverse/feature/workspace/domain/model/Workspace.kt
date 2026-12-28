@@ -37,9 +37,15 @@ data class Workspace(
     /** 列表分组标签。 */
     val group: String = "",
     val canCreateChild: Boolean = true,
-    val canDelete: Boolean = true
+    val canDelete: Boolean = true,
+    /** 工作树所属主工作区的路径；null 表示普通工作区。 */
+    val worktreeParentPath: String? = null
 ) {
     /** 列表/顶栏展示用的名字：有非空别名用别名，否则退回目录名 [name]。逻辑（选中/删除/键）仍用 [name]。 */
     val displayLabel: String
         get() = displayName?.takeIf { it.isNotBlank() } ?: name
+
+    /** 是否是 Git 工作树工作区（位于主工作区 `.worktrees/` 下）。 */
+    val isWorktree: Boolean
+        get() = worktreeParentPath != null
 }

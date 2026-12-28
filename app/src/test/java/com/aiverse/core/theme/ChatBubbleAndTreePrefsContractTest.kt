@@ -15,6 +15,8 @@ class ChatBubbleAndTreePrefsContractTest {
         assertEquals(ChatBubbleStyle.CLASSIC_OUTLINE, ChatBubbleStyle.fromId(null))
         assertEquals(ChatBubbleStyle.CLASSIC_OUTLINE, ChatBubbleStyle.fromId(""))
         assertEquals(ChatBubbleStyle.CLASSIC_OUTLINE, ChatBubbleStyle.fromId("NO_BUBBLE"))
+        assertEquals(ChatBubbleStyle.COMIC, ChatBubbleStyle.defaultFor(ChatBubbleRole.USER))
+        assertEquals(ChatBubbleStyle.NO_BUBBLE, ChatBubbleStyle.defaultFor(ChatBubbleRole.ASSISTANT))
     }
 
     @Test fun fileTreePrefsDefaultMatchesLegacyBehavior() {
@@ -59,6 +61,7 @@ class ChatBubbleAndTreePrefsContractTest {
         val o = PluginStyleOverride()
         assertEquals(null, o.cardRadius); assertEquals(null, o.bubbleRadius); assertEquals(null, o.bubbleUserColor)
         assertEquals(null, o.topBarColor); assertEquals(null, o.drawerColor); assertEquals(null, o.iconColor); assertEquals(null, o.chatInput)
+        assertEquals(null, o.userBubbleStyle); assertEquals(null, o.assistantBubbleStyle)
         assertEquals(o, o.copy())
         val c = ChatInputStyleOverride(minHeight = 48, cornerRadius = 12, shadow = 2)
         assertEquals(48, o.copy(chatInput = c).chatInput!!.minHeight)

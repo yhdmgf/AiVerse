@@ -44,7 +44,7 @@ Each rule shows a decision icon (a checkmark for allow, a cross for deny), the t
 
 ## Disable Safety Interception
 
-There is a "Disable safety interception" switch at the top of the page, off by default.
+The "Disable safety interception" switch in the "Safety protection" group under "Settings → Tool authorization" is off by default.
 
 -   Off (default): AUTO mode still blocks catastrophic deletions — `rm` on the root directory, critical system directories (`/etc`, `/usr`, etc.), the workspace root directory, or the user home directory are rejected outright. Commands that cannot be judged statically and look destructive (such as `rm -rf $(...)`, `cat > /etc/xxx`) — those containing command substitution, sub-shells, or absolute-path redirections — are also blocked (the deletion target cannot be confirmed). At the same time, under AUTO the `Shizuku` tool still pops up for confirmation every time (not exempted by "allow everything"); whether `PhoneControl` asks depends only on the "Phone Control" settings. This is the bottom line against accidental deletion.
 -   On: in AUTO mode even this layer of interception is removed, all commands are allowed, and the `Shizuku` tool no longer prompts. Note that "Shizuku cannot be remembered" is not affected by this switch: under BUILD mode it is still confirmed one by one and cannot be remembered. `PhoneControl` is not affected by this switch and always follows the confirmation mode set on the "Phone Control" page. Safety interception under BUILD / PLAN modes is unaffected.
@@ -54,6 +54,40 @@ Before the switch is turned on, a confirmation dialog pops up, and its confirm b
 Only enable this when truly necessary
 
 Once enabled, destructive commands like `rm` under AUTO mode have no fallback at all. Only turn it on when you fully understand the risk and genuinely need it.
+
+## Allow All Tools with One Tap
+
+The same "Safety protection" group also has an "Allow all tools with one tap" switch (off by default). When on, tool calls in all sessions (terminal, server, MCP, files, etc.) execute directly without asking you one by one; turn it off whenever you no longer need it — turning it off needs no confirmation.
+
+-   Turning it on requires a mandatory confirmation dialog whose confirm button carries a **3-second countdown** and cannot be tapped until it ends.
+-   **Still denied**: dangerous operations in PLAN mode remain denied; writes outside the skill [file write whitelist](#skill-file-write-whitelist) remain denied; `PhoneControl` still follows the confirmation policy on the "Phone Control" page and is unaffected by this switch.
+-   **Still intercepted**: catastrophic deletions (`rm` on the root directory, critical system directories, the workspace root or the user home directory, etc.) remain blocked, and `Shizuku` still prompts every time and cannot be remembered. Only when "AUTO mode + Disable safety interception" both apply are these two also let through; neither applies under BUILD / PLAN.
+-   All other tools are allowed by default, including file-writing tools (as long as the target path is inside the whitelist above). It does not change the session's current mode, and PLAN mode's read-only restriction is not bypassed.
+
+::: danger Only enable when you fully trust the situation
+Once on, the AI can call terminal, server, MCP and file-writing tools without asking you. Turn it on temporarily only when you know exactly what the AI will do and need unattended operation.
+:::
+
+## Skill File Write Whitelist
+
+Enabled skills can declare paths the AI may write to via `file_whitelist` in the frontmatter of `SKILL.md`. The host takes the **union of all enabled skills' whitelists**: each entry is trimmed, trailing `/` removed, `~` expanded to the container home `/root`, and duplicates removed.
+
+-   **Empty whitelist** (default): no restriction; writes follow the normal authorization flow (confirmation each time by default; file writes under AUTO also ask unless the whole tool is allowed).
+-   **Non-empty whitelist**: for `writeFile`, `editFile`, and tools carrying the write-workspace capability with a `path` argument, the target path must equal an entry or lie under one; anything outside is denied, **in every mode without exception** (including AUTO and "Allow all tools with one tap"). Write tools without a `path` argument are not checked at this step.
+-   The scope is a union rather than per-skill isolation: if one enabled skill broadens the range, other enabled skills share it too; to tighten it, review the `file_whitelist` of every enabled skill together.
+-   The skill editor does not show this field, but saving writes it back unchanged; edit the `SKILL.md` text directly to set it.
+
+Example:
+
+```yaml
+---
+name: demo-skill
+description: Only organize output inside the specified directories
+file_whitelist: ["~/workspace/demo", "/root/workspace/shared/out"]
+---
+```
+
+`~` expands to `/root`, so `~/workspace/demo` is equivalent to `/root/workspace/demo`: writing `/root/workspace/demo/report.md` passes, while writing `/root/workspace/other.md` is denied.
 
 ## Elevating High-Risk Commands
 

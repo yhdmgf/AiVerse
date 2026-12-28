@@ -39,10 +39,10 @@ data class ThemePackage(
     val uiDensity: UIDensity get() = UIDensity.fromId(uiDensityId)
 
     /** 解析成强类型气泡样式（未知 id 回退经典描边）。 */
-    val userBubbleStyle: ChatBubbleStyle get() = ChatBubbleStyle.fromId(userBubbleStyleId)
+    val userBubbleStyle: ChatBubbleStyle get() = ChatBubbleStyle.fromId(userBubbleStyleId, ChatBubbleStyle.DEFAULT_USER)
 
     /** 解析成强类型 AI 气泡样式。 */
-    val assistantBubbleStyle: ChatBubbleStyle get() = ChatBubbleStyle.fromId(assistantBubbleStyleId)
+    val assistantBubbleStyle: ChatBubbleStyle get() = ChatBubbleStyle.fromId(assistantBubbleStyleId, ChatBubbleStyle.DEFAULT_ASSISTANT)
 
     companion object {
         /** 当前 JSON 序列化用 schema 版本，便于未来演进。 */

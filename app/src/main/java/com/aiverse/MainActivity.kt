@@ -15,6 +15,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
@@ -44,6 +45,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -55,10 +57,20 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
@@ -74,7 +86,7 @@ import androidx.compose.foundation.layout.size
 import compose.icons.FeatherIcons
 import compose.icons.feathericons.AlertCircle
 import androidx.compose.material3.Button
-import androidx.compose.material3.Icon
+import com.aiverse.core.ui.AppIcon as Icon
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.text.style.TextAlign
@@ -97,6 +109,8 @@ import com.aiverse.core.theme.LocalChatPanelOpacity
 import com.aiverse.core.theme.pluginDrawerBackground
 import com.aiverse.core.theme.UIDensity
 import com.aiverse.core.ui.BetaWatermark
+import com.aiverse.feature.plugins.presentation.PluginOverlayController
+import com.aiverse.feature.settings.presentation.component.decodeBackgroundBitmap
 import com.aiverse.core.ui.EndModalDrawer
 import com.aiverse.core.ui.rememberEndDrawerState
 import com.aiverse.core.ui.ImageSource
@@ -528,6 +542,8 @@ class MainActivity : ComponentActivity() {
                     drawerOpacity = merged.drawerOpacity,
                     bubbleUserColor = merged.bubbleUserColor,
                     bubbleUserTextColor = merged.bubbleUserTextColor,
+                    userBubbleStyle = com.aiverse.core.theme.ChatBubbleStyle.fromIdOrNull(merged.userBubbleStyle),
+                    assistantBubbleStyle = com.aiverse.core.theme.ChatBubbleStyle.fromIdOrNull(merged.assistantBubbleStyle),
                     topBarColor = merged.topBarColor,
                     topBarTextColor = merged.topBarTextColor,
                     drawerColor = merged.drawerColor,
@@ -583,6 +599,21 @@ class MainActivity : ComponentActivity() {
                     themePackRepository.startupBackground(themePackSelection)
                 }
             }
+            val placementGlobalEnabled by settingsViewModel.globalDisplayEnabled.collectAsStateWithLifecycle()
+            val placementPersonalPath by settingsViewModel.backgroundImagePath.collectAsStateWithLifecycle()
+            val placementPersonalAlpha by settingsViewModel.backgroundAlpha.collectAsStateWithLifecycle()
+            val placementPluginPath by (pluginThemeRepository?.backgroundPath ?: kotlinx.coroutines.flow.flowOf(null)).collectAsStateWithLifecycle(initialValue = null)
+            val placementPluginOpacity by (pluginThemeRepository?.backgroundOpacity ?: kotlinx.coroutines.flow.flowOf(null)).collectAsStateWithLifecycle(initialValue = null)
+            val placementBackgroundPath = if (placementGlobalEnabled) (placementPluginPath ?: placementPersonalPath) else null
+            val placementBackgroundAlpha = if (placementPluginPath != null) {
+                (placementPluginOpacity ?: 0.12f).coerceIn(0f, 0.2f)
+            } else {
+                placementPersonalAlpha.coerceIn(0f, 0.2f)
+            }
+            val placementConfig = LocalConfiguration.current
+            val placementDensity = LocalDensity.current
+            val placementWidthPx = with(placementDensity) { placementConfig.screenWidthDp.dp.roundToPx() }
+            val placementHeightPx = with(placementDensity) { placementConfig.screenHeightDp.dp.roundToPx() }
 
             AIEditorTheme(
                 darkTheme = darkTheme,
@@ -652,6 +683,14 @@ class MainActivity : ComponentActivity() {
                                 bridge = credentialRequestBridge
                             )
                         }
+                        // 全局背景图水印：叠在应用内容之上，不改变卡片与侧栏底色，避免文字重叠。
+                        BackgroundImageOverlay(
+                            path = placementBackgroundPath,
+                            imageAlpha = placementBackgroundAlpha,
+                            startupBitmap = if (placementPluginPath != null) preloadedBackground else null,
+                            width = placementWidthPx,
+                            height = placementHeightPx
+                        )
                         // beta 包全局水印，置于最上层，不拦截触摸。
                         BetaWatermark()
                     }
@@ -688,6 +727,64 @@ class MainActivity : ComponentActivity() {
 private const val DEFAULT_PANE_SPLIT = 0.5f
 private const val MIN_PANE_SPLIT = 0.3f
 private const val MAX_PANE_SPLIT = 0.7f
+
+@Composable
+private fun BackgroundImageOverlay(
+    path: String?,
+    imageAlpha: Float,
+    startupBitmap: androidx.compose.ui.graphics.ImageBitmap?,
+    width: Int,
+    height: Int
+) {
+    val imagePath = path ?: return
+    if (imageAlpha <= 0f) return
+    val overlayState by PluginOverlayController.state.collectAsStateWithLifecycle()
+    if (overlayState.suppressBackground) return
+    val bitmap by key(imagePath) {
+        produceState(startupBitmap, width, height) {
+            val fullSize = withContext(Dispatchers.IO) {
+                decodeBackgroundBitmap(imagePath, width.coerceAtLeast(1), height.coerceAtLeast(1))
+            }
+            if (fullSize != null) value = fullSize
+        }
+    }
+    bitmap?.let {
+        Image(
+            bitmap = it,
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier
+                .fillMaxSize()
+                .backgroundWithOverlayHoles(overlayState.bounds, imageAlpha)
+        )
+    }
+}
+
+private fun Modifier.backgroundWithOverlayHoles(
+    bounds: List<PluginOverlayController.Bounds>,
+    imageAlpha: Float
+): Modifier = this
+    .graphicsLayer {
+        alpha = imageAlpha
+        if (bounds.isNotEmpty()) compositingStrategy = CompositingStrategy.Offscreen
+    }
+    .drawWithContent {
+        drawContent()
+        bounds.forEach { bound ->
+            val path = Path().apply {
+                addRoundRect(
+                    RoundRect(
+                        rect = Rect(bound.left, bound.top, bound.right, bound.bottom),
+                        topLeft = CornerRadius(bound.topRadius),
+                        topRight = CornerRadius(bound.topRadius),
+                        bottomRight = CornerRadius(bound.bottomRadius),
+                        bottomLeft = CornerRadius(bound.bottomRadius)
+                    )
+                )
+            }
+            drawPath(path, Color.Transparent, blendMode = BlendMode.Clear)
+        }
+    }
 
 /**
  * 根导航容器。
@@ -746,6 +843,12 @@ fun AppNavigation(
     val settingsViewModel: SettingsViewModel = hiltViewModel()
     val workspaceViewModel: WorkspaceViewModel = hiltViewModel()
     val projectToolsViewModel: ProjectToolsViewModel = hiltViewModel()
+
+    // 全局显示开启且有背景图时，聊天页不再铺底层背景，改由顶层水印统一覆盖整个应用。
+    val globalDisplayEnabled by settingsViewModel.globalDisplayEnabled.collectAsStateWithLifecycle()
+    val globalPersonalBgPath by settingsViewModel.backgroundImagePath.collectAsStateWithLifecycle()
+    val globalPluginBgPath by (pluginThemeRepository?.backgroundPath ?: kotlinx.coroutines.flow.flowOf(null)).collectAsStateWithLifecycle(initialValue = null)
+    val globalBackgroundActive = globalDisplayEnabled && (globalPluginBgPath ?: globalPersonalBgPath) != null
 
     // Web 发消息桥：注册 ViewModel 的发送回调，Activity 销毁时解绑。
     DisposableEffect(agentViewModel) {
@@ -1418,15 +1521,18 @@ fun AppNavigation(
                                 AppThemeMode.DARK -> true
                                 AppThemeMode.LIGHT -> false
                             }
-                            ChatBackground(
-                                backgroundPath = pluginBgPath ?: chatBgPath,
-                                mask = chatBgMask,
-                                mode = if (pluginBgPath != null) com.aiverse.feature.settings.data.repository.BackgroundMode.COVER_CROP else chatBgMode,
-                                portraitHeight = chatBgPortraitHeight,
-                                isDarkTheme = chatBgDarkTheme,
-                                sharedBitmap = if (pluginBgPath != null) pluginBackgroundBitmap else null,
-                                imageAlpha = if (pluginBgPath != null) (pluginBgOpacity ?: 0.15f) else 1f
-                            )
+                            if (!globalBackgroundActive) {
+                                ChatBackground(
+                                    backgroundPath = pluginBgPath ?: chatBgPath,
+                                    // 主题包背景的不透明度已由主题自身 opacity 控制，不再叠加个人背景蒙版。
+                                    mask = if (pluginBgPath != null) 0f else chatBgMask,
+                                    mode = if (pluginBgPath != null) BackgroundMode.COVER_CROP else chatBgMode,
+                                    portraitHeight = chatBgPortraitHeight,
+                                    isDarkTheme = chatBgDarkTheme,
+                                    sharedBitmap = if (pluginBgPath != null) pluginBackgroundBitmap else null,
+                                    imageAlpha = if (pluginBgPath != null) (pluginBgOpacity ?: 0.15f) else 1f
+                                )
+                            }
                             // 插件「待升级」提示条数据源：进程级单例，启动时已在 onCreate 触发 refresh()。
                             val pendingPluginUpdates by pluginUpdateNotifier.pending.collectAsStateWithLifecycle()
                             CompositionLocalProvider(
@@ -2040,6 +2146,9 @@ fun AppNavigation(
                         }
                         onboardingCoordinator.nextStep()
                     }
+                    OnboardingStep.AUTO_MODE -> {
+                        onboardingCoordinator.nextStep()
+                    }
                     OnboardingStep.SEND_MESSAGE -> {
                         onboardingCoordinator.complete()
                     }
@@ -2098,6 +2207,9 @@ fun AppNavigation(
                         if (current != null && current.models.isNotEmpty()) {
                             agentViewModel.setSessionProviderModel(current.id, current.effectiveModel.ifEmpty { current.models.firstOrNull().orEmpty() })
                         }
+                        onboardingCoordinator.nextStep()
+                    }
+                    OnboardingStep.AUTO_MODE -> {
                         onboardingCoordinator.nextStep()
                     }
                     OnboardingStep.SEND_MESSAGE -> {

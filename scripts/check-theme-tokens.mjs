@@ -26,10 +26,6 @@ const css = readFileSync(join(root, UI_CSS_FILE), 'utf8');
 const provided = new Set(
   [...tokens.matchAll(/"(--[a-z0-9-]+)"\s+to\b/g)].map((match) => match[1])
 );
-// 宿主同时输出 --aiverse-* 与兼容旧页面的 --aicode-* 两套变量。
-for (const name of [...provided]) {
-  if (name.startsWith('--aiverse-')) provided.add('--aicode-' + name.slice('--aiverse-'.length));
-}
 if (provided.size === 0) {
   console.error(`未找到主题变量：${TOKENS_FILE}`);
   process.exit(1);

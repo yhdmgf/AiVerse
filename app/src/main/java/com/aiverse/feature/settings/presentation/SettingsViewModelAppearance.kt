@@ -332,6 +332,13 @@ import kotlinx.coroutines.CancellationException
         }
     }
 
+    /** 全局显示开关：开启后侧边栏会话与设置页卡片也显示背景图。 */
+    internal fun SettingsViewModel.setGlobalDisplayEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            backgroundSettingsRepository.setGlobalDisplayEnabled(enabled)
+        }
+    }
+
     /** 设置应用语言；tag 为空字符串或 null 表示跟随系统。 */
     internal fun SettingsViewModel.setLanguage(tag: String?) {
         viewModelScope.launch {

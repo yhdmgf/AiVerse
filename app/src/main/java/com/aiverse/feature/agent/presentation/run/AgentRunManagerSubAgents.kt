@@ -358,10 +358,14 @@ import javax.inject.Singleton
             "flushPendingNotifications: sid=$sessionId items=${items.size} state=${_agentStates.value[sessionId]}"
         )
         val workspacePath = sessionUseCase.getSessionById(sessionId)?.workspacePath.orEmpty()
+        val userMessageId = items.singleOrNull()
+            ?.takeIf { it.kind == AgentNotificationKind.USER_MESSAGE }
+            ?.userMessageId
         executeAgentRequestStream(
             request = AgentNotificationFormatter.buildMessage(items),
             projectRoot = workspacePath,
             targetSessionId = sessionId,
-            notificationSeqs = items.map { it.seq }
+            notificationSeqs = items.map { it.seq },
+            messageId = userMessageId
         )
     }

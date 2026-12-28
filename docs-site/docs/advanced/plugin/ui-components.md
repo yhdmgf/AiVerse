@@ -280,7 +280,7 @@ aicode.events.on((event) => {
 
 `status` 为 `running` / `success` / `error` / `cancelled`；这些事件只说明轮次状态，正文仍通过 `aicode.chat.listMessages` 读取。
 
-除文件变更、页面生命周期和运行状态事件外，页面还会收到宿主投递的只读观察事件：`app.foreground.changed`、`workspace.changed`、`chat.session.created`、`chat.session.selected`、`chat.session.deleted`、`chat.session.rewound`、`chat.model.changed`、`chat.mode.changed`、`chat.reasoning_effort.changed`、`chat.messages.changed`、`chat.message.edited`、`chat.messages.deleted`、`chat.approval.changed`，以及插件进程通过 `plugin.event` 主动推送的自定义事件。观察事件的 payload 与同名 `observe` Hook 一致（见 [Hooks](/advanced/plugin/hooks#只读观察事件)）；`provider.model.added` / `provider.model.removed` 只走插件进程 Hook，不会推送给页面。宿主只投递给当前可见且属于当前工作区的页面（`app.foreground.changed` 除外），隐藏或切换工作区期间的事件会被丢弃且不排队。页面首次打开或恢复时仍应主动读取当前状态。
+除文件变更、页面生命周期和运行状态事件外，页面还会收到宿主投递的只读观察事件：`app.foreground.changed`、`workspace.changed`、`chat.session.created`、`chat.session.selected`、`chat.session.deleted`、`chat.session.rewound`、`chat.model.changed`、`chat.mode.changed`、`chat.reasoning_effort.changed`、`chat.messages.changed`、`chat.queue.changed`、`chat.message.edited`、`chat.messages.deleted`、`chat.approval.changed`，以及插件进程通过 `plugin.event` 主动推送的自定义事件。观察事件的 payload 与同名 `observe` Hook 一致（见 [Hooks](/advanced/plugin/hooks#只读观察事件)）；`provider.model.added` / `provider.model.removed` 只走插件进程 Hook，不会推送给页面。宿主只投递给当前可见且属于当前工作区的页面（`app.foreground.changed` 除外），隐藏或切换工作区期间的事件会被丢弃且不排队。页面首次打开或恢复时仍应主动读取当前状态。
 
 `aicode.context()` 返回当前 `contextKey` 和 `visible`。文件方法可在最后一个 `options` 参数中传入 `{contextKey}`；上下文已经变化时请求返回 `STALE_CONTEXT`，用于拦截仍在排队的旧项目操作。异步刷新结果仍应在页面侧核对上下文，正在编辑的输入不得被刷新直接覆盖。
 

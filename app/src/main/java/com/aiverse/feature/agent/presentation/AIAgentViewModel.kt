@@ -219,6 +219,7 @@ import com.aiverse.feature.workspace.domain.FileEntry
 import com.aiverse.feature.workspace.domain.isValidFileEntryName
 import com.aiverse.feature.agent.domain.workflow.AgentEvent
 import com.aiverse.feature.agent.domain.workflow.OptimizeResult
+import com.aiverse.feature.agent.domain.mode.CustomMode
 import com.aiverse.feature.agent.domain.repository.InstalledAppRepository
 import java.io.BufferedOutputStream
 import java.io.FileOutputStream
@@ -253,6 +254,7 @@ import com.aiverse.feature.agent.presentation.run.onCommandFinished
 import com.aiverse.feature.agent.presentation.run.removeQueuedRequest
 import com.aiverse.feature.agent.presentation.run.resetGoalEmptyTurns
 import com.aiverse.feature.agent.presentation.run.setSelectedLocalSession
+import com.aiverse.feature.plugins.data.PluginModeStore
 import com.aiverse.feature.agent.presentation.run.start
 import com.aiverse.feature.agent.presentation.run.stopAgentSession
 import com.aiverse.feature.agent.presentation.run.stopAllAgents
@@ -322,6 +324,7 @@ class AIAgentViewModel @Inject constructor(
     internal val subAgentEventBus: SubAgentEventBus,
     internal val agentNotificationCenter: AgentNotificationCenter,
     internal val agentDefinitionRepository: AgentDefinitionRepository,
+    internal val pluginModeStore: PluginModeStore,
     internal val todoItemDao: TodoItemDao,
     internal val scheduledTaskDao: ScheduledTaskDao,
     internal val scheduledTaskRepository: ScheduledTaskRepository,
@@ -1320,6 +1323,17 @@ class AIAgentViewModel @Inject constructor(
 
     val currentSessionMode: StateFlow<AgentMode> = currentSessionState.map { it?.mode ?: AgentMode.BUILD }
         .stateIn(viewModelScope, SharingStarted.Eagerly, AgentMode.BUILD)
+
+    /** 当前启用的插件自定义模式列表（随插件启停、插件配置页保存刷新）。 */
+    val customModes: StateFlow<List<CustomMode>> = pluginModeStore.modes
+
+    /** 当前会话选中的自定义模式；插件停用/卸载或删除模式后为 null，会话自动回退到基础模式。 */
+    val currentCustomMode: StateFlow<CustomMode?> = combine(currentSessionState, pluginModeStore.modes) { session, modes ->
+        session?.customModeId?.let { key -> modes.firstOrNull { it.key == key } }
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    /** 主动重读插件数据目录里的 modes.json（配置页保存后菜单打开时调用）。 */
+    fun refreshCustomModes() = pluginModeStore.refresh()
 
     /** 可选 Agent 工作流（内置 + 已启用插件注册的 workflows）。 */
     val workflows: StateFlow<List<com.aiverse.feature.agent.domain.workflow.WorkflowDescriptor>> = workflowRegistry.workflows

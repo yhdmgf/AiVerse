@@ -11,6 +11,13 @@ class PluginThemeTokensTest {
     private val darkTheme = AppThemePreset.DEFAULT.dark
 
     @Test
+    fun allVariables_useAicodePrefix() {
+        val variables = PluginThemeTokens.variables(lightTheme.colorScheme, lightTheme.semanticColors, 1f)
+
+        assertEquals(emptyList<String>(), variables.keys.filterNot { it.startsWith("--aicode-") })
+    }
+
+    @Test
     fun lightTextFields_useAppOutlineAndFocusedSurface() {
         val variables = PluginThemeTokens.variables(lightTheme.colorScheme, lightTheme.semanticColors, 1f)
 

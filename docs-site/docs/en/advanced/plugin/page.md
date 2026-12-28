@@ -4,7 +4,7 @@ description: "AiVerse Docs — Page Bridge & Slot Entries: Plugin pages (slot pa
 
 # Page Bridge & Slot Entries
 
-## Page bridge (100 host branches)
+## Page bridge (104 host branches)
 
 Plugin pages (slot `page`, `workspaceTools.pageFile`, `configPage`, overlay `page`) are loaded by the host WebView; assets are served only through the virtual domain:
 
@@ -17,10 +17,13 @@ Page CSP: scripts only from the package or inline; styles, images and fonts may 
 ### Including and calling
 
 ```html
+<link rel="stylesheet" href="/__aicode/theme.css">
 <script src="/__aicode/aicode.js"></script>
 ```
 
-The host exposes `window.aicode`. Bridge calls return a Promise (except subscription APIs that return an unsubscribe/subscription function such as `events.on`, `ui.onBack`, and `fs.watch`, and the synchronous `applyTheme`); the low-level entry is `window.aicode.call(method, params)`, which also reaches branches without a dedicated wrapper such as `webview.login`. Rejections carry an Error with a `code` identical to the process-side codes.
+Vue, vue-router and the component library are bundled with the plugin page output; see [page build](/en/advanced/plugin/source-build#html-shell) for the page entry.
+
+The host exposes `window.aicode`. Bridge calls return a Promise (except subscription APIs that return an unsubscribe/subscription function such as `events.on`, `ui.onBack`, and `fs.watch`, and the synchronous `applyTheme`); the page SDK has no generic `call(method, params)` entry, so only the provided wrappers can be called. Rejections carry an Error with a `code` identical to the process-side codes.
 
 ```js
 const ctx = await window.aicode.context();
@@ -66,7 +69,7 @@ main {
 }
 ```
 
-Colors, spacing, radii and fonts all come from `/__aicode/theme.css`, which the host injects at page load (a virtual path generated live from the current theme, not a file in the package). It is written into `:root`; every variable exists under both the `--aiverse-*` prefix and the legacy `--aicode-*` prefix, and `aicode.js` re-applies them to the root element when the theme changes (light/dark, theme color, font scale):
+Colors, spacing, radii and fonts all come from `/__aicode/theme.css`, which the host injects at page load (a virtual path generated live from the current theme, not a file in the package). It is written into `:root`; every variable uses the `--aicode-*` prefix, and `aicode.js` re-applies them to the root element when the theme changes (light/dark, theme color, font scale):
 
 | Category | Variables | Source |
 | --- | --- | --- |
@@ -78,7 +81,7 @@ Colors, spacing, radii and fonts all come from `/__aicode/theme.css`, which the 
 | Radius | `radius-xs` 4 / `radius-sm` 8 / `radius-md` 10 / `radius-md-large` 12 / `radius-lg` 14 / `radius-xl` 16 | Fixed base values |
 | Other | `font-scale` (follows the app's font scale) `font-sans` `font-mono` `touch-target` 44 `switch-track` `switch-thumb` `dialog-surface` | — |
 
-Use `var(--aiverse-space-md)` and `var(--aiverse-radius-lg)` instead of hard-coded pixels so the page follows the app's theme and density; only write literal numbers where a fixed value is genuinely intended (like `gap: 12px` in the sample).
+Use `var(--aicode-space-md)` and `var(--aicode-radius-lg)` instead of hard-coded pixels so the page follows the app's theme and density; only write literal numbers where a fixed value is genuinely intended (like `gap: 12px` in the sample).
 
 ### Page-only branches (11)
 
@@ -91,14 +94,14 @@ Use `var(--aiverse-space-md)` and `var(--aiverse-radius-lg)` instead of hard-cod
 | `aicode.ui.setOverlay(visible, rect)` | in-page fullscreen panel |
 | `aicode.invoke(handler, args)` | calls a handler of the same plugin's process (`ui.invoke`); no cross-plugin calls; `handler` must match `^[A-Za-z][A-Za-z0-9_.-]{0,63}$`, `args` JSON text ≤ 256 KiB, 60-second timeout per call |
 | `aicode.sheet.setHeight(height)` | only for `presentation: "sheet"` drawers: reports content height as a 0.1–1 fraction of screen height; values below 0.1 are clamped to 0.1; the host sizes the drawer to it, overflow scrolls inside the WebView |
-| `aicode.fs.watch(path, options?, handler)` | subscribes to file source changes; `options` may include `{ recursive: true, contextKey? }`, and `watch(path, handler)` is also supported; the promise resolves to an unsubscribe function and is cancelled automatically when the page closes |
+| `aicode.fs.watch(path, options?, handler)` | subscribes to file source changes; `options` may include `{ recursive: true, contextKey?, channel? }`, and `watch(path, handler)` is also supported; the promise resolves to an unsubscribe function and is cancelled automatically when the page closes |
 | `aicode.style.getTokens()` | Read this plugin's current runtime appearance override; `tokens` is an empty object when none was written |
 | `aicode.style.setTokens(tokens)` | Write an override — takes effect immediately and is persisted; an empty object is equivalent to clearing |
 | `aicode.style.clearTokens()` | Drop the override and fall back to the manifest declaration |
 
 ### Page capabilities shared with the process
 
-The page bridge exposes the process capabilities below with the same params, returns and limits as the matching `host.*` methods, using the `aicode.` prefix. Not every process method has a page wrapper: **pages do not get port mappings (`host.ports.*` is process-only)**, logging exposes only `aicode.log.write`, and branches without a dedicated wrapper such as `webview.login` go through the generic `aicode.call`. Full mapping:
+The page bridge exposes the process capabilities below with the same params, returns and limits as the matching `host.*` methods, using the `aicode.` prefix. Not every process method has a page wrapper: **pages do not get port mappings (`host.ports.*` is process-only)**, logging exposes only `aicode.log.write`, and the page SDK has no generic call entry, so branches without a dedicated wrapper such as `webview.login` cannot be called directly from a page. Full mapping:
 
 | Namespace | Methods |
 | --- | --- |
@@ -108,7 +111,7 @@ The page bridge exposes the process capabilities below with the same params, ret
 | `aicode.terminal` | `run`, `poll`, `write`, `stop`, `close`, `list` |
 | `aicode.shizuku` | `exec(command, options)` |
 | `aicode.ssh` | `list()`, `exec(options)` |
-| `aicode.chat` | `listSessions`, `createSession`, `listMessages`, `sendMessage`, `setDraft`, `stop`, `openSession`, `getSession`, `renameSession`, `pinSession`, `deleteSession`, `getRunState`, `waitForRun`, `listApprovals`, `resolveToolApproval`, `resolveQuestion`, `resolvePlanApproval` |
+| `aicode.chat` | `listSessions`, `createSession`, `listMessages`, `sendMessage`, `listQueuedMessages`, `cancelMessage`, `editMessage`, `sendFile`, `setDraft`, `stop`, `openSession`, `getSession`, `renameSession`, `pinSession`, `deleteSession`, `getRunState`, `waitForRun`, `listApprovals`, `resolveToolApproval`, `resolveQuestion`, `resolvePlanApproval` |
 | `aicode.model` | `listProviders`, `listModels`, `create`, `close`, `start`, `read`, `cancel`, plus the page-only convenience `stream` |
 | `aicode.providers` | `register`, `unregister`, `setBaseUrl`, `listModels`, `addModel`, `deleteModel`, `setModelContext`, `setApiKey` |
 | `aicode.sessionSource` | `setMessages`, `pushEvent` |
@@ -122,7 +125,6 @@ The page bridge exposes the process capabilities below with the same params, ret
 | `aicode.askUser` | `pick(options)`: host-rendered single-select picker, returns `{ selected }` when chosen or `{ canceled: true }` when canceled; `options` is `{ sessionId, title?, options: [{ id, label, description? }], version? }` with `title` ≤ 200, 1–20 `options`, non-empty unique `id` ≤ 100, non-empty `label` ≤ 200, `description` ≤ 500; `version` defaults to 1 and a value above 1 returns `{ status: "UNSUPPORTED" }` |
 | `aicode.overlay` | `create`, `update`, `close`, `postMessage`, plus overlay-page-only `self()`, `moveBy(dx, dy)`, `resize(width, height, options)`, `setDragRegion(rect)`, `setVisibilityPolicy(policy)`, `onMessage(handler)` |
 | `aicode.tip` | `tip(options)` — in-chat tip banner |
-| `aicode.call` | `call('webview.login', options)`; the SDK has no `aicode.webview` wrapper, so in-app login goes through the generic `call` |
 | `aicode.log` | `write(level, message, options)` |
 | `aicode.ui` | `openUrl(url)` |
 | `aicode.applyTheme` | `applyTheme(variables)` — writes host theme variables onto `document.documentElement` |
@@ -135,7 +137,7 @@ Events pushed by the process via the SDK `emit(name, payload)` (the `plugin.even
 
 - Run state: `chat.run.started` / `chat.run.finished`;
 - Page lifecycle: `ui.lifecycle`;
-- Read-only observation events: `app.foreground.changed`, `workspace.changed`, `chat.session.created`, `chat.session.selected`, `chat.session.deleted`, `chat.session.rewound`, `chat.model.changed`, `chat.mode.changed`, `chat.reasoning_effort.changed`, `chat.messages.changed`, `chat.message.edited`, `chat.messages.deleted`, `chat.approval.changed`.
+- Read-only observation events: `app.foreground.changed`, `workspace.changed`, `chat.session.created`, `chat.session.selected`, `chat.session.deleted`, `chat.session.rewound`, `chat.model.changed`, `chat.mode.changed`, `chat.reasoning_effort.changed`, `chat.messages.changed`, `chat.queue.changed`, `chat.message.edited`, `chat.messages.deleted`, `chat.approval.changed`.
 
 Observation events share their payload with the process-side `observe` hooks of the same name (see [Hooks](./hooks)); `provider.model.added` / `provider.model.removed` are delivered only to the owning plugin's process hook and are never pushed to pages. The host delivers them only to pages that are currently visible and belong to the current workspace (`app.foreground.changed` is exempt from the workspace check). Events are dropped without queueing while a page is hidden or in another workspace, so pages should re-read current state after becoming visible again. Returns an unsubscribe function.
 

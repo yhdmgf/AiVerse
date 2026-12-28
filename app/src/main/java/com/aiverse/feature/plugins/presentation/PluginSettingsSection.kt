@@ -17,7 +17,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
+import com.aiverse.core.ui.AppIcon as Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
@@ -74,12 +74,12 @@ import com.aiverse.feature.git.presentation.refresh
 
 /**
  * 设置 → 插件主入口：插件列表（已安装 / 开发中 / 商店 tab）、
- * 插件详情页、右上角「＋」导入与「⚙」设置弹层。
+ * 插件详情页、右上角「＋」导入与「⚙」设置子页。
  *
- * 详情与导入均在组件内切换，不新增 SettingsSection 路由，最小侵入 AiVerse 设置页。
+ * 详情、导入与插件设置都在 SettingsScreen 的分区体系内切换，不新增独立路由。
  *
  * 移植适配说明：
- * - 顶栏标题/返回由 AiVerse SettingsScreen 统一提供，本组件只渲染操作行（导入 + 设置）。
+ * - 顶栏标题/返回由 AiVerse SettingsScreen 统一提供，本组件只渲染操作行（导入）。
  * - [PluginsViewModel] 通过 Hilt 注入；商店/开发者详情与插件配置页均由并行子代理落地，直接接入。
  *
  * TODO(P2): 仅剩 data 层类型（permission/开发者/商店设置仓库、PluginDevPackageBuilder）与
@@ -92,7 +92,6 @@ internal fun PluginSettingsSection(
     /** 强制初始 tab 索引；null 沿用上次停留位置。 */
     initialTab: Int? = null,
     onImport: (() -> Unit) -> Unit = {},
-    onOpenSettings: (() -> Unit) -> Unit = {},
     /** 详情页是否占屏：为 true 时 SettingsScreen 隐藏外层分区顶栏，避免与外层「插件」栏叠成两条。 */
     onDetailVisibilityChanged: (Boolean) -> Unit = {},
     /** 从日志页返回时恢复详情页的插件 id。 */
@@ -106,6 +105,7 @@ internal fun PluginSettingsSection(
     // 商店详情页的分享走商店 ViewModel（下载/缓存插件包由它复用 PluginIndexClient）。
     val storeViewModel: PluginStoreViewModel = hiltViewModel()
     val plugins by viewModel.plugins.collectAsStateWithLifecycle()
+    val devPlugins by viewModel.devPlugins.collectAsStateWithLifecycle()
     val loaded by viewModel.loaded.collectAsStateWithLifecycle()
     val devMode by viewModel.devMode.collectAsStateWithLifecycle()
     val devProjects by viewModel.devProjects.collectAsStateWithLifecycle()
@@ -119,10 +119,6 @@ internal fun PluginSettingsSection(
     val chatDisplayGranted by viewModel.chatDisplayGrantedPluginIds.collectAsStateWithLifecycle()
     val selectedPluginThemeKey by viewModel.selectedPluginThemeKey.collectAsStateWithLifecycle()
     val dependencyStates by viewModel.dependencyStates.collectAsStateWithLifecycle()
-    val indexSources by viewModel.indexSources.collectAsStateWithLifecycle()
-    val sourceError by viewModel.sourceError.collectAsStateWithLifecycle()
-    val downloadMirror by viewModel.downloadMirror.collectAsStateWithLifecycle()
-    val updateNotifyEnabled by viewModel.updateNotifyEnabled.collectAsStateWithLifecycle()
     val languageServerInstall by viewModel.languageServerInstall.collectAsStateWithLifecycle()
     val pendingToggles by viewModel.pendingToggles.collectAsStateWithLifecycle()
 
@@ -158,7 +154,7 @@ internal fun PluginSettingsSection(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var selectedPluginId by rememberSaveable { mutableStateOf<String?>(initialDetailPluginId) }
-    var showSettings by rememberSaveable { mutableStateOf(false) }
+    var showAddSheet by rememberSaveable { mutableStateOf(false) }
     var selectedStoreItem by remember { mutableStateOf<PluginStoreItem?>(null) }
     var selectedDevProject by remember { mutableStateOf<PluginDevProject?>(null) }
     // 记住插件列表当前 tab：从商店详情返回时恢复到商店（page 2）而非已安装（page 0）。
@@ -166,15 +162,10 @@ internal fun PluginSettingsSection(
     val zipLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         uri?.let(viewModel::import)
     }
-    // 顶栏「＋」导入与「⚙」设置按钮由 SettingsScreen 统一 TopAppBar 提供；
-    // 通过上报回调把「拉起系统文件选择器」「打开设置弹层」暴露给父级（路径 B）。
+    // 顶栏「＋」先弹「添加插件」选择本地导入或仓库 / 链接导入；
+    // 通过上报回调把触发入口暴露给父级 TopAppBar，「⚙」由父级直接切到插件设置分区。
     LaunchedEffect(Unit) {
-        onImport {
-            zipLauncher.launch(
-                arrayOf("application/zip", "application/octet-stream", "application/x-zip-compressed")
-            )
-        }
-        onOpenSettings { showSettings = true }
+        onImport { showAddSheet = true }
     }
     LaunchedEffect(selectedPluginId) { onDetailPluginChanged(selectedPluginId) }
     val selectedPlugin = plugins.firstOrNull { it.id == selectedPluginId }
@@ -273,6 +264,18 @@ internal fun PluginSettingsSection(
     // 导入/预览确认弹层宿主：放在所有提前 return 的子页分支之前，确保商店详情页点「安装」
     // 也能立即弹出预览（之前只渲染在插件列表页，详情页提前 return 导致预览要返回列表才出现）。
     PluginImportHost(viewModel = viewModel)
+    if (showAddSheet) {
+        PluginAddSheet(
+            viewModel = viewModel,
+            onImportFile = {
+                showAddSheet = false
+                zipLauncher.launch(
+                    arrayOf("application/zip", "application/octet-stream", "application/x-zip-compressed")
+                )
+            },
+            onDismiss = { showAddSheet = false }
+        )
+    }
 
     if (selectedPlugin != null) {
         val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
@@ -398,9 +401,10 @@ internal fun PluginSettingsSection(
             )
             PluginDevDetailSection(
                 project = devProject,
-                plugins = plugins,
+                plugins = devPlugins,
                 devRootPath = viewModel.devRootPath,
-                onInstall = { viewModel.installDevProject(devProject) }
+                onInstall = { viewModel.installDevProject(devProject) },
+                onUninstall = { viewModel.uninstall(devProject.pluginId) }
             )
         }
         return
@@ -410,6 +414,7 @@ internal fun PluginSettingsSection(
         Column(modifier = Modifier.fillMaxSize()) {
             PluginsSection(
                 plugins = plugins,
+                devPlugins = devPlugins,
                 loaded = loaded,
                 devMode = devMode,
                 devProjects = devProjects,
@@ -459,28 +464,6 @@ internal fun PluginSettingsSection(
                 onOpenStoreDetail = { selectedStoreItem = it }
             )
         }
-    }
-
-    if (showSettings) {
-        PluginSettingsSheet(
-            devMode = devMode,
-            devRootPath = viewModel.devRootPath,
-            sources = indexSources,
-            sourceError = sourceError,
-            downloadMirror = downloadMirror,
-            updateNotifyEnabled = updateNotifyEnabled,
-            onSetUpdateNotifyEnabled = viewModel::setUpdateNotifyEnabled,
-            onAddSource = viewModel::addIndexSource,
-            onRemoveSource = viewModel::removeIndexSource,
-            onSetSourceEnabled = viewModel::setSourceEnabled,
-            onClearSourceError = viewModel::clearSourceError,
-            onSetDownloadMirror = viewModel::setDownloadMirror,
-            onSetDevMode = viewModel::setDevMode,
-            onDismiss = {
-                showSettings = false
-                viewModel.savePluginSettings()
-            }
-        )
     }
 }
 

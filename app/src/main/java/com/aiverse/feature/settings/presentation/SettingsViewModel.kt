@@ -666,6 +666,9 @@ class SettingsViewModel @Inject constructor(
     internal val _updateCheckChannel = MutableStateFlow(updateCheckSettingsRepository.channel)
     val updateCheckChannel: StateFlow<UpdateChannel> = _updateCheckChannel.asStateFlow()
 
+    internal val _updateCheckUseMirror = MutableStateFlow(updateCheckSettingsRepository.useMirror)
+    val updateCheckUseMirror: StateFlow<Boolean> = _updateCheckUseMirror.asStateFlow()
+
     /** 更新包下载协程；重试前先顶掉上一个，避免两路并发写同一状态。 */
     internal var apkDownloadJob: Job? = null
 
@@ -760,13 +763,13 @@ class SettingsViewModel @Inject constructor(
     internal val _iconColorEnabled = MutableStateFlow(true)
     val iconColorEnabled: StateFlow<Boolean> = _iconColorEnabled.asStateFlow()
 
-    internal val _bubbleStyle = MutableStateFlow(ChatBubbleStyle.CLASSIC_OUTLINE)
+    internal val _bubbleStyle = MutableStateFlow(ChatBubbleStyle.DEFAULT_USER)
     val bubbleStyle: StateFlow<ChatBubbleStyle> = _bubbleStyle.asStateFlow()
 
-    internal val _userBubbleStyle = MutableStateFlow(ChatBubbleStyle.CLASSIC_OUTLINE)
+    internal val _userBubbleStyle = MutableStateFlow(ChatBubbleStyle.DEFAULT_USER)
     val userBubbleStyle: StateFlow<ChatBubbleStyle> = _userBubbleStyle.asStateFlow()
 
-    internal val _assistantBubbleStyle = MutableStateFlow(ChatBubbleStyle.CLASSIC_OUTLINE)
+    internal val _assistantBubbleStyle = MutableStateFlow(ChatBubbleStyle.DEFAULT_ASSISTANT)
     val assistantBubbleStyle: StateFlow<ChatBubbleStyle> = _assistantBubbleStyle.asStateFlow()
 
     /** 聊天页自定义背景图文件路径（null=未设置），供设置弹窗展示与预览。 */
@@ -792,6 +795,10 @@ class SettingsViewModel @Inject constructor(
 
     internal val _settingsBackgroundEnabled = MutableStateFlow(false)
     val settingsBackgroundEnabled: StateFlow<Boolean> = _settingsBackgroundEnabled.asStateFlow()
+
+    /** 全局显示开关：开启后侧边栏会话与设置页卡片也显示背景图。 */
+    internal val _globalDisplayEnabled = MutableStateFlow(true)
+    val globalDisplayEnabled: StateFlow<Boolean> = _globalDisplayEnabled.asStateFlow()
 
     /** 当前完整外观配置（主题包槽位 + 个人背景 + 配色来源），供主题包设置面板预览与选择。 */
     internal val _appearanceConfiguration = MutableStateFlow(AppearanceConfiguration.Default)
@@ -1129,12 +1136,10 @@ class SettingsViewModel @Inject constructor(
         get() = context.packageName == RELEASE_APPLICATION_ID ||
             context.packageName.endsWith(".debug") || context.packageName.endsWith(".beta")
 
-    /**
-     * 是否测试包（debug / beta）：包名带 .debug / .beta 后缀。测试包不参与检查更新（见 [checkUpdate]），
-     * 且关于页隐藏更新入口——包名与正式版不同，应用内升级会把测试机导向正式包。
-     */
-    val isTestPackage: Boolean
-        get() = context.packageName != RELEASE_APPLICATION_ID
+    /** 是否支持检查更新：正式包与 debug 包支持，beta 测试包不参与检查更新。 */
+    val updateCheckSupported: Boolean
+        get() = context.packageName == RELEASE_APPLICATION_ID ||
+            context.packageName.endsWith(".debug")
 
 
 

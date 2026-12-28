@@ -1,16 +1,16 @@
 ---
-description: "AiVerse 文档「进程侧 host.* 接口」：列出插件进程可调用的 106 个宿主方法，涵盖文件、终端、会话、网络与通知等能力及错误码。"
+description: "AiVerse 文档「进程侧 host.* 接口」：列出插件进程可调用的 110 个宿主方法，涵盖文件、终端、会话、网络与通知等能力及错误码。"
 ---
 
 # 进程侧 host.* 接口
 
-## 进程侧 host.* 方法表（106 个）
+## 进程侧 host.* 方法表（110 个）
 
 进程用 `{"jsonrpc":"2.0","id":"...","method":"host.xxx","params":{...}}` 调用，宿主回 `result` 或 `error`（`error.code` 是稳定错误码，如 `PARAM_MISSING`、`PATH_DENIED`、`TOO_LARGE`、`PLUGIN_INACTIVE`）。方法名与 SDK `HostMethodMap` 一一对应，由 `scripts/check-host-methods.mjs` 校验。
 
 ### 文件 `host.fs.*`（11）
 
-路径为当前执行环境的真实绝对路径：本地模式是容器内路径（与终端一致），SSH 模式是远端路径；`~` 展开到 home；裸相对路径挂到工作区根；`data://` 映射到插件自己的数据目录（卸载时清除）。单次读 ≤ 512 KiB，写 ≤ 1 MiB，列表最多 500 项，路径 ≤ 1024 字符，不能修改受保护的根目录。
+路径为当前执行环境的真实绝对路径：本地模式是容器内路径（与终端一致），SSH 模式是远端路径；`~` 展开到 home；裸相对路径挂到工作区根；`data://` 映射到插件自己的数据目录（卸载时清除）。单次读 ≤ 512 KiB，写 ≤ 1 MiB，列表最多 500 项，路径 ≤ 1024 字符，不能修改受保护的根目录。所有 `host.fs.*`、`host.bash`、`host.terminal.run` 与 `host.chat.sendFile` 都接受可选 `channel`（`follow` 默认跟随当前执行环境，`local` 固定手机本地，`remote` 固定当前 SSH 服务器并要求 App 处于远程模式）；显式通道只作用于本次调用，不修改全局执行模式，非法值报 `PARAM_INVALID`，当前模式不支持该通道报 `CHANNEL_UNAVAILABLE`；远程模式下显式 `local` 只切换到本地容器 HOME，不绑定任何本地工作区，工作区根回退到本地 HOME。
 
 | 方法 | 入参 | 返回 |
 | --- | --- | --- |
@@ -30,8 +30,8 @@ description: "AiVerse 文档「进程侧 host.* 接口」：列出插件进程�
 
 | 方法 | 入参 | 返回 / 说明 |
 | --- | --- | --- |
-| `host.bash` | `command`（≤ 4000 字符），`timeout`（秒，默认 30，上限 300） | `{ output, exitCode, truncated }`；在当前工作区一次性执行 |
-| `host.terminal.run` | `command`, `title`（≤ 120） | `{ tabId, state }`；在共享终端新建标签，页面关闭不停止 |
+| `host.bash` | `command`（≤ 4000 字符），`timeout`（秒，默认 30，上限 300），`channel?` | `{ output, exitCode, truncated }`；在工作区一次性执行 |
+| `host.terminal.run` | `command`, `title`（≤ 120），`channel?` | `{ tabId, state }`；在共享终端新建标签，页面关闭不停止；标签绑定创建时的通道 |
 | `host.terminal.poll` | `tabId`, `offset` | `{ output, offset, state, exitCode?, truncated }`；`state` 为 `running` / `finished` / `cancelled`，命令结束后返回真实 `exitCode` |
 | `host.terminal.write` | `tabId`, `text`, `appendNewline`（默认 true） | `{ ok }` |
 | `host.terminal.stop` | `tabId` | 发 Ctrl-C；2 秒内未退出则直接关闭标签 |
@@ -56,16 +56,20 @@ description: "AiVerse 文档「进程侧 host.* 接口」：列出插件进程�
 
 `host.ports.forward` 把服务器视角的 `host:port` 映射到手机 `127.0.0.1:localPort`；同一插件对同一 `host:port` 重复 `forward` 会复用已有映射。`localPort` 是期望端口，被占用或未指定时由宿主分配，实际以返回值为准。进程退出时该插件的全部映射被回收。
 
-### 聊天与会话 `host.chat.*`（18）
+### 聊天与会话 `host.chat.*`（22）
 
 全部限定当前工作区。
 
 | 方法 | 入参 | 返回 |
 | --- | --- | --- |
 | `host.chat.listSessions` | `includeSubagents?`（默认 false），`limit?`（默认 50，范围 1–200） | `{ sessions: [...] }` |
-| `host.chat.createSession` | `title?`, `mode?`（仅 `build` / `plan`，`auto` 返回 `MODE_UNSUPPORTED`） | `{ session }` |
+| `host.chat.createSession` | `title?`, `mode?`（`build` / `plan` / `auto`） | `{ session }` |
 | `host.chat.listMessages` | `sessionId`, `limit?`（默认 50，范围 1–200）, `before` / `after`（时间戳，二选一） | `{ sessionId, messages, hasMore }`；单次返回内容总字符超过 1,000,000 时会截断并令 `hasMore: true` |
-| `host.chat.sendMessage` | `sessionId`, `text` | `{ sessionId, accepted }`；真正发送一轮对话 |
+| `host.chat.sendMessage` | `sessionId`, `text`, `interject?` | `{ sessionId, messageId, accepted }`；`text` 非空且 ≤ 32000 字符；目标会话空闲时直接发送，忙碌时默认入队等待，`interject: true` 改为作为用户插话搭车送达；忙碌时返回后可通过 `listQueuedMessages` 查询队列 |
+| `host.chat.listQueuedMessages` | `sessionId` | `{ sessionId, messages: [{ messageId, text, createdAt, position }] }` |
+| `host.chat.cancelMessage` | `sessionId`, `messageId?` 或 `all?` | `{ sessionId, cancelled }`；`cancelled` 为取消的排队消息数量；`messageId` 与 `all` 均未提供报 `PARAM_INVALID`，指定 `messageId` 未匹配到排队消息报 `MESSAGE_NOT_FOUND` |
+| `host.chat.editMessage` | `sessionId`, `messageId`, `text` | `{ sessionId, messageId, queued, ok }`；`text` 非空且 ≤ 32000 字符；优先改排队消息（`queued: true`），否则编辑已落库的用户消息（`queued: false`，仅允许 USER 角色，否则 `MESSAGE_NOT_EDITABLE`；找不到消息报 `MESSAGE_NOT_FOUND`） |
+| `host.chat.sendFile` | `sessionId`, `path`, `name?`, `mimeType?`, `text?`, `channel?` | `{ sessionId, messageId, fileName, path, sizeBytes, accepted }`；读取 `channel` 指定的源文件并发送为附件；文件不存在或不是文件报 `NOT_FOUND`，超过「发送文件大小上限」报 `TOO_LARGE`；未传 `text` 时使用宿主默认文件提示文案 |
 | `host.chat.setDraft` | `sessionId?`, `text`, `append`（默认 false）, `at?`（`"cursor"` 在当前光标/选区处插入，有选区替换选区，写完光标停插入末尾） | `{ sessionId?, accepted }` |
 | `host.chat.stop` | `sessionId` | `{ sessionId, accepted }` |
 | `host.chat.openSession` | `sessionId` | `{ sessionId, accepted }`；切换到该会话 |
@@ -74,12 +78,14 @@ description: "AiVerse 文档「进程侧 host.* 接口」：列出插件进程�
 | `host.chat.renameSession` | `sessionId`, `title` | `{ ok, session }` |
 | `host.chat.pinSession` | `sessionId`, `pinned` | `{ ok, session }` |
 | `host.chat.deleteSession` | `sessionId` | `{ sessionId, accepted }` |
-| `host.chat.getRunState` | `sessionId` | `{ sessionId, run }` |
+| `host.chat.getRunState` | `sessionId` | `{ sessionId, run, queuedCount }`；`queuedCount` 为当前待执行排队消息数 |
 | `host.chat.waitForRun` | `sessionId`, `timeoutMs?`（默认 120000，范围 1000–600000） | `{ sessionId, timedOut, run }` |
 | `host.chat.listApprovals` | `sessionId` | `{ sessionId, tool, question, plan }`，无则为 `null` |
 | `host.chat.resolveToolApproval` | `sessionId`, `requestId`, `choice`（`once` / `allow` / `always` / `reject` / `deny`） | `{ ok }`；不可记忆的请求写 `always` 报 `NOT_REMEMBERABLE` |
 | `host.chat.resolveQuestion` | `sessionId`, `requestId`, `answers: [{ question, selected: [...], customText? }]`；`customText` 去空白非空且 ≤ 2000 字符 | `{ ok }`；无待答问题报 `APPROVAL_NOT_FOUND` |
 | `host.chat.resolvePlanApproval` | `sessionId`, `requestId`, `choice`（`approve` / `refine`；`reject` 为 `refine` 别名） | `{ ok }` |
+
+`sendMessage` / `sendFile` / `setDraft` / `stop` / `openSession` / `deleteSession` 需要聊天页存活（App 主界面存在时即满足），否则返回 `CHAT_UI_UNAVAILABLE`；聊天页请求队列已满返回 `CHAT_BUSY`。
 
 ### 模型句柄 `host.model.*`（7，需声明 `modelAccess`）
 

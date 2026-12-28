@@ -90,20 +90,23 @@ import dagger.hilt.android.qualifiers.ApplicationContext
     }
 
     internal suspend fun BrowserManager.goBack(tabId: String? = null): Boolean =
-        navigateHistory(tabId, { it.canGoBack() }) { it.goBack() }
+        navigateHistory(tabId, { it.canGoBack() }, { it.goBack() }, step = -1)
 
     internal suspend fun BrowserManager.goForward(tabId: String? = null): Boolean =
-        navigateHistory(tabId, { it.canGoForward() }) { it.goForward() }
+        navigateHistory(tabId, { it.canGoForward() }, { it.goForward() }, step = 1)
 
     internal suspend fun BrowserManager.navigateHistory(
         tabId: String?,
         canGo: (WebView) -> Boolean,
-        action: (WebView) -> Unit
+        action: (WebView) -> Unit,
+        step: Int
     ): Boolean = withContext(Dispatchers.Main) {
         val tab = resolveTab(tabId)
         val wv = tab.webView
         if (!canGo(wv)) return@withContext false
         val before = wv.url.orEmpty()
+        val targetUrl = historyTargetUrl(wv, step).orEmpty().ifEmpty { tab.url.ifEmpty { before } }
+        beginNavigation(tab, targetUrl)
         val deferred = CompletableDeferred<Result<String>>()
         tab.loadDeferred = deferred
         action(wv)
@@ -134,6 +137,13 @@ import dagger.hilt.android.qualifiers.ApplicationContext
         true
     }
 
+    private fun historyTargetUrl(wv: WebView, step: Int): String? {
+        val list = wv.copyBackForwardList() ?: return null
+        val index = list.currentIndex + step
+        if (index < 0 || index >= list.size) return null
+        return list.getItemAtIndex(index)?.url?.takeIf { it.isNotBlank() }
+    }
+
     internal suspend fun BrowserManager.currentHref(tab: BrowserManager.TabHolder): String {
         return unescapeJsString(tab.webView.evaluateJavascriptSync("(function(){return location.href})()"))
     }
@@ -149,6 +159,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
         val tab = resolveTab(tabId)
         val deferred = CompletableDeferred<Result<String>>()
         tab.loadDeferred = deferred
+        beginNavigation(tab, tab.url)
         tab.webView.reload()
         withTimeout(BrowserManager.NAVIGATE_TIMEOUT_MS) { deferred.await() }.getOrThrow()
     }
@@ -196,7 +207,10 @@ import dagger.hilt.android.qualifiers.ApplicationContext
         // ④ 刷新当前激活页，让清理立即生效（失败不阻塞结果）
         runCatching {
             findTab(activeTabId)?.let { tab ->
-                if (tab.url.isNotBlank()) tab.webView.reload()
+                if (tab.url.isNotBlank()) {
+                    beginNavigation(tab, tab.url)
+                    tab.webView.reload()
+                }
             }
         }.onFailure { e ->
             FileLogger.w(BrowserManager.TAG, "清缓存后刷新当前页失败", e)

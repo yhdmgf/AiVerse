@@ -10,6 +10,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
@@ -22,18 +23,22 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -70,6 +75,7 @@ internal fun PinnedMessageRail(
     visibleMessageIds: Set<String>,
     onPinClick: (AgentUIMessage) -> Unit,
     onPinLongPress: (AgentUIMessage) -> Unit,
+    bottomContentPadding: Dp = 0.dp,
     modifier: Modifier = Modifier
 ) {
     if (pins.isEmpty()) return
@@ -77,10 +83,19 @@ internal fun PinnedMessageRail(
     val attachmentLabel = stringResource(R.string.chat_pinned_attachment_label)
     val fallbackLabel = stringResource(R.string.chat_pinned_fallback_label)
     val unpinHint = stringResource(R.string.chat_pinned_long_press_hint)
-    Box(modifier = modifier.fillMaxSize()) {
+    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+        var railHeightPx by remember { mutableIntStateOf(0) }
         Column(
             modifier = Modifier
                 .align(Alignment.CenterStart)
+                .offset {
+                    // 与消息导航同一套底部避让（issue #831）：默认垂直居中，被输入栏/键盘盖住时
+                    // 上移最少必要量，避免靠下的标签被底部悬浮层挡住。
+                    val halfSpare = ((constraints.maxHeight - railHeightPx) / 2).coerceAtLeast(0)
+                    val overlap = bottomContentPadding.roundToPx() - halfSpare
+                    IntOffset(0, -overlap.coerceIn(0, halfSpare))
+                }
+                .onSizeChanged { railHeightPx = it.height }
                 .padding(start = 2.dp),
             verticalArrangement = Arrangement.spacedBy(5.dp)
         ) {

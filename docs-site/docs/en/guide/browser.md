@@ -184,6 +184,12 @@ The selectors of `click`, `fill`, `hover`, `getText`, `getHtml`, `scroll`, and `
 
 `getBackbone` returns the accessibility tree: each node looks like `{role,name,ref,url,value,children}`, where `role` is the accessible role derived from the tag / `role` attribute (`link`/`button`/`textbox`/`heading`/`navigation`…), `name` is the accessible name (`aria-label`/`aria-labelledby`/`alt`/`placeholder`/associated `label`/content text), and `ref` is only assigned to interactive elements. `script`/`style` and invisible elements are filtered out, and nodes beyond `maxDepth` are marked with `truncated:true`.
 
+## Website Certificate Errors
+
+When you open a site whose certificate has expired, does not match the domain, or is not trusted (such as a self-signed certificate), the browser does not show a blank page. Instead it shows a warning dialog explaining the host and the specific reason (tap the reason to view the certificate's issued-to, issuer, and validity period). After you cancel, the page keeps the error message and reload button.
+
+Tapping "Confirm" allows the page to load only this time; if you check "Don't ask again during this browsing session", the browser will not ask again for that host during the current browsing session. Refreshing, opening a new page, or closing the browser panel clears the one-time allowance and validates the certificate again. When the AI operates the page in the background, it will not ignore certificate errors automatically; the specific reason is returned to the AI.
+
 ## What to Do About Operation Timeouts
 
 When the AI opens a web page it waits for the page to finish loading, and if it still isn't done after more than 30 seconds it reports an operation timeout. This doesn't mean the browser isn't initialized: first open the browser panel to check whether the page is already displayed, then check the network, proxy, or login state, and only after confirming let the AI continue operating. If you only need the page's body text or static HTML, you can have the AI use web fetching instead of waiting for the browser to render.
@@ -202,10 +208,34 @@ Actions on the management page:
 -   **Select**: tap a service row to make it the service in use; the selected row is highlighted.
 -   **Reorder**: long-press a service row and drag to adjust the order.
 -   **Delete**: swipe left on a service row to delete it (at least one must be kept).
--   **Configure**: tap a service row to enter its details, where you can set the API Key, custom address, search depth, number of results, etc., and use "Test" to verify connectivity.
+-   **Configure**: tap a service row to enter its detail page. The fields shown depend on the service type, and changes are saved immediately with no separate Save button; services that use an API Key also show a "Get API key" link that opens the service's console.
+-   **Test**: the detail page has a test card at the bottom. Enter a query and tap "Run" to call the current service directly; on success it shows the answer (when the service returns one) and the result list (title, link, first 200 characters of the body), and on failure it shows the specific error message.
 -   **Number of results**: the number of results returned per search (1-20).
 
-Each service has different configuration items, and a service without its key filled in can't be used. For the difference from `webfetch` (fetching web pages) and `browser` (rendering web pages), see below.
+Configuration items for each service:
+
+| Service | Configuration items |
+| --- | --- |
+| Bing (default) | None |
+| Zhipu | API Key |
+| Doubao | API Key, mode (`global` / `custom`) |
+| Tavily | API Key, search depth, include answer |
+| Exa | API Key |
+| SearXNG | URL, search engines, language, username, password |
+| LinkUp | API Key, search depth |
+| Brave | API Key |
+| Metaso | API Key |
+| Ollama | API Key |
+| Perplexity | API Key, max tokens, max tokens per page |
+| Firecrawl | API Key |
+| Jina | API Key, search URL, scrape URL |
+| Bocha | API Key, summary |
+| Grok | API Key, model, custom URL, system prompt |
+| Tinyfish | API Key |
+| Serper | API Key |
+| DeepSeek | API Key |
+
+A service without its key filled in can't be used. For the difference from `webfetch` (fetching web pages) and `browser` (rendering web pages), see below.
 
 ## Difference from websearch / webfetch
 

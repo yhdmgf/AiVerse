@@ -67,18 +67,26 @@ class ThemeSettingsRepository @Inject constructor(
 
     /** 聊天气泡样式（旧键，语义=用户消息气泡，兼容旧用户读取）。 */
     val bubbleStyleFlow: Flow<ChatBubbleStyle> =
-        themePacks.preferences.map { ChatBubbleStyle.fromId(it[CHAT_BUBBLE_STYLE_KEY]) }
-
-    /** 用户（我发出的）聊天气泡样式；未单独设置时回退旧键。 */
-    val userBubbleStyleFlow: Flow<ChatBubbleStyle> =
-        themePacks.preferences.map { prefs ->
-            ChatBubbleStyle.fromId(prefs[CHAT_BUBBLE_STYLE_USER_KEY] ?: prefs[CHAT_BUBBLE_STYLE_KEY])
+        themePacks.preferences.map {
+            ChatBubbleStyle.fromId(it[CHAT_BUBBLE_STYLE_KEY], ChatBubbleStyle.DEFAULT_USER)
         }
 
-    /** AI 回复聊天气泡样式；未单独设置时回退旧键。 */
+    /** 用户（我发出的）聊天气泡样式；未单独设置时回退旧键，再回退用户默认。 */
+    val userBubbleStyleFlow: Flow<ChatBubbleStyle> =
+        themePacks.preferences.map { prefs ->
+            ChatBubbleStyle.fromId(
+                prefs[CHAT_BUBBLE_STYLE_USER_KEY] ?: prefs[CHAT_BUBBLE_STYLE_KEY],
+                ChatBubbleStyle.DEFAULT_USER
+            )
+        }
+
+    /** AI 回复聊天气泡样式；未单独设置时回退旧键，再回退 AI 默认。 */
     val assistantBubbleStyleFlow: Flow<ChatBubbleStyle> =
         themePacks.preferences.map { prefs ->
-            ChatBubbleStyle.fromId(prefs[CHAT_BUBBLE_STYLE_ASSISTANT_KEY] ?: prefs[CHAT_BUBBLE_STYLE_KEY])
+            ChatBubbleStyle.fromId(
+                prefs[CHAT_BUBBLE_STYLE_ASSISTANT_KEY] ?: prefs[CHAT_BUBBLE_STYLE_KEY],
+                ChatBubbleStyle.DEFAULT_ASSISTANT
+            )
         }
 
     suspend fun setThemeMode(mode: AppThemeMode) {

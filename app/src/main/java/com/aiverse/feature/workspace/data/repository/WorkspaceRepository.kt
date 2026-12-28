@@ -9,8 +9,10 @@ import android.content.Context
 import android.net.Uri
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.PreferencesSerializer
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import okio.Buffer
 import com.aiverse.core.datastore.preferencesCorruptionHandler
 import com.aiverse.R
 import com.aiverse.core.util.FileLogger
@@ -24,6 +26,7 @@ import com.aiverse.feature.settings.data.repository.ExecutionMode
 import com.aiverse.feature.settings.data.repository.ExecutionModeHolder
 import com.aiverse.feature.settings.data.repository.GeneralSettingsRepository
 import com.aiverse.feature.workspace.domain.PathHomeResolver
+import com.aiverse.feature.workspace.domain.WORKTREES_DIR
 import com.aiverse.feature.workspace.domain.UriPathResolver
 import com.aiverse.feature.agent.domain.container.BackendExecutionContext
 import com.aiverse.feature.agent.domain.container.ExecutionBackendRegistry
@@ -76,7 +79,8 @@ class WorkspaceRepository @Inject constructor(
     private val credentialInjectSettings: CredentialInjectSettingsRepository,
     private val credentialRepository: CredentialRepository,
     private val pluginWorkspaceRegistry: PluginWorkspaceRegistry,
-    private val backendRegistry: ExecutionBackendRegistry
+    private val backendRegistry: ExecutionBackendRegistry,
+    private val worktreeManager: WorktreeManager
 ) {
     /** 校验失败时给 UI 的提示文案（如目录不可写/无法解析），消费后置 null。 */
     private val _addError = MutableStateFlow<String?>(null)
@@ -85,6 +89,14 @@ class WorkspaceRepository @Inject constructor(
     /** UI 消费添加失败提示后调用，清除待展示的文案。 */
     fun consumeAddError() {
         _addError.value = null
+    }
+
+    /** 创建工作树失败原因（git 输出或校验提示），消费后清空。 */
+    private val _worktreeError = MutableStateFlow<String?>(null)
+    val worktreeError: StateFlow<String?> = _worktreeError.asStateFlow()
+
+    fun consumeWorktreeError() {
+        _worktreeError.value = null
     }
 
     companion object {
@@ -111,6 +123,52 @@ class WorkspaceRepository @Inject constructor(
             var i = 2
             while ("$base ($i)" in existing) i++
             return "$base ($i)"
+        }
+
+        /** 扫描内部工作区根下的顶层目录，并把各仓库 `.worktrees/<name>` 作为独立工作区列出。 */
+        internal fun scanLocalWorkspaceDirs(projectsRoot: File): List<Workspace> {
+            val topLevel = projectsRoot.listFiles { f -> f.isDirectory }
+                ?.filter { it.name != WORKTREES_DIR }
+                ?.sortedBy { it.name.lowercase() }
+                ?: emptyList()
+            val internal = topLevel.map { Workspace(name = it.name, path = it.absolutePath) }
+            val worktrees = topLevel.flatMap { repo ->
+                File(repo, WORKTREES_DIR)
+                    .listFiles { f -> f.isDirectory }
+                    ?.sortedBy { it.name.lowercase() }
+                    ?.map { wt ->
+                        WorktreeManager.normalizeLocalLinks(projectsRoot, repo.name, wt.name)
+                        Workspace(
+                            name = "${repo.name} · ${wt.name}",
+                            path = wt.absolutePath,
+                            worktreeParentPath = repo.absolutePath
+                        )
+                    }
+                    .orEmpty()
+            }
+            return internal + worktrees
+        }
+
+        /** 把远程目录列表（含 `repo/.worktrees/<name>` 相对项）映射为工作区列表。 */
+        internal fun mapRemoteWorkspaceEntries(entries: List<String>, wsRoot: String): List<Workspace> {
+            val marker = "/$WORKTREES_DIR/"
+            return entries.filter { it.isNotBlank() }
+                .map { entry ->
+                    val split = entry.indexOf(marker)
+                    if (split > 0) {
+                        val repoName = entry.substring(0, split)
+                        val worktreeName = entry.substring(split + marker.length)
+                        Workspace(
+                            name = "$repoName · $worktreeName",
+                            path = "$wsRoot/$entry",
+                            type = WorkspaceType.REMOTE,
+                            worktreeParentPath = "$wsRoot/$repoName"
+                        )
+                    } else {
+                        Workspace(name = entry, path = "$wsRoot/$entry", type = WorkspaceType.REMOTE)
+                    }
+                }
+                .sortedBy { it.name.lowercase() }
         }
     }
 
@@ -318,13 +376,10 @@ class WorkspaceRepository @Inject constructor(
 
     private suspend fun refreshLocalWorkspaces(): List<Workspace> {
         val aliases = readAliases()
-        val internal = projectsRoot.listFiles { f -> f.isDirectory }
-            ?.sortedBy { it.name.lowercase() }
-            ?.map { Workspace(name = it.name, path = it.absolutePath) }
-            ?: emptyList()
+        val internalAndWorktrees = scanLocalWorkspaceDirs(projectsRoot)
         // 外部本地工作区：失联（目录被移动/删除）时保留记录并标记不可用，目录恢复后自动重新可用
         val external = mapExternalWorkspaces(readExternalWorkspaces()) { File(it).isDirectory }
-        return (internal + external).map { it.mergeAlias(aliases) }
+        return (internalAndWorktrees + external).map { it.mergeAlias(aliases) }
     }
 
     /** exec 列出 remoteWorkspacePath 下的子目录作为工作区（不用 SFTP，避免 sshj Buffer bug）。 */
@@ -338,14 +393,16 @@ class WorkspaceRepository @Inject constructor(
         return runCatching {
             // 目录名可含空格，不能交给 xargs/basename 按空白分词（会把 "new api" 拆成两条），
             // 用 glob 逐项原样输出目录名。
+            // 目录名可含空格，用 glob 逐项原样输出目录名；同时输出各工作区根下 .worktrees/<name> 的工作树相对路径。
             val output = execRemote(
                 "cd ${shellQuote(wsRoot)} 2>/dev/null || exit 0; " +
-                    "for d in */; do [ -d \"\$d\" ] && printf '%s\\n' \"\${d%/}\"; done"
+                    "for d in */; do [ -d \"\$d\" ] || continue; n=\"\${d%/}\"; printf '%s\\n' \"\$n\"; " +
+                    "if [ -d \"\$n/$WORKTREES_DIR\" ]; then " +
+                    "for w in \"\$n/$WORKTREES_DIR\"/*/; do [ -d \"\$w\" ] || continue; " +
+                    "printf '%s\\n' \"\${w%/}\"; done; fi; done"
             )
             if (output.isBlank()) emptyList()
-            else output.lines().filter { it.isNotBlank() }
-                .sortedBy { it.lowercase() }
-                .map { Workspace(name = it, path = "$wsRoot/$it", type = WorkspaceType.REMOTE) }
+            else mapRemoteWorkspaceEntries(output.lines(), wsRoot)
         }.getOrElse {
             FileLogger.w(TAG, "远程工作区列表失败: $wsRoot", it)
             emptyList()
@@ -463,6 +520,63 @@ class WorkspaceRepository @Inject constructor(
     }
 
     /**
+     * 在原工作区下创建 git 工作树（`<原工作区>/.worktrees/<name>`，基于新分支）。
+     * 仅支持本地内部工作区与远程 SSH 工作区，且原工作区必须是 git 仓库根目录、本身不是工作树。
+     */
+    suspend fun createWorktree(parentRef: Workspace, rawName: String, branch: String): Workspace? =
+        withContext(Dispatchers.IO) {
+            val parent = _workspaces.value.firstOrNull {
+                it.name == parentRef.name && it.path == parentRef.path && it.available
+            } ?: return@withContext null
+            val isRemote = parent.type == WorkspaceType.REMOTE
+            // 仅内置本地/远程工作区支持（插件后端工作区 backendId 非空，不支持）。
+            if (parent.backendId.isNotBlank()) return@withContext null
+            val safeName = sanitizeWorktreeName(rawName)
+            val trimmedBranch = branch.trim()
+            val targetPath = "${parent.path.trimEnd('/')}/$WORKTREES_DIR/${safeName.orEmpty()}"
+            val error = when {
+                parent.isWorktree -> context.getString(R.string.workspace_worktree_error_nested)
+                parent.type == WorkspaceType.EXTERNAL_LOCAL ->
+                    context.getString(R.string.workspace_worktree_error_external)
+                safeName == null -> context.getString(R.string.workspace_worktree_error_name_invalid)
+                trimmedBranch.isEmpty() -> context.getString(R.string.workspace_worktree_error_branch_empty)
+                _workspaces.value.any { it.path.trimEnd('/') == targetPath } ->
+                    context.getString(R.string.workspace_worktree_error_exists)
+                else -> null
+            }
+            if (error != null) {
+                _worktreeError.value = error
+                return@withContext null
+            }
+            val failure = worktreeManager.createWorktree(parent, isRemote, safeName!!, trimmedBranch)
+            if (failure != null) {
+                _worktreeError.value = worktreeFailureMessage(failure)
+                return@withContext null
+            }
+            refreshWorkspaces()
+            FileLogger.i(TAG, "创建工作树: ${parent.name} -> $safeName ($trimmedBranch)")
+            _workspaces.value.firstOrNull { it.path.trimEnd('/') == targetPath }
+        }
+
+    /** 工作树名：沿用工作区名的字符清洗，再排除隐藏名与保留目录名。 */
+    private fun sanitizeWorktreeName(raw: String): String? {
+        val name = sanitize(raw)
+        if (name.isEmpty() || name.startsWith(".") || name == WORKTREES_DIR) return null
+        return name
+    }
+
+    private fun worktreeFailureMessage(failure: WorktreeManager.Failure): String = when (failure) {
+        is WorktreeManager.Failure.GitOutput ->
+            failure.message.ifEmpty { context.getString(R.string.workspace_worktree_create_failed) }
+        is WorktreeManager.Failure.CommandUnavailable ->
+            failure.message.ifEmpty { context.getString(R.string.workspace_worktree_error_command_unavailable) }
+        WorktreeManager.Failure.NotGitRepo -> context.getString(R.string.workspace_worktree_error_not_repo)
+        WorktreeManager.Failure.NotRepoRoot -> context.getString(R.string.workspace_worktree_error_not_repo_root)
+        WorktreeManager.Failure.NestedWorktree -> context.getString(R.string.workspace_worktree_error_nested)
+        WorktreeManager.Failure.InvalidPath -> context.getString(R.string.workspace_worktree_error_invalid_path)
+    }
+
+    /**
      * 注册用户所选设备目录为外部本地工作区（双向直读该目录，不复制）。
      * 校验：能解析为真实路径、是目录、可写。与现有工作区同名时自动加后缀。
      * @return 注册成功的 [Workspace]；校验失败返回 null（同时通过 [addError] 给出提示文案）。
@@ -550,7 +664,15 @@ class WorkspaceRepository @Inject constructor(
             return@withContext
         }
         var deleted = false
-        if (isLocal() && target?.type == WorkspaceType.EXTERNAL_LOCAL) {
+        if (target?.isWorktree == true) {
+            deleted = worktreeManager.removeWorktree(target, isRemote = target.type == WorkspaceType.REMOTE)
+            if (deleted) {
+                sessionUseCase.deleteSessionsByWorkspace(target.path)
+                FileLogger.i(TAG, "删除工作树: ${target.name} (${target.path})")
+            } else {
+                FileLogger.w(TAG, "删除工作树失败: ${target.name} (${target.path})")
+            }
+        } else if (isLocal() && target?.type == WorkspaceType.EXTERNAL_LOCAL) {
             val records = readExternalWorkspaces()
             val removed = records.firstOrNull { it.name == name }
             writeExternalWorkspaces(records.filterNot { it.name == name })
@@ -617,6 +739,51 @@ class WorkspaceRepository @Inject constructor(
                 FileLogger.w(TAG, "外部工作区记录解析失败，已忽略", it)
                 emptyList()
             }
+    }
+
+    /**
+     * 备份里的工作区偏好（`workspace_prefs` DataStore 原始字节）直接写回当前 DataStore 并刷新仓库。
+     *
+     * 不能只覆盖磁盘文件：运行中的 DataStore 仍持有旧内存值，后续任何 edit 都会把还原内容冲掉，
+     * 且导入流程紧接着恢复会话时需要立即拿到备份里的外部工作区记录，否则外部路径匹配不到，
+     * 会被按目录名新建内部工作区并改写会话路径。
+     */
+    suspend fun restoreWorkspacePrefsFromBackup(bytes: ByteArray): Boolean = withContext(Dispatchers.IO) {
+        val restored = runCatching {
+            PreferencesSerializer.readFrom(Buffer().write(bytes))
+        }.onFailure { FileLogger.w(TAG, "工作区偏好备份解析失败，回退为落盘恢复", it) }.getOrNull()
+            ?: return@withContext false
+        context.workspaceDataStore.updateData { restored }
+        refreshWorkspaces()
+        FileLogger.i(TAG, "已恢复工作区偏好，外部工作区 ${readExternalWorkspaces().size} 个")
+        true
+    }
+
+    /**
+     * 旧备份或未勾选应用设置的备份不带工作区偏好。若会话引用的本地路径在设备上仍是可用目录，
+     * 按外部本地工作区恢复并登记，避免误转成内部工作区后侧边栏文件树指向空目录。
+     */
+    suspend fun restoreExternalWorkspaceFromBackup(rawPath: String): Workspace? = withContext(Dispatchers.IO) {
+        if (!isLocal()) return@withContext null
+        val path = rawPath.trimEnd('/')
+        if (!path.startsWith("/") || path.isEmpty()) return@withContext null
+        val dir = File(path)
+        if (!dir.isDirectory) return@withContext null
+        val rootPath = projectsRoot.canonicalFile.path.trimEnd('/')
+        val canonical = runCatching { dir.canonicalFile.path }.getOrNull() ?: return@withContext null
+        if (canonical == rootPath || canonical.startsWith("$rootPath/")) return@withContext null
+        _workspaces.value.firstOrNull { it.path.trimEnd('/') == path }?.let { return@withContext it }
+        val records = readExternalWorkspaces()
+        records.firstOrNull { it.path.trimEnd('/') == path }?.let { record ->
+            refreshWorkspaces()
+            return@withContext _workspaces.value.firstOrNull { it.path.trimEnd('/') == path }
+        }
+        val occupied = _workspaces.value.map { it.name }.toSet() + records.map { it.name }.toSet()
+        val name = uniqueName(sanitize(dir.name).ifBlank { DEFAULT_WORKSPACE }, occupied)
+        writeExternalWorkspaces(records + ExternalWorkspaceRecord(name, path, ""))
+        refreshWorkspaces()
+        FileLogger.i(TAG, "从备份恢复外部工作区: $name ($path)")
+        _workspaces.value.firstOrNull { it.path.trimEnd('/') == path }
     }
 
     private suspend fun writeExternalWorkspaces(list: List<ExternalWorkspaceRecord>) {

@@ -48,7 +48,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Icon
+import com.aiverse.core.ui.AppIcon as Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -130,7 +130,8 @@ enum class LaunchWizardPage { AGREEMENT, PERMISSIONS, APPEARANCE, BETA_HANDOFF, 
  * @param betaHandoffAvailable 是否检测到「本机已装正式版且测试版自身无数据」。
  * @param themeMode 当前深浅模式（改动即时生效并持久化）。
  * @param themePresetId 当前配色主题 id（null = 应用默认主题）。
- * @param bubbleStyle 当前聊天气泡样式（改动即时生效并持久化）。
+ * @param userBubbleStyle 当前用户消息气泡样式（改动即时生效并持久化）。
+ * @param assistantBubbleStyle 当前 AI 回复气泡样式（改动即时生效并持久化）。
  */
 private const val QQ_GROUP_ID = "1139652342"
 private const val QQ_GROUP_KEY = "t5Gd2WKtYk0EgrJdT1GnQ5qYHMxdYrtg"
@@ -142,10 +143,12 @@ fun LaunchWizard(
     betaHandoffAvailable: Boolean,
     themeMode: AppThemeMode,
     themePresetId: String?,
-    bubbleStyle: ChatBubbleStyle,
+    userBubbleStyle: ChatBubbleStyle,
+    assistantBubbleStyle: ChatBubbleStyle,
     onThemeModeChange: (AppThemeMode) -> Unit,
     onThemePresetChange: (String) -> Unit,
-    onBubbleStyleChange: (ChatBubbleStyle) -> Unit,
+    onUserBubbleStyleChange: (ChatBubbleStyle) -> Unit,
+    onAssistantBubbleStyleChange: (ChatBubbleStyle) -> Unit,
     onImportFromRelease: () -> Unit,
     onAgree: () -> Unit,
     onExit: () -> Unit,
@@ -268,10 +271,12 @@ fun LaunchWizard(
                     LaunchWizardPage.APPEARANCE -> AppearancePage(
                         themeMode = themeMode,
                         themePresetId = themePresetId,
-                        bubbleStyle = bubbleStyle,
+                        userBubbleStyle = userBubbleStyle,
+                        assistantBubbleStyle = assistantBubbleStyle,
                         onThemeModeChange = onThemeModeChange,
                         onThemePresetChange = onThemePresetChange,
-                        onBubbleStyleChange = onBubbleStyleChange
+                        onUserBubbleStyleChange = onUserBubbleStyleChange,
+                        onAssistantBubbleStyleChange = onAssistantBubbleStyleChange
                     )
                     LaunchWizardPage.BETA_HANDOFF -> BetaHandoffPage(
                         available = betaHandoffAvailable,
@@ -875,10 +880,12 @@ private fun storageGranted(context: android.content.Context): Boolean =
 private fun AppearancePage(
     themeMode: AppThemeMode,
     themePresetId: String?,
-    bubbleStyle: ChatBubbleStyle,
+    userBubbleStyle: ChatBubbleStyle,
+    assistantBubbleStyle: ChatBubbleStyle,
     onThemeModeChange: (AppThemeMode) -> Unit,
     onThemePresetChange: (String) -> Unit,
-    onBubbleStyleChange: (ChatBubbleStyle) -> Unit
+    onUserBubbleStyleChange: (ChatBubbleStyle) -> Unit,
+    onAssistantBubbleStyleChange: (ChatBubbleStyle) -> Unit
 ) {
     Column(
         modifier = Modifier
@@ -935,22 +942,21 @@ private fun AppearancePage(
 
         Spacer(modifier = Modifier.height(22.dp))
 
-        // 聊天气泡：横向可滑动，每张卡都是真实样式预览
-        SectionLabel(stringResource(R.string.launch_bubble_section))
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            ChatBubbleStyle.entries.forEach { style ->
-                BubbleStyleCard(
-                    style = style,
-                    selected = bubbleStyle == style,
-                    onClick = { onBubbleStyleChange(style) }
-                )
-            }
-        }
+        // 聊天气泡：用户消息与 AI 回复分开选择，横向可滑动，每张卡都是对应角色的真实样式预览
+        SectionLabel(stringResource(R.string.bubble_user))
+        BubbleStyleRow(
+            selected = userBubbleStyle,
+            mine = true,
+            onSelect = onUserBubbleStyleChange
+        )
+        Spacer(modifier = Modifier.height(18.dp))
+
+        SectionLabel(stringResource(R.string.bubble_assistant))
+        BubbleStyleRow(
+            selected = assistantBubbleStyle,
+            mine = false,
+            onSelect = onAssistantBubbleStyleChange
+        )
         Spacer(modifier = Modifier.height(18.dp))
         Text(
             text = stringResource(R.string.launch_bubble_hint),
@@ -1138,9 +1144,33 @@ private fun MiniUiPreview(dark: Boolean) {
 
 /** 气泡样式卡：两枚真实样式气泡 + 名称。 */
 @Composable
+private fun BubbleStyleRow(
+    selected: ChatBubbleStyle,
+    mine: Boolean,
+    onSelect: (ChatBubbleStyle) -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        ChatBubbleStyle.entries.forEach { style ->
+            BubbleStyleCard(
+                style = style,
+                selected = selected == style,
+                mine = mine,
+                onClick = { onSelect(style) }
+            )
+        }
+    }
+}
+
+@Composable
 private fun BubbleStyleCard(
     style: ChatBubbleStyle,
     selected: Boolean,
+    mine: Boolean,
     onClick: () -> Unit
 ) {
     val borderColor by animateColorAsState(
@@ -1165,14 +1195,13 @@ private fun BubbleStyleCard(
             color = MaterialTheme.colorScheme.surface,
             border = BorderStroke(1.dp, borderColor.copy(alpha = if (selected) 0.9f else 0.4f))
         ) {
-            Column(
+            Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(8.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
+                contentAlignment = Alignment.Center
             ) {
-                BubblePreviewChip(style = style, mine = false)
-                BubblePreviewChip(style = style, mine = true)
+                BubblePreviewChip(style = style, mine = mine)
             }
         }
         Text(

@@ -54,7 +54,7 @@ Resume the autonomous loop
 
 Clear the goal
 
-A persistent goal bar below the input field shows the status (in progress / paused / completed / blocked / budget exhausted) and provides pause, resume, and clear buttons, so you don't have to remember the commands.
+A persistent goal bar above the input field shows the status (in progress / paused / completed / blocked / budget exhausted) and always carries a clear button; only while in progress or paused does it additionally show a pause/resume button, so you don't have to remember the commands.
 
 ## What Happens While Running
 

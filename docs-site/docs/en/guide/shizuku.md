@@ -64,7 +64,24 @@ Supported operations:
 -   **Unlocks** (all off by default): let the AI do what is normally reserved for you, with three switches — **system pages** (taps in system settings, permission pages, the installer, security center, and the notification shade), **secret fields** (filling in password, verification code, and payment code inputs), and **this app's own UI** (reading and operating AiVerse's own interface). When enabled, the AI is no longer restricted accordingly; enable them sparingly as needed.
 -   **Actions such as sending, payment, and deletion ask you first** (in modes that need confirmation); the AI does not fill in passwords or verification codes on your behalf, does not pay for you, and does not change system settings or permissions.
 -   It is **blocked in PLAN mode**; **deny rules** in project permission rules still apply.
--   **Recent actions**: the page keeps the last several phone-control actions so you can review what the AI did.
+-   **Recent actions**: the page keeps up to the last 8 phone-control actions so you can review what the AI did; it shows "No actions yet" when empty.
+
+### Preparation, Test and Advanced Settings
+
+Once the main "Phone Control" switch is on, the page is divided into "Preparation / Try it / Rules / Floating bar / Recent actions / Advanced":
+
+-   **Preparation**: shows the accessibility status (On / Off, tap to open system settings); shows the notification permission status (Allowed / Denied, tap to request — used for stop confirmations and pairing-code notifications); and an "Auto-restore accessibility" row that walks through granting the permission.
+-   **Try it**: tapping "Read current screen" reads the screen through accessibility and shows the result in a dialog, **without sending it to the model**; when nothing can be read it reminds you to confirm the accessibility service is on.
+-   **Rules**: app rules, confirmation mode and unlocks, as described above.
+-   **Floating bar**: idle opacity, auto-collapse when idle, and return to the app when done, see "Dynamic Island" below.
+-   **Recent actions**: up to the last 8 action records.
+-   **Advanced**:
+    -   **Do-not-disturb mode**: tapping explains that it needs accessibility, notifications, overlay and battery-optimization permissions, then opens system settings so you can grant them one by one as prompted.
+    -   **Background running**: shows the hint "Let conversations finish in the background".
+    -   **Xiaomi / Redmi battery policy**: opens the vendor's battery policy settings; the target is "No restrictions".
+    -   **System battery optimization**: shows on the right whether battery optimization is already ignored (On / Off); tap to request adding the app to the exemption list (stay online).
+    -   **Other brands**: expands background keep-alive paths for vivo / iQOO, Xiaomi / Redmi, Huawei / Honor, OPPO / OnePlus / realme and Samsung.
+    -   **Background confirmation returned**: explains "Returned to the main screen; the AI continues in the background. To stop it, use the notification shade or the floating bar".
 
 ### Dynamic Island (Floating Bar)
 

@@ -17,6 +17,7 @@ import kotlinx.coroutines.job
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
@@ -56,7 +57,7 @@ class PluginFileSubscriptionsTest {
     @Test
     fun add_rejectsInvalidPathsBeforeRetainingTheId() = runTest {
         val probe = WatchProbe()
-        val subscriptions = PluginFileSubscriptions(backgroundScope, { path, recursive ->
+        val subscriptions = PluginFileSubscriptions(backgroundScope, { path, recursive, _ ->
             if (path == "data://blocked") throw PluginHostException("PATH_DENIED", "blocked path")
             probe.watch(path, recursive)
         }, {})
@@ -146,7 +147,7 @@ class PluginFileSubscriptionsTest {
         var started = 0
         var finished = 0
         val events = mutableListOf<JsonObject>()
-        val subscriptions = PluginFileSubscriptions(backgroundScope, { _, _ ->
+        val subscriptions = PluginFileSubscriptions(backgroundScope, { _, _, _ ->
             flow {
                 started++
                 try {
@@ -232,7 +233,7 @@ class PluginFileSubscriptionsTest {
     fun restart_releasesCurrentCollectorsAndRejectsCallbacksFromOlderGenerations() = runTest {
         val probe = LateCallbackProbe()
         val events = mutableListOf<JsonObject>()
-        val subscriptions = PluginFileSubscriptions(backgroundScope, { _, _ -> probe.watch() }) { events += it }
+        val subscriptions = PluginFileSubscriptions(backgroundScope, { _, _, _ -> probe.watch() }) { events += it }
         val path = "~/workspace/src"
         subscriptions.add("sources", path, true)
         subscriptions.setActive(true)
@@ -272,7 +273,7 @@ class PluginFileSubscriptionsTest {
     fun removeAndReadd_rejectsCallbacksFromThePreviousEntryWithTheSameId() = runTest {
         val probe = LateCallbackProbe()
         val events = mutableListOf<JsonObject>()
-        val subscriptions = PluginFileSubscriptions(backgroundScope, { _, _ -> probe.watch() }) { events += it }
+        val subscriptions = PluginFileSubscriptions(backgroundScope, { _, _, _ -> probe.watch() }) { events += it }
         subscriptions.setActive(true)
         subscriptions.add("same", "data://old.json", false)
         runCurrent()
@@ -322,7 +323,7 @@ class PluginFileSubscriptionsTest {
     fun collectorFailures_emitStructuredErrorsWithoutStoppingOtherSubscriptions() = runTest {
         val events = mutableListOf<JsonObject>()
         var finished = 0
-        val subscriptions = PluginFileSubscriptions(backgroundScope, { path, _ ->
+        val subscriptions = PluginFileSubscriptions(backgroundScope, { path, _, _ ->
             flow {
                 try {
                     when (path) {
@@ -366,7 +367,7 @@ class PluginFileSubscriptionsTest {
         val events = mutableListOf<JsonObject>()
         val jobs = mutableListOf<Job>()
         var finished = 0
-        val subscriptions = PluginFileSubscriptions(backgroundScope, { _, _ ->
+        val subscriptions = PluginFileSubscriptions(backgroundScope, { _, _, _ ->
             flow<JsonObject> {
                 jobs += currentCoroutineContext().job
                 try {
@@ -445,7 +446,7 @@ class PluginFileSubscriptionsTest {
         val finished = mutableMapOf<String, Int>()
         private val updates = mutableMapOf<String, MutableSharedFlow<JsonObject>>()
 
-        fun watch(path: String, recursive: Boolean): Flow<JsonObject> {
+        fun watch(path: String, recursive: Boolean, channel: JsonElement? = null): Flow<JsonObject> {
             calls += path to recursive
             return flow {
                 started[path] = started.getOrDefault(path, 0) + 1

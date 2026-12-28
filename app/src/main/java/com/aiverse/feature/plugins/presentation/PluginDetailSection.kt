@@ -21,7 +21,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.material3.Icon
+import com.aiverse.core.ui.AppIcon as Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -57,6 +57,7 @@ import com.aiverse.core.ui.ChevronRotationStyle
 import com.aiverse.core.ui.ExpandableChevronIcon
 import com.aiverse.core.ui.SegmentedTabs
 import com.aiverse.feature.agent.domain.shizuku.ShizukuState
+import com.aiverse.feature.plugins.data.index.repositoryDisplayName
 import com.aiverse.feature.plugins.domain.InstalledPlugin
 import com.aiverse.feature.plugins.domain.PluginHookEvents
 import com.aiverse.feature.plugins.domain.PluginInstallOrigin
@@ -763,27 +764,39 @@ private fun pluginStatusText(plugin: InstalledPlugin): String = when {
     else -> stringResource(R.string.plugins_status_disabled)
 }
 
-/** 来源文案：索引安装区分官方 / 非官方并带上来源名，本地包才落到「本地导入」。 */
+/** 来源文案：索引安装区分官方 / 非官方并带上来源名；仓库与链接导入展示各自来源。 */
 @Composable
 private fun pluginOriginText(plugin: InstalledPlugin): String {
     val record = plugin.record
-    return if (record.origin == PluginInstallOrigin.KIND_INDEX) {
-        val source = record.sourceName?.takeIf { it.isNotBlank() }
-            ?: stringResource(R.string.plugins_tab_store)
-        if (record.official) {
-            stringResource(R.string.plugins_origin_index_official, source)
-        } else {
-            stringResource(R.string.plugins_origin_index_community, source)
+    return when (record.origin) {
+        PluginInstallOrigin.KIND_INDEX -> {
+            val source = record.sourceName?.takeIf { it.isNotBlank() }
+                ?: stringResource(R.string.plugins_tab_store)
+            if (record.official) {
+                stringResource(R.string.plugins_origin_index_official, source)
+            } else {
+                stringResource(R.string.plugins_origin_index_community, source)
+            }
         }
-    } else {
-        stringResource(R.string.plugins_origin_local)
+        PluginInstallOrigin.KIND_REPOSITORY -> {
+            val source = record.sourceName?.takeIf { it.isNotBlank() }
+                ?: repositoryDisplayName(record.repository.orEmpty())
+            if (record.official) {
+                stringResource(R.string.plugins_origin_repository_official, source)
+            } else {
+                stringResource(R.string.plugins_origin_repository, source)
+            }
+        }
+        PluginInstallOrigin.KIND_LINK -> stringResource(R.string.plugins_origin_link)
+        else -> stringResource(R.string.plugins_origin_local)
     }
 }
 
 /** 发布者胶囊配色：官方索引用主色、非官方索引用警示色，本地包用中性胶囊色。 */
 @Composable
 internal fun InstalledPlugin.publisherBadgeColors(): Pair<Color, Color> = when {
-    record.origin != PluginInstallOrigin.KIND_INDEX ->
+    record.origin != PluginInstallOrigin.KIND_INDEX &&
+        record.origin != PluginInstallOrigin.KIND_REPOSITORY ->
         MaterialTheme.semanticColors.capsuleSurface to MaterialTheme.colorScheme.onSurfaceVariant
     record.official ->
         MaterialTheme.colorScheme.primaryContainer to MaterialTheme.colorScheme.onPrimaryContainer

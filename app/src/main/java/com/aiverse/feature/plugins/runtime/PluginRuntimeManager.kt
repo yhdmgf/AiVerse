@@ -97,7 +97,8 @@ class PluginRuntimeManager @Inject constructor(
     private val workflowAttachmentRegistry: PluginWorkflowAttachmentRegistry,
     private val workflowEventBus: PluginWorkflowEventBus,
     private val workspaceHostService: PluginWorkspaceHostService,
-    private val storeSettingsRepository: PluginStoreSettingsRepository
+    private val storeSettingsRepository: PluginStoreSettingsRepository,
+    private val executionChannelResolver: PluginExecutionChannelResolver
 ) {
 
     private class Entry(
@@ -471,10 +472,26 @@ class PluginRuntimeManager @Inject constructor(
         method: String,
         params: JsonObject
     ): JsonElement {
+        return if (method in CHANNEL_BOUND_METHODS) {
+            executionChannelResolver.withChannel(params["channel"]) { context ->
+                hostRequestInternal(pluginId, runtime, method, params, context)
+            }
+        } else {
+            hostRequestInternal(pluginId, runtime, method, params, null)
+        }
+    }
+
+    private suspend fun hostRequestInternal(
+        pluginId: String,
+        runtime: PluginRuntime,
+        method: String,
+        params: JsonObject,
+        channelContext: PluginExecutionChannelContext?
+    ): JsonElement {
         val paths = PluginHostPaths(
             fileAccess = fileAccess,
             homeResolver = homeResolver,
-            workspaceRoot = ::workspaceRoot,
+            workspaceRoot = { channelContext?.workspaceRoot ?: workspaceRoot() },
             pluginId = pluginId
         )
         return when (method) {
@@ -521,7 +538,9 @@ class PluginRuntimeManager @Inject constructor(
                 )
             }
             "host.app.isForeground" -> JsonPrimitive(appForegroundMonitor.isForeground.value)
-            "host.bash" -> bash(params)
+            "host.bash" -> bash(params) {
+                if (channelContext != null) channelContext.nativeWorkspacePath else workspaceRepository.currentPath()
+            }
             "host.notify" -> notifier.notify(pluginId, params)
             "host.shizuku.exec" -> shizukuExec(pluginId, params)
             "host.ssh.list" -> sshList(pluginId)
@@ -531,7 +550,7 @@ class PluginRuntimeManager @Inject constructor(
             "host.overlay.postMessage" -> overlayPostMessage(pluginId, params)
             "host.overlay.update" -> overlayUpdate(pluginId, params)
             "host.tip" -> tip(pluginId, params)
-            "host.terminal.run" -> terminalRun(pluginId, params)
+            "host.terminal.run" -> terminalRun(pluginId, params, channelContext?.terminalProvider)
             "host.terminal.poll" -> terminalPoll(pluginId, params)
             "host.terminal.stop" -> terminalStop(pluginId, params, close = false)
             "host.terminal.close" -> terminalStop(pluginId, params, close = true)
@@ -541,6 +560,10 @@ class PluginRuntimeManager @Inject constructor(
             "host.chat.createSession" -> hostCall { chatService.createSession(pluginId, params) }
             "host.chat.listMessages" -> hostCall { chatService.listMessages(pluginId, params) }
             "host.chat.sendMessage" -> hostCall { chatService.sendMessage(pluginId, params) }
+            "host.chat.listQueuedMessages" -> hostCall { chatService.listQueuedMessages(pluginId, params) }
+            "host.chat.cancelMessage" -> hostCall { chatService.cancelMessage(pluginId, params) }
+            "host.chat.editMessage" -> hostCall { chatService.editMessage(pluginId, params) }
+            "host.chat.sendFile" -> hostCall { chatService.sendFile(pluginId, params) }
             "host.chat.setDraft" -> hostCall { chatService.setDraft(pluginId, params) }
             "host.chat.stop" -> hostCall { chatService.stop(pluginId, params) }
             "host.chat.openSession" -> hostCall { chatService.openSession(pluginId, params) }
@@ -753,7 +776,10 @@ class PluginRuntimeManager @Inject constructor(
         throw PluginProcessException(e.code, e.message.orEmpty())
     }
 
-    private suspend fun bash(params: JsonObject): JsonElement {
+    private suspend fun bash(
+        params: JsonObject,
+        projectPath: () -> String?
+    ): JsonElement {
         val command = PluginHostPaths.requireString(params, "command")
         if (command.isBlank()) throw PluginProcessException("PARAM_INVALID", "empty command")
         if (command.length > PluginHostPaths.MAX_COMMAND_CHARS) {
@@ -763,7 +789,7 @@ class PluginRuntimeManager @Inject constructor(
             ?: PluginHostPaths.DEFAULT_BASH_TIMEOUT_SECONDS
         val timeoutMs = timeoutSeconds.coerceIn(1L, PluginHostPaths.MAX_BASH_TIMEOUT_SECONDS) * 1000L
         // 插件路径不走 AI 工具链的限幅：输出原样返回，只在硬上限处截断。
-        val result = commandEngine.runCommandSyncUnbounded(command, workspaceRepository.currentPath(), timeoutMs)
+        val result = commandEngine.runCommandSyncUnbounded(command, projectPath(), timeoutMs)
         return buildJsonObject {
             put("output", result.output)
             put("exitCode", result.exitCode)
@@ -771,14 +797,18 @@ class PluginRuntimeManager @Inject constructor(
         }
     }
 
-    private suspend fun terminalRun(pluginId: String, params: JsonObject): JsonElement {
+    private suspend fun terminalRun(
+        pluginId: String,
+        params: JsonObject,
+        channelTerminalProvider: com.aiverse.feature.terminal.domain.TerminalSessionProvider? = null
+    ): JsonElement {
         val command = PluginHostPaths.requireString(params, "command").trim()
         val title = (params["title"] as? JsonPrimitive)?.contentOrNull
             ?.trim()
             ?.takeIf { it.isNotEmpty() }
             ?.take(MAX_TERMINAL_TITLE_CHARS)
         return try {
-            val tabId = terminalRunner.start(pluginId, command, title)
+            val tabId = terminalRunner.start(pluginId, command, title, channelTerminalProvider)
             buildJsonObject {
                 put("tabId", tabId)
                 put("state", "running")
@@ -911,11 +941,12 @@ class PluginRuntimeManager @Inject constructor(
 
     /** 当前工作区在插件可见路径空间里的根：远程用远端绝对路径，本地用容器内 `$HOME/workspace`。 */
     private fun workspaceRoot(): String =
-        if (executionModeHolder.currentMode() == ExecutionMode.REMOTE_SSH) {
-            workspaceRepository.currentPath()
-        } else {
-            homeResolver.home().trimEnd('/') + "/workspace"
-        }
+        PluginExecutionChannelResolver.currentContext()?.workspaceRoot
+            ?: if (executionModeHolder.currentMode() == ExecutionMode.REMOTE_SSH) {
+                workspaceRepository.currentPath()
+            } else {
+                homeResolver.home().trimEnd('/') + "/workspace"
+            }
 
     private fun pruneIdle() {
         val now = System.currentTimeMillis()
@@ -972,6 +1003,11 @@ class PluginRuntimeManager @Inject constructor(
         const val MAX_UNIX_SOCKET_PATH_BYTES = 100
         const val IPC_TOKEN_BYTES = 16
         val ipcRandom = SecureRandom()
+        val CHANNEL_BOUND_METHODS = setOf(
+            "host.fs.read", "host.fs.write", "host.fs.list", "host.fs.delete", "host.fs.stat",
+            "host.fs.mkdir", "host.fs.rename", "host.fs.copy", "host.fs.append",
+            "host.fs.readBinary", "host.fs.writeBinary", "host.bash", "host.terminal.run"
+        )
         /** 分享图片/文件的字节上限：与 [PluginSystemService.shareImage] 内部兜底一致，供 resolve 阶段提前校验。 */
         const val MAX_SHARE_IMAGE_BYTES = 20L * 1024 * 1024
     }

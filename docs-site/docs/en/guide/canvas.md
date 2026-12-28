@@ -8,20 +8,22 @@ The "+" drawer in the chat input area now includes a **sketch canvas** (**since 
 
 ## How to open it
 
-1. Tap "+" on the left of the chat input to open the upload drawer
-2. Choose "Sketch canvas"
-3. The canvas opens full screen; when you confirm, the sketch is attached to the current session
+1. Tap "+" on the left of the chat input to open the attachment panel
+2. Choose "Add canvas"
+3. The full-screen "Sketch" dialog opens; tap the checkmark (confirm) at the top right to attach the sketch to the current session
 
 ## Toolbar
 
 | Tool | Description |
 | --- | --- |
 | Pen | Default tool, draws as you touch; color and width adjustable |
-| Eraser | Erases strokes; only affects the canvas content, not an already exported image |
-| Color | Pick a color from the swatch; **the selected swatch has a contrast-color ring**, so it stays visible in both light and dark themes |
-| Width | Three stroke widths; slider and swatches share the same size and outline spec |
-| Undo / Redo | Step back or forward stroke by stroke — no need to redraw the whole sketch |
-| Clear | Wipes all strokes at once; still undoable afterwards |
+| Eraser | Erases with white strokes; the eraser has its own three width tiers (wider than the pen) and is managed by undo / redo the same way |
+| Color | Six fixed swatches (black, blue, sky blue, orange, red, gray); **the selected swatch has a contrast-color ring and is slightly enlarged**, so it stays visible in both light and dark themes |
+| Width | Pen has three tiers (4/8/14 dp) and the eraser has three tiers (12/24/40 dp); tap the round width swatches to switch |
+| Undo / Redo | Step back or forward stroke by stroke — no need to redraw the whole sketch; making a new stroke clears the redo stack |
+| Clear | Tap the trash icon at the top and confirm "All strokes will be cleared and cannot be restored with undo"; after confirming all strokes are wiped and cannot be undone |
+
+The canvas keeps the current tool, color, width, and unconfirmed strokes across screen rotation, light/dark theme changes, font-size changes, and language changes.
 
 ## Leaving and confirming
 
@@ -47,5 +49,5 @@ Images go through the same compression and attachment limits as other attachment
 - **Handwritten formulas / pseudocode**: draw symbols that are awkward to type and let the model read them
 
 ::: tip Difference from an image attachment
-An image attachment picks an existing picture from the gallery; the sketch canvas draws a new one on the spot. Both end up as image attachments in the same sending path, with identical compression, limits and preview behaviour.
+An image attachment picks an existing picture from the gallery; the sketch canvas draws a new one on the spot with "Add canvas". Both end up as image attachments in the same sending path, with identical compression, limits and preview behaviour.
 :::

@@ -287,6 +287,10 @@ class ContainerInstaller @Inject constructor(
     val aiverseDir: File
         get() = File(context.filesDir, "aiverse")
 
+    /** 本地内部工作区根目录（`filesDir/projects`），由 [LinuxContainerEngine] 绑定到容器内 `/root/projects`。 */
+    val projectsDir: File
+        get() = File(context.filesDir, "projects")
+
     /**
      * proot 全套所在目录：APK 内 `lib/<abi>/lib*.so` 由安装器解压到此（见 build.gradle.kts 的
      * jniLibs sourceSet 与 useLegacyPackaging）。**不能改回 filesDir**——它是 App 目录里唯一

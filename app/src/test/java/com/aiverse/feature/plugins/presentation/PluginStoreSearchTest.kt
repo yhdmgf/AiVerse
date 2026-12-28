@@ -30,15 +30,72 @@ class PluginStoreSearchTest {
     }
 
     @Test
-    fun authorQueryIgnoresCategoryQuickFilterAndLeaderboardQuota() {
-        // 作者名命中就搜全库：官方标记、分类标签、热榜名额都不参与过滤。
+    fun searchRespectsSelectedQuickFilterAndCategoryTag() {
         val items = listOf(
-            item(id = "raccoon.pet", author = "raccoon", title = "桌宠", official = true),
-            item(id = "raccoon.paint", author = "raccoon", title = "画板", tags = listOf("ui")),
-            item(id = "other.pet", author = "other", title = "别的桌宠")
+            item(id = "raccoon.pet", author = "raccoon", title = "桌宠", official = true, updateAvailable = true),
+            item(id = "raccoon.paint", author = "raccoon", title = "画板", tags = listOf("ui"), updateAvailable = false),
+            item(id = "other.pet", author = "other", title = "别的桌宠", official = true, updateAvailable = true)
         )
 
-        assertEquals(2, searchStoreItems(items, "raccoon")?.size)
+        // 「全部」：作者名命中即可，不限官方、可更新或分类。
+        assertEquals(
+            listOf("raccoon.pet", "raccoon.paint"),
+            filterAndSearchStoreItems(items, emptyList(), "raccoon", null, null).map { it.plugin.id }
+        )
+        // 「官方」「可更新」「分类」都必须先圈定范围，再在范围内搜索。
+        assertEquals(
+            listOf("raccoon.pet"),
+            filterAndSearchStoreItems(items, emptyList(), "raccoon", null, StoreQuickFilter.OFFICIAL)
+                .map { it.plugin.id }
+        )
+        assertEquals(
+            listOf("raccoon.pet"),
+            filterAndSearchStoreItems(items, emptyList(), "raccoon", null, StoreQuickFilter.UPDATABLE)
+                .map { it.plugin.id }
+        )
+        assertEquals(
+            listOf("raccoon.paint"),
+            filterAndSearchStoreItems(items, emptyList(), "raccoon", "ui", null).map { it.plugin.id }
+        )
+    }
+
+    @Test
+    fun trendingSearchOnlyReturnsItemsInsideTrendingScope() {
+        val inTrending = item(id = "raccoon.pet", author = "raccoon", title = "桌宠")
+        val onlyInStore = item(id = "raccoon.paint", author = "raccoon", title = "画板")
+        val items = listOf(inTrending, onlyInStore)
+
+        assertEquals(
+            listOf("raccoon.pet"),
+            filterAndSearchStoreItems(
+                items = items,
+                trendingItems = listOf(inTrending),
+                query = "raccoon",
+                selectedTag = null,
+                quickFilter = StoreQuickFilter.TRENDING
+            ).map { it.plugin.id }
+        )
+    }
+
+    @Test
+    fun changingSearchQueryKeepsActiveFilter() {
+        val items = listOf(
+            item(id = "raccoon.pet", author = "raccoon", title = "桌宠", official = false, updateAvailable = true),
+            item(id = "raccoon.paint", author = "raccoon", title = "画板", official = false, updateAvailable = false)
+        )
+
+        // 空查询仍按「可更新」筛选。
+        assertEquals(
+            listOf("raccoon.pet"),
+            filterAndSearchStoreItems(items, emptyList(), "", null, StoreQuickFilter.UPDATABLE)
+                .map { it.plugin.id }
+        )
+        // 输入作者名后仍只在「可更新」范围内匹配。
+        assertEquals(
+            listOf("raccoon.pet"),
+            filterAndSearchStoreItems(items, emptyList(), "raccoon", null, StoreQuickFilter.UPDATABLE)
+                .map { it.plugin.id }
+        )
     }
 
     @Test
@@ -85,7 +142,9 @@ class PluginStoreSearchTest {
         description: String = title,
         repository: String = "https://github.com/demo/plugins",
         tags: List<String> = emptyList(),
-        official: Boolean = false
+        official: Boolean = false,
+        updateAvailable: Boolean = false,
+        compatible: Boolean = true
     ) = PluginStoreItem(
         plugin = PluginIndexPlugin(
             id = id,
@@ -97,8 +156,8 @@ class PluginStoreSearchTest {
         ),
         source = PluginIndexSource("official", "official", "https://example.test/index.json", false),
         installedVersion = null,
-        updateAvailable = false,
-        compatible = true,
+        updateAvailable = updateAvailable,
+        compatible = compatible,
         official = official
     )
 }

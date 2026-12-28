@@ -203,6 +203,7 @@ If AiVerse is helpful to you, give it a [Star](https://github.com/yhdmgf/AiVerse
 - **Bug reports**: open an [Issue](https://github.com/yhdmgf/AiVerse/issues) with reproduction steps, device model and OS version
 - **Feature requests**: discuss your ideas in [Issues](https://github.com/yhdmgf/AiVerse/issues)
 - **Contributing**: submit a [Pull Request](https://github.com/yhdmgf/AiVerse/pulls); read the [developer guide](docs/development-guide.en.md) first
+- **Guidelines & policies**: read the [Contributing Guide](CONTRIBUTING.md) and [Code of Conduct](CODE_OF_CONDUCT.md) before participating; report security issues privately per the [Security Policy](SECURITY.md)
 
 ## Acknowledgements
 

@@ -51,18 +51,10 @@ __pycache__/
 # 内置兜底快照另存于 app/src/main/assets/container-images.json
 /data/container-images.json
 
-# 非本项目内容：他人项目副本 / 临时调试文件 / AI 配置，不推送
-/kazumi_compare/
-/AIVERSE_TASK_HANDOFF.md
-/mutedm.rule.json
-/.aicode/
-
-# 本地无关文件：不上传（保留在本地，不删除）
-/chouchiu-kazumi.zip
-/scripts/release-tag.sh
-/video_20261109.mp4
-/app/src/main/res/xml/phone_accessibility_service.xml
+# 本地临时目录
 /tmp/
+
+# 脚本统一用 .cjs（仅测试脚本允许提交）
 *.cjs
 !plugins/sdk/test/**/*.cjs
 !plugins/samples/**/test/**/*.cjs

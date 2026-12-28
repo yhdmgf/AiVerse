@@ -38,8 +38,8 @@ class PluginManifestContractTest {
     }
 
     @Test fun hookEventsTotalIs27AndAllUnique() {
-        assertEquals(34, PluginHookEvents.ALL.size)
-        assertEquals(34, PluginHookEvents.ALL.toSet().size)
+        assertEquals(35, PluginHookEvents.ALL.size)
+        assertEquals(35, PluginHookEvents.ALL.toSet().size)
         assertEquals(2, PluginHookEvents.BACKUP.size)
         assertEquals(4, PluginHookEvents.TRANSFORM.size)
         assertEquals(1, PluginHookEvents.REVIEW.size)

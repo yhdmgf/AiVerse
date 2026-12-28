@@ -10,20 +10,30 @@ The entry point is "Settings → AI Vendors".
 
 ## Adding a Vendor
 
-Tap + at the top-right, and a bottom sheet slides up with two tabs: "Manual Setup" and "Ready to Use".
+Tap + at the top-right to open the add sheet:
 
-- **Manual Setup** tab: lists mainstream model services (OpenAI, Anthropic, DeepSeek, Zhipu, Qwen, etc.) in a unified list, with **Custom Vendor** as the first entry (configure from scratch). Picking a built-in vendor pre-fills the name, upstream format and Base URL — just add your API Key in the edit page and it works. You can also modify any field.
-- **Ready to Use** tab: free model services that need no registration are a placeholder for now and will be opened in a future release.
+- The first entry is **Custom vendor** (configure from scratch).
+- Below it are built-in official presets. Picking one pre-fills the name, upstream format and Base URL; add your API Key in the edit page and it is ready to use. Every field can still be changed.
 
-For custom setup, three fields are enough: **Upstream Format**, **API Key** and **Base URL**.
+For custom setup, fill these fields:
 
-- **Upstream Format**: pick one of `OpenAI` / `Anthropic` / `Gemini` — it decides which protocol is used for requests. For third-party relay services, `OpenAI` is almost always the right choice.
+- **Name**: a recognizable name for this config, e.g. "My relay". The list auto-matches a brand icon by name.
+- **Upstream format**: pick `OpenAI` / `Anthropic` / `Gemini` — it decides which protocol is used for requests. For third-party relay services, `OpenAI` is almost always the right choice.
 - **API Key**: your key, like `sk-xxx`. Extra spaces or newlines around it are cleaned automatically on save.
-- **Base URL**: only the API root address, **do not include `/v1` or any path after it**. Leave it empty to use the official address for the upstream format.
-- **API path**: the request path right after the Base URL, defaults to `/chat/completions` — usually you don't need to change it.
-- **Name**: a recognizable name for this config, e.g. "My relay". The list auto-matches a brand icon by name (enter DeepSeek and you get DeepSeek's icon).
+- **Base URL**: the API root address. Leaving it empty fills the official address for the upstream format; for a relay, enter the relay's address, with or without `/v1`.
 
 After setup, switch to the "Models" tab to fetch models, then you can head back to the home page and start chatting.
+
+## Subscription Account Vendors
+
+Besides built-in presets, the add sheet offers two subscription-account vendor types, marked **Subscription** in the list:
+
+- **ChatGPT Subscription**: authorizes the Codex backend through your ChatGPT account and requires a valid ChatGPT subscription. Tap **Log in to ChatGPT Subscription** to open the browser for authorization and return to the app; once signed in, the subscription account is shown and you can sign out at any time.
+- **Grok Subscription**: tap **Log in to Grok Subscription** for device-code login. The app shows the verification URL and user code; open the URL in a browser, enter the code, and the app polls until login succeeds. The login flow is valid for 10 minutes and can be cancelled.
+
+Credentials are saved automatically and refreshed before expiry; a 401 triggers one forced refresh followed by a retry. Subscription vendors hide API Key, Base URL, custom headers, and multi-key options, keeping only Name, Enabled, Maximum concurrent requests, and similar options. In the model picker, subscription vendor group headers show used percentages for each usage window (for example `1w 12% · 5h 0%`, or `Error` if unavailable); regular vendors show their balance in the same spot.
+
+Subscription tokens are encrypted with the system keystore like other sensitive settings.
 
 ## Managing the Vendor List
 
@@ -64,7 +74,7 @@ The management page has three sections:
 
 **Bulk import** (**since 1.0.7**): the clipboard icon left of the  button imports dozens of keys at once. One key per line, either `key`, `key,name` or `key,name,weight`; leave the weight empty to get `1` for every key (an even split); `0` disables a key, and you only need the third column when you want uneven traffic. Keys already in the list are skipped and keep their name and weight; new ones are appended to the end. Blank lines are ignored. If any line is invalid (illegal characters in the key, non-integer weight, more than three columns) nothing is imported: the dialog points at the offending line and keeps your input. The dialog looks the same as the "paste mcpServers JSON" importer.
 
-**Key list**: each key is a collapsible card — collapsed it shows the index and a masked preview, tap to expand. Expanded you can edit that key and set its **weight**. Swipe a card left to delete it; long-press the card header and drag to reorder (the order survives restart). The eye icon toggles plaintext/masked display per key.
+**Key list**: each key is a collapsible card — collapsed it shows a masked preview, tap to expand. Expanded you can edit that key, give it a **name**, and set its **weight**. A non-default weight shows a `· weight N` badge; weight `≤ 0` shows **Disabled** (kept in the list but skipped by both round-robin and first-available lookup; if every key is `0`, the first one is used as a fallback). Swipe a card left to delete it; long-press the card header and drag to reorder (the order survives restart). The eye icon toggles plaintext/masked display per key.
 
 **Scheduling weight**: each key carries its own weight, default `1`, max `1,000,000`; `≤ 0` keeps the key but excludes it from scheduling. Weight only affects the **round robin** strategy — a higher value means new sessions land on that key more often (smooth proportional distribution, e.g. `1:3` is roughly a one-to-three split).
 
@@ -77,10 +87,10 @@ To protect server-side prompt caching and keep a session consistent, **one key i
 
 **Failover**:
 
-- `Switch threshold`: how many consecutive failures of the same key trigger a switch, default 2.
-- `Cooldown`: how long a switched-away key waits before re-joining the candidate pool, default 5 minutes; can also be disabled.
+- **Auto-switch status codes**: HTTP status codes that trigger an immediate switch and retry; default `401,402,403,429`. Leave blank to use the defaults, or add/remove codes separated by commas.
+- **Cooldown**: how long a switched-away key waits before re-joining the candidate pool, default 5 minutes; it can also be set to no cooldown.
 
-Only errors that indicate **the key itself is the problem** count as failures — auth failure, insufficient permission, rate limiting, or exhausted balance/quota. Server 5xx, timeouts and network issues can't be fixed by switching keys, so they don't consume the failure count or wrongly put a healthy key into cooldown. When a switch actually happens, the error message ends with "Switched to key N/M, retry".
+A switch happens when a request fails with one of the configured status codes, or with auth failure, insufficient permission, rate limiting, or exhausted balance/quota. If all keys fail, the error says "All N keys failed". Once a streaming reply has started outputting, it is not re-sent — only later requests switch to the next key. When a switch happens, the chat page shows "Switched to key N/M". Server 5xx, timeouts and network issues are not fixed by switching keys and still use the normal network retry path.
 
 After an app restart, key selection returns to the first key and cooldown records are cleared.
 
@@ -93,9 +103,14 @@ The "Options" in the edit page lets you switch to a vendor's newer protocol:
 
 Keep them off by default. Enable only when you've confirmed the official direct service or relay you're using supports the corresponding new protocol.
 
+When the upstream format is OpenAI and the "Responses API" is enabled, an extra **Responses WebSocket** switch appears: it reuses one WebSocket connection for long tasks and resumes response state, reducing repeated context transfer. It is off by default.
+
 ## Other Options
 
 - **Maximum concurrent requests** (**since 1.0.6**): the cap on AI requests running at the same time for this vendor; the default `0` means no limit. With a positive number, excess requests wait in FIFO order and go out as slots free up. Chat, fetching and testing models, image generation and plugin-initiated requests all count toward the cap. While queued, the chat page shows "Queued; approximately N request(s) ahead"; time-to-first-token starts when a slot is actually acquired, not while waiting in the queue.
+- **Full URL**: when enabled, Base URL is used as the complete request address without appending the default path.
+- **OpenAI-compatible cache key**: shown only when the upstream format is OpenAI. When enabled, requests carry `prompt_cache_key` (the current session id) so the server can reuse prefix cache; off by default.
+- **Anthropic cache breakpoints**: shown only when the upstream format is Anthropic. When enabled, explicit cache breakpoints are placed on system, tool and message prefixes to reduce repeated input cost; on by default.
 
 ::: v-pre
 - **Custom request headers**: append custom headers to all requests of this vendor, fully overriding same-named defaults (e.g. setting `User-Agent` replaces the default UA). Values support `{{SESSION_ID}}` (current session id) and `{{API_KEY}}` (the key actually used this time) placeholders, substituted before sending. Only needed when a relay gateway validates specific headers.
@@ -105,7 +120,7 @@ Keep them off by default. Enable only when you've confirmed the official direct 
 
 ### Balance display
 
-The vendor edit page has a "Balance display" section (enabled by default for DeepSeek) where you configure a custom balance endpoint, so the "Balance" button in the input box quick bar can show this vendor's balance. Fields:
+The edit page of a saved vendor has a "Balance display" section (enabled by default for DeepSeek; it does not appear while creating a new vendor — save it and reopen the edit page to configure it), where you configure a custom balance endpoint, so the "Balance" button in the input box quick bar can show this vendor's balance. Fields:
 
 - **URL**: the balance endpoint, supporting `{{baseUrl}}` (vendor base URL) and `{{apiKey}}` (key actually used) placeholders.
 - **Request headers**: defaults to `Authorization: Bearer {{apiKey}}`; add or remove headers as needed.
@@ -142,6 +157,8 @@ Your values take priority; unfilled ones fall back to auto-detected results. If 
 - When the levels can't be detected (relay renamed the model, or a custom model), every level is listed with a "may not take effect" hint.
 
 The choice is remembered and carried over when a new session uses this model. For the per-family support matrix and how to verify a setting really took effect, see [Reasoning modes](https://www.aivapp.cn/advanced/reasoning-modes).
+
+With OpenAI-format or ChatGPT subscription vendors, the bottom of the effort sheet also shows **Service tier**: Standard (default), Fast, and Ultrafast. Fast responds faster and may cost extra; Ultrafast is supported only by GPT-6 series models. The choice is saved per session and sent with requests.
 
 **Batch operations**: when the model list is not empty, a multi-select button appears on the right of the top bar. In selection mode you can select all / deselect all, batch-test the selected models, or batch-delete them after a confirmation; tap the back arrow or system back to leave.
 

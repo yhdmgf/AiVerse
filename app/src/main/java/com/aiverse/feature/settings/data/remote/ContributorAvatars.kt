@@ -8,7 +8,9 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import com.aiverse.feature.settings.domain.model.Contributor
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -17,6 +19,14 @@ import java.io.InputStream
 import java.net.HttpURLConnection
 import java.net.URL
 import java.security.MessageDigest
+import java.util.concurrent.ConcurrentHashMap
+
+/** 贡献者头像磁盘缓存有效期：7 天。 */
+internal const val CONTRIBUTOR_AVATAR_CACHE_TTL_MS = 7L * 24 * 60 * 60 * 1000
+
+/** 上次写入距今是否仍在头像缓存有效期内。 */
+internal fun isContributorAvatarCacheFresh(lastModified: Long, now: Long): Boolean =
+    lastModified > 0L && now - lastModified in 0L until CONTRIBUTOR_AVATAR_CACHE_TTL_MS
 
 /**
  * Pictures for the wall, including for the contributors who are not carried in the app.
@@ -40,17 +50,24 @@ internal object ContributorAvatars {
     /** Loading a wall is many small requests; this is what keeps it from being a flood. */
     private const val MAX_PARALLEL_FETCHES = 6
 
+    /** 过期头像回源失败后的重试冷却，避免离线时每个可见头像反复发起超时请求。 */
+    private const val REFRESH_RETRY_COOLDOWN_MS = 60L * 60 * 1000
+
     private const val CONNECT_TIMEOUT_MS = 10_000
     private const val READ_TIMEOUT_MS = 10_000
 
     /** A picture is a few kilobytes. Anything this size is not one, and is not worth keeping. */
     private const val MAX_BYTES = 512 * 1024
 
-    private val memory = object : LruCache<String, ImageBitmap>(MEMORY_BYTES) {
-        override fun sizeOf(key: String, value: ImageBitmap) = value.width * value.height * 4
+    private data class CachedAvatar(val bitmap: ImageBitmap, val expiresAt: Long)
+
+    private val memory = object : LruCache<String, CachedAvatar>(MEMORY_BYTES) {
+        override fun sizeOf(key: String, value: CachedAvatar) = value.bitmap.width * value.bitmap.height * 4
     }
 
     private val fetches = Semaphore(MAX_PARALLEL_FETCHES)
+    private val locks = ConcurrentHashMap<String, Mutex>()
+    private val retryAfter = ConcurrentHashMap<String, Long>()
 
     /**
      * The picture for a contributor, at roughly [targetPx] pixels across.
@@ -61,27 +78,50 @@ internal object ContributorAvatars {
         val url = contributor.avatarUrl ?: return null
 
         val key = cacheKey(contributor, targetPx)
-        memory.get(key)?.let { return it }
+        val now = System.currentTimeMillis()
+        memory.get(key)?.takeIf { it.expiresAt > now }?.let { return it.bitmap }
 
         return withContext(Dispatchers.IO) {
-            val bitmap = readRemote(context, url, targetPx)
-            bitmap?.let { memory.put(key, it) }
-            bitmap
+            val cached = readRemote(context, url, targetPx)
+            cached?.let { memory.put(key, it) }
+            cached?.bitmap
         }
     }
 
-    private suspend fun readRemote(context: Context, url: String, targetPx: Int): ImageBitmap? {
+    private suspend fun readRemote(context: Context, url: String, targetPx: Int): CachedAvatar? {
         val file = fileFor(context, url)
-        // The permit is held only for the network, so a disk hit never waits on somebody else's
-        // download.
-        if (!file.isFile && !fetches.withPermit { fetch(url, file, targetPx) }) return null
-        if (!file.isFile) return null
+        val lock = locks.computeIfAbsent(url) { Mutex() }
+        return lock.withLock {
+            val now = System.currentTimeMillis()
+            val fresh = file.isFile && isContributorAvatarCacheFresh(file.lastModified(), now)
+            if (!fresh) {
+                val retryAt = retryAfter[url] ?: 0L
+                if (now >= retryAt) {
+                    // The permit is held only for the network, so a fresh disk hit never waits on
+                    // somebody else's download.
+                    val fetched = fetches.withPermit { fetch(url, file, targetPx) }
+                    if (fetched) retryAfter.remove(url) else {
+                        retryAfter[url] = System.currentTimeMillis() + REFRESH_RETRY_COOLDOWN_MS
+                    }
+                }
+            }
+            if (!file.isFile) return@withLock null
 
-        val bitmap = decode({ FileInputStream(file) }, targetPx)
-        // Whatever came back was not a picture - a redirect that landed on a web page, a captive
-        // portal answering for the host - and keeping it would poison this face for good.
-        if (bitmap == null) file.delete()
-        return bitmap
+            val bitmap = decode({ FileInputStream(file) }, targetPx)
+            // Whatever came back was not a picture - a redirect that landed on a web page, a
+            // captive portal answering for the host - and keeping it would poison this face for
+            // good.
+            if (bitmap == null) {
+                file.delete()
+                return@withLock null
+            }
+            val expiresAt = if (fresh) {
+                file.lastModified() + CONTRIBUTOR_AVATAR_CACHE_TTL_MS
+            } else {
+                retryAfter[url] ?: (file.lastModified() + CONTRIBUTOR_AVATAR_CACHE_TTL_MS)
+            }
+            CachedAvatar(bitmap, expiresAt)
+        }
     }
 
     private fun fetch(url: String, target: File, targetPx: Int): Boolean = runCatching {

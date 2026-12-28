@@ -18,6 +18,7 @@ At the bottom of the sidebar there is a role entry (**moved from the chat top ba
 
 -   **Default Role**: Choosing "Default Role" means no specific role is bound and the AI answers in its default manner.
 -   **Bound to the Current Conversation**: Switching roles only affects the current conversation and does not change other conversations.
+-   **Confirmation when the role is bound to another workspace**: if the selected role is bound to a different workspace, a confirmation dialog appears first, saying "This role is bound to workspace '…', which differs from the current workspace." Choose "Switch together" (stops running sessions in the current workspace and closes terminal tabs, switches to the bound workspace, and binds the role to the current conversation) or "Switch role only" (changes the current conversation's role and leaves the workspace unchanged), or cancel. If the role is unbound, its bound workspace is the current one, or the bound workspace no longer exists, the role switches directly.
 -   Role avatars appear in the sidebar role entry, the role selection drawer, and other places.
 
 ## New Conversations Carry Over the Last Role
@@ -28,15 +29,15 @@ Existing older conversations each keep their original role and are unaffected.
 
 ## Role and Workspace Binding
 
-In the role edit page you can assign a "bound workspace" to a role. When bound, new conversations created with that role selected are automatically placed in the corresponding workspace, achieving a "switch role = switch environment" isolation experience (similar to qwenpaw's workspace mechanism).
+In the role edit page you can assign a "bound workspace" to a role. It is used to ask whether to switch to that workspace together when switching roles, making it easy to pair frequently used roles with frequently used environments; **the binding itself does not change the workspace of a new conversation** — new conversations still start in the currently selected workspace (the editor hint says "For recommendation only; new conversations still start in the current workspace").
 
--   **Not Bound**: Default behavior; new conversations follow the currently selected workspace.
--   **Bound Workspace**: A recommendation only; new conversations still start in the current workspace and are no longer pulled into the bound one. The dropdown in the role editor selects the binding, and the session management page's bucketing and filtering work automatically.
+-   **Not Bound**: Default behavior. Selecting the role in a conversation only switches the role.
+-   **Bound Workspace**: The role detail page and the sidebar role entry show the current binding; when unbound they show "Follow current workspace". Selecting a role bound to another workspace in a conversation opens the confirmation described in 〈Switching the Conversation Role〉 with "Switch together" or "Switch role only"; only "Switch together" changes the global workspace, while "Switch role only" keeps the current workspace.
 -   **Compatibility**: Old data (workspaceId = null) is fully compatible with unchanged behavior; backup export and import both preserve this field.
 
-In the role edit page, the "Bound Workspace" dropdown is only for choosing which workspace to bind (or "None"); it does not contain a create entry. Creating and managing workspaces is done uniformly through the "Manage workspaces" panel below (create, rename, delete, and add external directories). In the role editing context, tapping a workspace in that panel only binds it to the current role and does not switch the global current workspace; tapping from other entries (such as the chat top bar) still switches the global workspace as before.
+In the role edit page, the "Bound Workspace" dropdown is only for choosing which workspace to bind (or "None"); it does not contain a create entry. Creating and managing workspaces is done uniformly through the "Manage workspaces" panel below (create, rename, delete, and add external directories). In the role editing context, tapping a workspace in that panel only binds it to the current role and does not switch the global current workspace; tapping an already-bound workspace again removes the binding. Tapping from other entries (such as the chat top bar) still switches the global workspace as before.
 
-Once a workspace is bound, conversations are bucketed by workspace. For how to view and filter conversations by workspace, see [Session Management](/en/guide/sessions). The role detail page and the role entry in the sidebar also show the current binding; when unbound, they show "Follow current workspace". When a bound workspace is deleted, all roles automatically drop that binding and fall back to following the current workspace; the role editor no longer shows the deleted workspace.
+Role binding does not change which workspace a conversation belongs to; conversations are still grouped and filtered by their actual workspace. See [Session Management](/en/guide/sessions). When a bound workspace is deleted, all roles automatically drop that binding and fall back to following the current workspace; the role editor no longer shows the deleted workspace.
 
 ## Managing Roles
 
@@ -49,13 +50,15 @@ When creating or editing a role, the following fields are available:
 -   **Identity prompt text**: the core setting actually injected into the system prompt that shapes the AI's tone and behavior.
 -   **Tags**: for categorization; separate multiple tags with commas.
 -   **Avatar**: an Emoji, an image (a hand-entered URL/path or picked from your album), or none.
--   **Bound workspace**: optional; when a new conversation is created with this role selected, it is placed in the bound workspace automatically.
+-   **Bound workspace**: optional; used to ask whether to switch to that workspace together when selecting the role in a conversation, and does not itself change the workspace of a new conversation.
 
 -   **Create**: Tap the "＋" in the top-right corner, fill in the name, pick an avatar from your album, and set the prompt content.
 -   **Edit**: Tap a role to enter its detail page, then tap edit to change the name, avatar, and settings content.
 -   **Name Length**: The name has a length limit; you get a prompt if it is too long.
 -   **Enable / Disable**: You can disable custom roles you do not need; once disabled they no longer appear in the switchable list. Built-in preset roles cannot be disabled, and their persona text is always injected. If you do not want a built-in role's default persona, you can clear its persona text on the edit page.
 -   **Delete**: You can delete custom roles.
+
+**Batch operations**: the "Multi-select" button at the top-right of the role list enters batch mode; only custom roles can be checked — built-in roles cannot be selected and "Select all" does not include them. After selecting, you can enable, disable, or delete them in batch; batch deletion asks for confirmation and cannot be undone.
 
 ## Importing a Role from a Markdown File
 

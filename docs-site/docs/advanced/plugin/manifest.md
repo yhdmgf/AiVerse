@@ -44,6 +44,7 @@ description: "AiVerse 文档「plugin.json 清单参考」：plugin.json 是插�
 - `id` 正则：`^[\p{L}][\p{L}\p{N}_-]{0,31}\.[\p{L}][\p{L}\p{N}_-]{0,31}$`，每段最多 32 个字符，允许 Unicode 字母；
 - `publisher` 正则：`^[a-z][a-z0-9-]{0,31}$`，仅允许小写 ASCII，且必须等于 `id` 的第一段；
 - 因此 `id` 第一段仍受 `publisher` 限制，只能是小写 ASCII（如 `yhdmgf`）；第二段（插件名）可使用中文；
+- 清单 `id` 不能以 `dev-` 开头（宿主保留该前缀给开发版）；
 - 插件 ID 同时用作安装目录名，安装后不应依赖重命名区分版本；
 - 局部 ID（技能、工具、页面等）正则为 `^[A-Za-z][A-Za-z0-9_-]{0,63}$`：仅允许 ASCII 字母、数字、下划线和连字符，最多 64 个字符，同一类型内不可重复。
 
@@ -62,7 +63,7 @@ description: "AiVerse 文档「plugin.json 清单参考」：plugin.json 是插�
 
 ### 版本范围
 
-`engines.pluginApi` 支持 `^1.1.0`、`~1.1.0`、`>=1.1.0 <2.0.0`、精确版本 `1.1.0`。不支持 `1.x`、`*`、`||` 和区间简写。宿主插件 API 为 `1.1.0`，范围必须包含该版本；旧的 `^1.0.0` 范围仍然有效，使用 `contributes.executionBackends`、`contributes.workflows`、`contributes.languages`、`contributes.completions`、`contributes.languageServers`、`contributes.dashboards` 或 `uiEntries[].when` 的插件应要求 `^1.1.0`。
+`engines.pluginApi` 支持 `^1.1.0`、`~1.1.0`、`>=1.1.0 <2.0.0`、精确版本 `1.1.0`。不支持 `1.x`、`*`、`||` 和区间简写。宿主插件 API 为 `1.1.0`，范围必须包含该版本；旧的 `^1.0.0` 范围仍然有效，使用 `contributes.executionBackends`、`contributes.workflows`、`contributes.modes`、`contributes.languages`、`contributes.completions`、`contributes.languageServers`、`contributes.dashboards` 或 `uiEntries[].when` 的插件应要求 `^1.1.0`。
 
 ## runtime
 
@@ -96,6 +97,7 @@ description: "AiVerse 文档「plugin.json 清单参考」：plugin.json 是插�
 | `skills` | 数组 | 技能 Markdown |
 | `agents` | 数组 | 子代理定义 |
 | `workspaceTools` | 数组 | 右侧项目工具抽屉中的页面 |
+| `modes` | 数组，最多 16 项 | 插件自定义工作模式，显示在聊天模式菜单内置模式下方（与内置模式之间有分隔线） |
 | `uiEntries` | 数组 | 挂载到宿主槽位的页面入口或动作 |
 | `dashboards` | 数组 | 聊天输入框上方的自定义面板，最多 2 项，需要 `runtime` |
 | `tools` | 数组 | AI 可调用工具 |
@@ -117,6 +119,47 @@ description: "AiVerse 文档「plugin.json 清单参考」：plugin.json 是插�
 | `styleTokens` | 对象 | 宿主组件纯装饰外观 |
 | `themes` | 数组，1–8 项（仅主题插件） | 插件主题包（`schemaVersion: 1` 的 JSON） |
 | `configPage` | 字符串 | 插件详情中的配置页 |
+
+### modes
+
+每项声明一个插件自定义工作模式。模式不引入新的权限语义：运行期仍按 `baseMode` 对应的内置模式判定权限，插件只定义名称、图标、提示词与工具过滤。`modes` 与 `configPage` 一样不需要 `runtime`。
+
+```json
+{
+  "contributes": {
+    "modes": [
+      {
+        "id": "review",
+        "name": { "default": "Code Review", "zh-CN": "代码审查" },
+        "description": { "default": "Read-only review.", "zh-CN": "只读审查。" },
+        "icon": "shield",
+        "baseMode": "plan",
+        "prompt": "content/review.md",
+        "toolsAllow": ["readFile", "list", "search"],
+        "toolsDeny": ["writeFile", "Bash"]
+      }
+    ]
+  }
+}
+```
+
+| 字段 | 必填 | 说明 |
+| --- | --- | --- |
+| `id` | 是 | 局部 ID，同一插件内唯一；写入会话的键为 `<插件ID>:<局部ID>` |
+| `name` | 是 | 本地化文本，≤ 80 字符 |
+| `description` | 否 | 本地化文本，≤ 600 字符，默认空串 |
+| `icon` | 否 | 内置图标短标签，正则 `^[a-z][a-z0-9-]{0,31}$`，默认 `sliders` |
+| `baseMode` | 否 | `build`、`plan` 或 `expert`，默认 `build`；`auto` 会被拒绝（`FIELD_INVALID`） |
+| `prompt` | 否 | 包内 `.md` 相对路径；文件须存在且正文不能为空。正文在角色身份之后注入系统提示词 |
+| `toolsAllow` | 否 | 工具白名单，数组 ≤ 64；留空（默认）不限制。每项为 `^[A-Za-z][A-Za-z0-9_.-]{0,63}$` |
+| `toolsDeny` | 否 | 工具黑名单，数组 ≤ 64；同时命中白名单与黑名单时黑名单优先 |
+
+运行期行为：
+
+- 插件启用后，模式出现在聊天输入框的模式菜单内置模式下方（与内置模式之间有分隔线）；选中后会话记录自定义模式键，权限按 `baseMode` 判定。
+- 实际可用工具为：在可用工具集合内，按非空 `toolsAllow` 过滤，再排除 `toolsDeny`；自定义模式始终移除 `planMode`，避免会话模式与自定义模式脱节。
+- 插件停用或卸载后模式立即失效；会话里保存的自定义键找不到时，回退到会话保存的基础权限模式继续运行。
+- 插件配置页可以通过现有页面桥 `aicode.fs.write` 写入 `data://modes.json` 覆盖清单默认值。覆盖文件为 `{ "modes": [ ... ] }`，合法时整份列表替换清单声明；最多 16 项、文件 ≤ 256 KiB。覆盖条目的 `baseMode` 必填（`build` / `plan` / `expert`，缺省或非法会跳过该条目），`name` 必填（字符串 ≤ 200、本地化值 ≤ 600，与清单声明的 ≤ 80 不同）；`prompt` 直接放提示词正文（内联字符串，超过 128 KiB 字符时按空串处理）；其余字段规则与上表相同。文件整体缺失、无法解析、超过 256 KiB 或超过 16 项时回退清单默认值，不合法条目会被忽略。宿主在打开模式菜单或发送消息前会重读该文件，保存后下一轮立即生效。
 
 ### executionBackends
 
@@ -190,12 +233,15 @@ description: "AiVerse 文档「plugin.json 清单参考」：plugin.json 是插�
 | --- | --- |
 | `app` | 必须同时提供 `light` 和 `dark`。两套配色各需 10 个颜色字段：`primary`、`secondary`、`tertiary`、`background`、`surface`、`surfaceVariant`、`onSurface`、`onSurfaceVariant`、`outline`、`outlineVariant`。`background` 要与模式匹配（浅色相对亮度不低于 0.5，深色低于 0.5）。 |
 | `icons` | 至多 256 项。键是点分隔的 ASCII 标识，例如 `chat.menu`；每段以小写字母开头，后接 ASCII 字母或数字，完整键最多 80 字符。每项至少包含 `file`、`lightColor`、`darkColor` 之一。只覆盖宿主已接入的图标，未知键不会显示。 |
+| `glyphs` | 至多 256 项。键为 Feather 图形名（如 `search`、`trash-2`，大小写、下划线、空格与连字符不敏感；归一化为小写 kebab-case，如 `Trash2` → `trash-2`）或 `*` 兜底，归一化后须为内置 Feather 图标名且键长 ≤ 80。每项至少包含 `file`、`lightColor`、`darkColor` 之一。同一图形在全 App 的所有使用点共享覆盖；写错图形名会在导入时校验失败。 |
 | `iconColors` | 用 `light`、`dark` 分别提供图标角色颜色。角色为 `normal`、`muted`、`selected`，可按需填写，但至少填写一个色值。 |
 | `terminal` | 提供 `background`、`foreground`、`cursor` 和 `ansi`。`ansi` 必须是 16 个颜色字符串，前 8 个是标准色，后 8 个是对应亮色。 |
 | `editor` | `light` / `dark` 至少提供一个；每个提供 `background`、`foreground`、`comment`、`string`、`keyword`、`number`、`function`、`type`、`variable`、`constant`、`operator`，可选 `selection`。`light` 背景相对亮度不低于 0.5，`dark` 低于 0.5；缺少的一侧回落到编辑器内置预设。 |
 | `background` | `file` 指向包内背景图片；`opacity` 可省略，默认 `0.15`，范围 `0` 至 `0.2`。 |
 
-图片 `file` 也相对于 ZIP 根目录，而不是主题 JSON 所在目录。图标支持带透明通道的静态 PNG / WebP，文件上限 256 KiB，每边不超过 256 像素；背景支持静态 PNG / JPEG / WebP，文件上限 4 MiB，每边不超过 8192 像素且总像素数不超过 2400 万。无需提供额外的缩略图，宿主会生成。主题不读取外部 URL，也不执行任何脚本或页面。
+`icons` 与 `glyphs` 中只填 `file` 的图标按图片原色显示；按当前明暗模式取 `lightColor` / `darkColor` 着色，当前模式未配置对应颜色时保留原色。图标按 `icons` 位置键 → `glyphs` 图形名 → `glyphs["*"]` 兜底 → 带位置键调用时的 `iconColors` 角色色 → 内置图标的顺序取值；`iconColors` 不会给主题位图着色。
+
+图片 `file` 也相对于 ZIP 根目录，而不是主题 JSON 所在目录。图标与 `glyphs` 图形支持带透明通道的静态 PNG / WebP，文件上限 256 KiB，每边不超过 256 像素；背景支持静态 PNG / JPEG / WebP，文件上限 4 MiB，每边不超过 8192 像素且总像素数不超过 2400 万。无需提供额外的缩略图，宿主会生成。主题不读取外部 URL，也不执行任何脚本或页面。
 
 主题包不需要运行时 SDK。TypeScript 项目可从 `@jieapi/plugin-sdk` 导入 `ThemePluginManifest` 与 `ThemePackSpec` 做类型检查。按[纯资源主题包](/advanced/plugin/packaging#纯资源主题包)打包并导入；启用后可在外观设置中选择整套主题，或在各外观项的下拉菜单选择单项来源。
 
@@ -838,7 +884,7 @@ handler 参数与返回值见[进程协议](/advanced/plugin/tools-runtime#进�
 
 ## 贡献类型总表
 
-`contributes` 是一个对象，允许的键**恰好 24 个**，其它键以 `UNSUPPORTED_CONTRIBUTION` 拒绝。写了 `contributes` 但所有项都为空，也视为无效。
+`contributes` 是一个对象，允许的键**恰好 25 个**，其它键以 `UNSUPPORTED_CONTRIBUTION` 拒绝。写了 `contributes` 但所有项都为空，也视为无效。
 
 | 键 | 形态 | 作用 | 需要 runtime |
 | --- | --- | --- | --- |
@@ -846,6 +892,7 @@ handler 参数与返回值见[进程协议](/advanced/plugin/tools-runtime#进�
 | `skills` | 数组 ≤ 64 | 技能 Markdown | 否 |
 | `agents` | 数组 ≤ 64 | 子代理定义 | 否 |
 | `workspaceTools` | 数组 ≤ 64 | 右侧项目工具抽屉里的页面入口 | 否 |
+| `modes` | 数组 ≤ 16 | 插件自定义工作模式 | 否 |
 | `uiEntries` | 数组 ≤ 64 | 挂到 14 个宿主槽位的入口 | 仅带 `handler` 的入口 |
 | `dashboards` | 数组 ≤ 2 | 聊天输入框上方的自定义面板 | 是 |
 | `hooks` | 数组 ≤ 64 | 生命周期 hook | 是 |

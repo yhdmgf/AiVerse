@@ -2,22 +2,15 @@ package com.aiverse.core.theme
 
 import android.content.Context
 import android.graphics.BitmapFactory
-import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalContext
+import com.aiverse.core.ui.AppIcon
 import java.io.File
 import java.io.IOException
 import kotlinx.coroutines.Dispatchers
@@ -30,6 +23,7 @@ data class ThemeIconEntry(val bitmap: ImageBitmap? = null, val file: File? = nul
 
 data class ThemeIconSet(
     val entries: Map<String, ThemeIconEntry> = emptyMap(),
+    val glyphs: Map<String, ThemeIconEntry> = emptyMap(),
     val colors: Map<ThemeIconRole, Color> = emptyMap()
 )
 
@@ -94,28 +88,14 @@ fun ThemeIcon(
     tint: Color = LocalContentColor.current,
     role: ThemeIconRole = ThemeIconRole.NORMAL
 ) {
-    val icons = LocalThemeIcons.current
-    val entry = icons.entries[key]
-    val iconTint = entry?.tint ?: icons.colors[role] ?: tint
-    val bitmap = entry?.bitmap ?: entry?.file?.let { file ->
-        val context = LocalContext.current
-        var decoded by remember(context, file) { mutableStateOf<ImageBitmap?>(null) }
-        LaunchedEffect(context, file) {
-            decoded = loadThemeIconBitmap(context, file)
-        }
-        decoded
-    }
-    if (bitmap != null) {
-        Icon(
-            bitmap = bitmap,
-            contentDescription = contentDescription,
-            // 位图的固有大小是像素，不能让它撑开默认按 vector 尺寸布局的按钮。
-            modifier = modifier.size(imageVector.defaultWidth, imageVector.defaultHeight),
-            tint = iconTint
-        )
-    } else {
-        Icon(imageVector = imageVector, contentDescription = contentDescription, modifier = modifier, tint = iconTint)
-    }
+    AppIcon(
+        imageVector = imageVector,
+        contentDescription = contentDescription,
+        modifier = modifier,
+        tint = tint,
+        themeKey = key,
+        role = role
+    )
 }
 
 private const val MAX_THEME_ICON_BYTES = 256L * 1024
@@ -123,7 +103,7 @@ private const val MAX_THEME_ICON_EDGE = 256
 
 suspend fun loadThemeIconBitmap(context: Context, file: File): ImageBitmap? = withContext(Dispatchers.IO) {
     try {
-        val privateRoot = context.filesDir.canonicalFile.resolve("aiverse").toPath()
+        val privateRoot = context.filesDir.canonicalFile.resolve("appearance-packs").toPath()
         val asset = file.canonicalFile
         if (!asset.toPath().startsWith(privateRoot) || !asset.isFile || asset.length() !in 1..MAX_THEME_ICON_BYTES) {
             return@withContext null

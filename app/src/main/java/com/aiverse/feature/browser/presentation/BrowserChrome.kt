@@ -28,10 +28,11 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DividerDefaults
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
+import com.aiverse.core.ui.AppIcon as Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -58,6 +59,7 @@ import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -69,6 +71,7 @@ import com.aiverse.core.ui.dialogTextFieldColors
 import com.aiverse.feature.agent.domain.tool.browser.BrowserDialog
 import com.aiverse.feature.agent.domain.tool.browser.BrowserBookmark
 import com.aiverse.feature.agent.domain.tool.browser.BrowserScreenshotResult
+import com.aiverse.feature.agent.domain.tool.browser.BrowserSslWarning
 import com.aiverse.feature.agent.domain.tool.browser.BrowserTabState
 import compose.icons.FeatherIcons
 import compose.icons.feathericons.ArrowLeft
@@ -586,6 +589,99 @@ internal fun BrowserTabItemRow(
             }
         }
     }
+}
+
+/**
+ * SSL 证书警告对话框：展示目标主机与证书错误原因（点击原因可展开证书详情）。
+ * 确认后继续加载，勾选「本次浏览过程中不再询问」时该主机在当前浏览会话内直接放行。
+ */
+@Composable
+internal fun BrowserSslWarningDialog(
+    warning: BrowserSslWarning,
+    onCancel: () -> Unit,
+    onConfirm: (rememberHost: Boolean) -> Unit
+) {
+    var rememberHost by remember(warning) { mutableStateOf(false) }
+    var showDetails by remember(warning) { mutableStateOf(false) }
+    val validity = listOf(warning.validFrom, warning.validTo)
+        .filter { it.isNotBlank() }
+        .joinToString(" - ")
+
+    AlertDialog(
+        onDismissRequest = onCancel,
+        title = { Text(text = stringResource(R.string.browser_ssl_warning_title)) },
+        text = {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Text(
+                    text = stringResource(R.string.browser_ssl_warning_connection, warning.host),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Spacer(modifier = Modifier.height(Spacing.xs))
+                Text(
+                    text = warning.reason,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                    textDecoration = TextDecoration.Underline,
+                    modifier = Modifier.clickable { showDetails = !showDetails }
+                )
+                if (showDetails) {
+                    Spacer(modifier = Modifier.height(Spacing.sm))
+                    if (warning.issuedTo.isNotBlank()) {
+                        CertDetailLine(stringResource(R.string.browser_ssl_cert_issued_to, warning.issuedTo))
+                    }
+                    if (warning.issuedBy.isNotBlank()) {
+                        CertDetailLine(stringResource(R.string.browser_ssl_cert_issued_by, warning.issuedBy))
+                    }
+                    if (validity.isNotBlank()) {
+                        CertDetailLine(stringResource(R.string.browser_ssl_cert_validity, validity))
+                    }
+                }
+                Spacer(modifier = Modifier.height(Spacing.md))
+                Text(
+                    text = stringResource(R.string.browser_ssl_warning_continue),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Spacer(modifier = Modifier.height(Spacing.xs))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { rememberHost = !rememberHost },
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Checkbox(
+                        checked = rememberHost,
+                        onCheckedChange = { rememberHost = it }
+                    )
+                    Text(
+                        text = stringResource(R.string.browser_ssl_warning_remember_session),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onConfirm(rememberHost) }) {
+                Text(stringResource(R.string.common_confirm))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onCancel) {
+                Text(stringResource(R.string.common_cancel))
+            }
+        }
+    )
+}
+
+@Composable
+private fun CertDetailLine(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant
+    )
 }
 
 /**

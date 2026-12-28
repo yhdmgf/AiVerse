@@ -9,7 +9,6 @@ Plugin pages can use the host theme, the bundled Vue component library and file 
 ## Theme
 
 Reference the host theme stylesheet in the page HTML shell, and import the bundled component stylesheet from the page entry; see [page build](/en/advanced/plugin/source-build#html-shell):
-
 ```html
 <link rel="stylesheet" href="/__aicode/theme.css">
 ```
@@ -51,7 +50,26 @@ When the content area must be centered with a maximum width, set `box-sizing: bo
 
 ## Vue component library
 
-After registering `AicodeUI` as shown in the [Vue entry](/en/advanced/plugin/source-build#vue-entry), use `aicode-*` in single-file components:
+The component library ships as an npm package; import and register it in the page entry to use `aicode-*` in single-file components:
+
+```ts
+import { createApp } from 'vue';
+import { AicodeUI } from '@jieapi/plugin-sdk/ui';
+import '@jieapi/plugin-sdk/ui.css';
+import App from './config.vue';
+
+createApp(App).use(AicodeUI).mount('#app');
+```
+
+Component code and styles are bundled into the page output and do not depend on the host's built-in component library. Individual components can also be used directly in script:
+
+```ts
+import { AicodeButton, renderMarkdown } from '@jieapi/plugin-sdk/ui';
+
+const html = renderMarkdown('**bold**');
+```
+
+`AicodeUI` also provides `icons` (the built-in SVG icon table).
 
 ```vue
 <template>
@@ -72,7 +90,6 @@ Component names and prop type hints are in [page type hints](/en/advanced/plugin
 ### Built-in component list
 
 `@jieapi/plugin-sdk/ui` ships the full component set. Import `AicodeUI` from `@jieapi/plugin-sdk/ui` and `@jieapi/plugin-sdk/ui.css`; the component code and styles are bundled with the plugin and need no third-party component library:
-
 | Component | Purpose |
 | --- | --- |
 | `aicode-page` | Page root container: background and vertical layout |
@@ -261,7 +278,7 @@ aicode.events.on((event) => {
 
 `status` is `running` / `success` / `error` / `cancelled`; these events only describe turn state, and message bodies still come from `aicode.chat.listMessages`.
 
-Besides file-change, lifecycle and run-status events, pages also receive the host's read-only observation events: `app.foreground.changed`, `workspace.changed`, `chat.session.created`, `chat.session.selected`, `chat.session.deleted`, `chat.session.rewound`, `chat.model.changed`, `chat.mode.changed`, `chat.reasoning_effort.changed`, `chat.messages.changed`, `chat.message.edited`, `chat.messages.deleted`, `chat.approval.changed`, plus custom `plugin.event` messages pushed by the plugin process. Observation payloads match the `observe` hooks of the same name (see [Hooks](/en/advanced/plugin/hooks)); `provider.model.added` / `provider.model.removed` are delivered only to the owning plugin's process hook and are never pushed to pages. The host delivers them only to visible pages in the current workspace (`app.foreground.changed` excepted), dropping events without queueing while hidden or in another workspace. On first open or resume the page should still read the current state itself.
+Besides file-change, lifecycle and run-status events, pages also receive the host's read-only observation events: `app.foreground.changed`, `workspace.changed`, `chat.session.created`, `chat.session.selected`, `chat.session.deleted`, `chat.session.rewound`, `chat.model.changed`, `chat.mode.changed`, `chat.reasoning_effort.changed`, `chat.messages.changed`, `chat.queue.changed`, `chat.message.edited`, `chat.messages.deleted`, `chat.approval.changed`, plus custom `plugin.event` messages pushed by the plugin process. Observation payloads match the `observe` hooks of the same name (see [Hooks](/en/advanced/plugin/hooks)); `provider.model.added` / `provider.model.removed` are delivered only to the owning plugin's process hook and are never pushed to pages. The host delivers them only to visible pages in the current workspace (`app.foreground.changed` excepted), dropping events without queueing while hidden or in another workspace. On first open or resume the page should still read the current state itself.
 
 `aicode.context()` returns the current `contextKey` and `visible`. File methods accept `{contextKey}` in their last `options` argument; when the context has changed the request returns `STALE_CONTEXT`, blocking operations of an old project still queued. Async results should still be checked against the context on the page side, and refreshes must never overwrite input being edited.
 

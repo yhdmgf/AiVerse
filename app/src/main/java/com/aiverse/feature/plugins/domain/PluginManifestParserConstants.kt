@@ -19,6 +19,8 @@ internal val UI_ENTRY_KEYS = setOf(
 )
 internal val UI_ENTRY_WHEN_KEYS = setOf("extensions", "filenames")
 internal val WORKSPACE_TOOL_KEYS = setOf("id", "title", "description", "icon", "category", "pageFile")
+internal val MODE_KEYS = setOf("id", "name", "description", "icon", "baseMode", "prompt", "toolsAllow", "toolsDeny")
+internal val MODE_TOOL_NAME = Regex("^[A-Za-z][A-Za-z0-9_.-]{0,63}$")
 internal val SESSION_SOURCE_KEYS = setOf("id", "title", "handlers")
 internal val EXTERNAL_SESSION_KEYS = setOf("id", "title", "description", "handlers")
 internal val EXTERNAL_SESSION_HANDLER_KEYS = setOf(
@@ -46,6 +48,7 @@ internal val STYLE_TOKEN_KEYS = setOf(
     "topBarOpacity", "drawerOpacity",
     "bubbleUserColor", "bubbleUserTextColor", "topBarColor", "topBarTextColor",
     "drawerColor", "drawerTextColor", "iconColor",
+    "userBubbleStyle", "assistantBubbleStyle",
     "chatInputMinHeight", "chatInputShadow"
 )
 internal val PLUGIN_ID = Regex("^[\\p{L}][\\p{L}\\p{N}_-]{0,31}\\.[\\p{L}][\\p{L}\\p{N}_-]{0,31}$")
@@ -83,6 +86,8 @@ internal const val MAX_REPOSITORY = 300
 internal const val MAX_LOCALES = 16
 internal const val MAX_IDS_PER_TYPE = 64
 internal const val MAX_DASHBOARDS = 2
+internal const val MAX_MODES = 16
+internal const val MAX_MODE_TOOLS = 64
 internal const val MAX_PICKER_OPTIONS = 20
 internal const val MAX_SHIZUKU_PURPOSE = 200
 internal const val MAX_SSH_PURPOSE = 200
@@ -122,4 +127,7 @@ internal val STYLE_TOKEN_RANGES = mapOf(
 internal val STYLE_TOKEN_COLOR_KEYS = setOf(
     "bubbleUserColor", "bubbleUserTextColor", "topBarColor", "topBarTextColor",
     "drawerColor", "drawerTextColor", "iconColor"
+)
+internal val STYLE_TOKEN_BUBBLE_STYLE_KEYS = setOf(
+    "userBubbleStyle", "assistantBubbleStyle"
 )

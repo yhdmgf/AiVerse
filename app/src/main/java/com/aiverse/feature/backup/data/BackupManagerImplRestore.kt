@@ -753,18 +753,22 @@ import javax.inject.Singleton
     /**
      * 解析某会话在备份中的原始工作区路径到目标设备的工作区：
      * 1. 现有工作区路径与备份一致（同设备重装场景，内部/外部本地都能对上）直接复用；
-     * 2. 否则按路径末段当作工作区名，经 [resolveWorkspaceForRestore] 复用同名内部工作区或自动创建空工作区；
-     * 3. 路径为空或解析失败（如无法创建）时兜底回当前工作区。
+     * 2. 旧备份/未备份设置时，若该路径在设备上仍是可用目录，按外部工作区恢复，避免误建内部副本；
+     * 3. 否则按路径末段当作工作区名，经 [resolveWorkspaceForRestore] 复用同名内部工作区或自动创建空工作区；
+     * 4. 路径为空或解析失败（如无法创建）时兜底回当前工作区。
      */
     internal suspend fun BackupManagerImpl.resolveSessionWorkspace(
         backupWorkspacePath: String,
         restoreMapping: MutableMap<String, Workspace>
     ): String {
         if (backupWorkspacePath.isBlank()) return workspaceRepository.currentPath()
+        val normalizedPath = backupWorkspacePath.trimEnd('/')
         workspaceRepository.workspaces.value
-            .firstOrNull { it.path == backupWorkspacePath && it.name !in restoreMapping.keys }
+            .firstOrNull { it.path.trimEnd('/') == normalizedPath && it.name !in restoreMapping.keys }
             ?.let { return it.path }
-        val name = backupWorkspacePath.trimEnd('/').substringAfterLast('/')
+        workspaceRepository.restoreExternalWorkspaceFromBackup(backupWorkspacePath)
+            ?.let { return it.path }
+        val name = normalizedPath.substringAfterLast('/')
         if (name.isEmpty()) return workspaceRepository.currentPath()
         return resolveWorkspaceForRestore(name, restoreMapping)?.path ?: workspaceRepository.currentPath()
     }

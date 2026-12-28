@@ -29,7 +29,7 @@ demo-kit/
 - 不以 `/` 开头，不含 `\`、控制字符；
 - 每一段都不能为空、不能是 `.` 或 `..`。
 
-此外按类型限定后缀：页面 `.html` / `.htm`，技能与子代理 `.md`，工具 schema、MCP 与主题 JSON `.json`，JavaScript 入口 `.js` / `.mjs` / `.cjs`，Python 入口 `.py`，npm 依赖文件 `.json`，pip 依赖文件 `.txt`，主题图标 `.png` / `.webp`，主题背景 `.png` / `.jpg` / `.jpeg` / `.webp`。安装时还会检查文件真实存在、且位于包内（不越界）。
+此外按类型限定后缀：页面 `.html` / `.htm`，技能与子代理 `.md`，工具 schema、MCP 与主题 JSON `.json`，JavaScript 入口 `.js` / `.mjs` / `.cjs`，Python 入口 `.py`，npm 依赖文件 `.json`，pip 依赖文件 `.txt`，主题图标 / 图形 `.png` / `.webp`，主题背景 `.png` / `.jpg` / `.jpeg` / `.webp`。安装时还会检查文件真实存在、且位于包内（不越界）。
 
 ### 压缩包限制
 
@@ -57,7 +57,7 @@ ZIP 里的符号链接与权限位被忽略，所有条目以普通文件写出�
 | MCP 配置 | 256 KiB |
 | 清单图标位图 | 256 KiB |
 | 主题 JSON | 128 KiB |
-| 主题图标图片 | 256 KiB |
+| 主题图标 / 图形图片 | 256 KiB |
 | 主题背景图片 | 4 MiB |
 
 ## 打包、安装、侧载与依赖
@@ -74,26 +74,26 @@ python3 -c "import shutil; shutil.make_archive('../demo-kit-1.0.0', 'zip', '.')"
 
 ### 安装
 
-「设置 → 插件 → 右上角 +」导入 `.zip`：解压校验 → 安装预览（列出全部贡献与授权项）→ 确认 → 写入 `plugins/<id>/`。同一 `id` 的新版本覆盖安装；停用只关闭能力、不删数据；卸载删除插件目录与 `plugins/data/<id>/`（即 `data://`）。
+「设置 → 插件 → 右上角 +」支持导入本地 `.zip`，也支持从 GitHub 仓库地址（`owner/repo` 或仓库链接）解析 Release 里的 `{id}_{version}.zip` 资产，或直接粘贴插件包 / Release 资产直链：解压校验 → 安装预览（列出全部贡献与授权项）→ 确认 → 写入 `plugins/<id>/`。同一 `id` 的新版本覆盖安装；停用只关闭能力、不删数据；卸载删除插件目录与 `plugins/data/<id>/`（即 `data://`）。从仓库导入时只取非草稿 Release 里的 `{id}_{version}.zip`：同一插件优先正式版（Release 未标预发布且版本号不含预发布后缀），没有正式版才回退预发布版，并在所选范围内取最高版本；下载后还会校验包内清单的 `id` / `version` / `repository` 与所选资产及仓库一致，不一致拒绝安装。
 
 ### 开发者侧载
 
 1. 「设置 → 插件 → 右上角设置」开启「开发者侧载」；
 2. 把项目目录放进容器的 `~/.aiverse/plugin-dev/<项目目录>/`（宿主侧为 `filesDir/aiverse/plugin-dev/`，始终在本机），每个目录须含 `plugin.json`。本地模式下可以直接让 AI 在这个目录里创建项目；
-3. 回到插件页「开发中」标签，打开列表右侧开关：尚未安装时会自动打包安装并启用，无需先点「安装」；清单无效的项目开关不可用，也可在项目详情点「安装」或「重载」。保存文件自动重载，下拉可重新扫描。
+3. 回到插件页「开发中」标签，打开列表右侧开关：尚未登记的项目会先登记开发目录、按插件设置里选定的包管理器（默认 npm，可切换 pnpm）安装依赖并按需构建，再启用；清单无效的项目开关不可用。项目详情未登记时按钮为「安装」，登记后为「重载」与「卸载」。保存文件自动重载，下拉可重新扫描。
 
-侧载打包会跳过 `.git`、`node_modules`、`.venv`、`__pycache__`、`.idea`，只接受普通文件；打包上限 2000 个文件、64 MiB，但安装时仍受上面的安装限制约束。侧载不参与在线更新。该目录始终在本地容器中，远程 SSH 模式下也需把项目同步到这里，而不是远端服务器的 home。
+开发版直接读取开发目录，不打包成 zip；`.git`、`node_modules`、`.venv`、`dist` 等目录不参与变更检测。侧载不参与在线更新。该目录始终在本地容器中，远程 SSH 模式下也需把项目同步到这里，而不是远端服务器的 home。
 
 ### 准备依赖
 
-声明了 `runtime.dependencies` 时，插件详情出现「准备依赖」。宿主按依赖指纹缓存（`aiverseDir/dependencies/<pluginId>/<fingerprint>`）：命中时把缓存的 `node_modules` / `.venv` 链接进插件安装目录，未命中则在 `dependencies/.staging/` 中执行固定命令（不接受插件传入）：
+声明了 `runtime.dependencies` 时，插件详情出现「准备依赖」。宿主在 `dependencies/.staging/` 中执行固定命令（不接受插件传入），成功后按工具处理依赖目录：
 
-| tool | 命令 |
+| tool | 准备方式 |
 | --- | --- |
-| `npm` | 生成仅含生产 `dependencies` 的 `package.json`，执行 `npm install --no-save --package-lock=false --no-audit --no-fund` |
-| `pip` | `python3 -m venv .venv && .venv/bin/pip install --disable-pip-version-check -r <file>` |
+| `npm` | 生成仅含生产 `dependencies` 的 `package.json`。默认使用 npm：执行 `npm install --no-save --package-lock=false --no-audit --no-fund`，按 `aiverseDir/dependencies/<pluginId>/<fingerprint>` 缓存并软链到插件目录。切换为 pnpm 后执行 `pnpm install --prod --no-frozen-lockfile`（同目录有 `package-lock.json` 且没有 `pnpm-lock.yaml` 时先执行 `pnpm import`），成功后将 `node_modules` 直接移入插件安装目录，并在其中记录依赖指纹；包文件由容器全局 pnpm store 硬链接共享。 |
+| `pip` | `python3 -m venv .venv && .venv/bin/pip install --disable-pip-version-check -r <file>`，按插件与指纹缓存 `.venv` 后软链到插件目录。 |
 
-插件安装目录中的 `node_modules` / `.venv` 可能是指向缓存的符号链接，不要打包进发布 zip。容器缺少 node / npm 或 python3 / venv 时会提示去终端「环境安装」。完整缓存与失效规则见[依赖准备](/advanced/plugin/tools-runtime#依赖准备)。
+插件设置里的「插件依赖包管理器」默认是 npm，老用户没有该设置时也按 npm 处理；可切换为 pnpm 以使用容器全局 store 共享。切换只影响之后的依赖准备和开发构建，不会自动重装已安装插件。pnpm 模式下插件安装目录里的 `node_modules` 是真实目录（不是指向宿主缓存的软链），插件版本替换后需要重新点一次「准备依赖」，但会直接复用容器全局 store，通常无需重新下载；npm 模式下 `node_modules` 可能是指向宿主缓存的软链。不要将 `node_modules` / `.venv` 打包进发布 zip。容器缺少 Node.js 或 python3 / venv 时会提示去终端「环境安装」；环境安装会随 Node.js 自动安装 pnpm，选择 pnpm 但缺少或不可执行时也会尝试用现有 npm 自动安装（固定 pnpm 10 并通过 `pnpm --version` 校验；pnpm 12 起的原生二进制在 Android PRoot 容器内可能无法执行），失败再尝试 corepack 准备 pnpm 10，仍失败时提示切回 npm。完整规则见[依赖准备](/advanced/plugin/tools-runtime#依赖准备)。
 
 ## 商店、索引与更新
 
@@ -126,11 +126,7 @@ python3 -c "import shutil; shutil.make_archive('../demo-kit-1.0.0', 'zip', '.')"
 
 ### 上传到商店
 
-App 商店页的上传按钮：选择 `.zip` → 首次上传时弹窗填写「作者名」（必填，之后固定复用）→ 以 `multipart/form-data`（`file` + `uploader`）匿名 POST 到 `https://api.aivapp.cn/upload` 进入待审。后续流程在商店服务端完成：人工审核通过后更新 `index.json` 条目；插件源码与安装包**不在索引仓库**，官方插件发布到 [yhdmgf/aiverse-plugins](https://github.com/yhdmgf/aiverse-plugins) 的 Release，第三方插件发布在作者自己的仓库 Release。文件名中的 `id` 第一段须为作者名、不能以 `aiverse` 开头。
-
-### 通过 PR 提交到商店仓库
-
-除了在 App 内上传，也可以直接向商店索引仓库 [yhdmgf/aiverseRules](https://github.com/yhdmgf/aiverserules) 提 Pull Request。该仓库**只维护 `index.json`**，不存放插件源码、安装包或图标；源码和安装包由各插件的源码仓库维护，并通过该仓库的 Release 发布 `{id}_{version}.zip`。
+商店上架通过向索引仓库 [yhdmgf/aiverseRules](https://github.com/yhdmgf/aiverserules) 提交 Pull Request 完成，App 内没有上传入口。索引仓库**只维护 `index.json`**，不存放插件源码、安装包或图标；插件源码与安装包由各插件的源码仓库维护，并通过该仓库的 Release 发布 `{id}_{version}.zip`。文件名中的 `id` 第一段须为作者名、不能以 `aiverse` 开头；官方插件发布到 [yhdmgf/aiverse-plugins](https://github.com/yhdmgf/aiverse-plugins) 的 Release。
 
 **仓库结构**
 
@@ -191,7 +187,6 @@ aiverseRules/
 - 只声明插件实际需要的能力，不申请与功能无关的权限。
 - 更完整的发布规范见索引仓库的 `README.md` 与 `schema/index.schema.json`。
 
-> 不想走 PR 也可在 App 插件管理页打包上传进入待审队列，管理员审核通过后同样更新索引并发布到对应源码仓库的 Release。
 
 ### 更新
 

@@ -48,7 +48,9 @@ data class ChatSessionEntity(
     /** 会话绑定的 Agent 工作流 ID；null 表示使用内置工作流。 */
     val workflowId: String? = null,
     /** 会话绑定的工作流持久化状态；null 表示无状态。 */
-    val workflowState: String? = null
+    val workflowState: String? = null,
+    /** 会话选中的插件自定义模式键 `<插件ID>:<局部ID>`；null 表示使用内置模式。 */
+    val customModeId: String? = null
 ) {
     fun toDomain(): ChatSession = ChatSession(
         id = id,
@@ -75,7 +77,8 @@ data class ChatSessionEntity(
         subagentType = subagentType,
         roleId = roleId,
         workflowId = workflowId,
-        workflowState = workflowState
+        workflowState = workflowState,
+        customModeId = customModeId
     )
 
     companion object {
@@ -104,7 +107,8 @@ data class ChatSessionEntity(
             subagentType = session.subagentType,
             roleId = session.roleId,
             workflowId = session.workflowId,
-            workflowState = session.workflowState
+            workflowState = session.workflowState,
+            customModeId = session.customModeId
         )
     }
 }

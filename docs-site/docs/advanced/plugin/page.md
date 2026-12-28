@@ -4,7 +4,7 @@ description: "AiVerse 文档「页面桥与槽位入口」：插件页面（槽�
 
 # 页面桥与槽位入口
 
-## 页面桥（宿主 100 个分支）
+## 页面桥（宿主 104 个分支）
 
 插件页面（槽位 `page`、`workspaceTools.pageFile`、`configPage`、overlay `page`）由宿主 WebView 加载，资源只经虚拟域提供：
 
@@ -17,10 +17,13 @@ description: "AiVerse 文档「页面桥与槽位入口」：插件页面（槽�
 ### 引入与调用
 
 ```html
+<link rel="stylesheet" href="/__aicode/theme.css">
 <script src="/__aicode/aicode.js"></script>
 ```
 
-宿主统一暴露 `window.aicode`。桥调用返回 Promise（`events.on`、`ui.onBack`、`fs.watch` 等返回注销函数或订阅函数的 API，以及同步的 `applyTheme` 除外）；底层入口是 `window.aicode.call(method, params)`，没有专属封装的分支（如 `webview.login`）也通过它调用。失败时 reject 的 Error 带 `code`（与进程侧错误码一致）。
+Vue、vue-router 与组件库随插件页面产物打包，页面入口写法见[页面构建](/advanced/plugin/source-build#html-壳)。
+
+宿主统一暴露 `window.aicode`。桥调用返回 Promise（`events.on`、`ui.onBack`、`fs.watch` 等返回注销函数或订阅函数的 API，以及同步的 `applyTheme` 除外）；页面 SDK 没有通用 `call(method, params)` 入口，只能调用已提供的封装。失败时 reject 的 Error 带 `code`（与进程侧错误码一致）。
 
 ```js
 const ctx = await window.aicode.context();
@@ -66,7 +69,7 @@ main {
 }
 ```
 
-颜色、间距、圆角、字体全部来自宿主在页面加载时注入的 `/__aicode/theme.css`（虚拟路径，由 App 按当前主题实时生成，不是包内文件）。它写入 `:root`，每个变量同时提供 `--aiverse-*` 与兼容旧页面的 `--aicode-*` 两个前缀，主题切换（明暗、主题色、字号缩放）时由 `aicode.js` 重新应用到根元素：
+颜色、间距、圆角、字体全部来自宿主在页面加载时注入的 `/__aicode/theme.css`（虚拟路径，由 App 按当前主题实时生成，不是包内文件）。它写入 `:root`，每个变量统一使用 `--aicode-*` 前缀，主题切换（明暗、主题色、字号缩放）时由 `aicode.js` 重新应用到根元素：
 
 | 类别 | 变量 | 取值来源 |
 | --- | --- | --- |
@@ -78,7 +81,7 @@ main {
 | 圆角 | `radius-xs` 4 / `radius-sm` 8 / `radius-md` 10 / `radius-md-large` 12 / `radius-lg` 14 / `radius-xl` 16 | 固定基准值 |
 | 其它 | `font-scale`（跟随 App 字号缩放） `font-sans` `font-mono` `touch-target` 44 `switch-track` `switch-thumb` `dialog-surface` | — |
 
-写样式时用 `var(--aiverse-space-md)`、`var(--aiverse-radius-lg)` 这类变量，而不是写死像素值，这样页面会随 App 的主题与密度一起变化；只有确实需要固定值的地方（如示例里的 `gap: 12px`）才直接写数字。
+写样式时用 `var(--aicode-space-md)`、`var(--aicode-radius-lg)` 这类变量，而不是写死像素值，这样页面会随 App 的主题与密度一起变化；只有确实需要固定值的地方（如示例里的 `gap: 12px`）才直接写数字。
 
 ### 页面专属分支（11）
 
@@ -91,14 +94,14 @@ main {
 | `aicode.ui.setOverlay(visible, rect)` | 页面内全屏弹层 |
 | `aicode.invoke(handler, args)` | 调用同一插件进程的 handler（`ui.invoke`）；不支持跨插件；`handler` 须匹配 `^[A-Za-z][A-Za-z0-9_.-]{0,63}$`，`args` JSON 文本 ≤ 256 KiB，单次超时 60 秒 |
 | `aicode.sheet.setHeight(height)` | 仅 `presentation: "sheet"` 抽屉：上报内容高度（相对屏幕高度 0.1–1 比例），低于 0.1 会被钳到 0.1，宿主据此收敛抽屉高度；超 `max` 部分交 WebView 内部滚动 |
-| `aicode.fs.watch(path, options?, handler)` | 订阅文件来源变化；`options` 可含 `{ recursive: true, contextKey? }`，也支持 `watch(path, handler)` 重载；Promise 解析为取消订阅函数，页面关闭自动取消 |
+| `aicode.fs.watch(path, options?, handler)` | 订阅文件来源变化；`options` 可含 `{ recursive: true, contextKey?, channel? }`，也支持 `watch(path, handler)` 重载；Promise 解析为取消订阅函数，页面关闭自动取消 |
 | `aicode.style.getTokens()` | 读本插件当前生效的运行时外观覆盖值；没写过时 `tokens` 为空对象 |
 | `aicode.style.setTokens(tokens)` | 写入覆盖值，立刻生效并落盘；传空对象等价于清除 |
 | `aicode.style.clearTokens()` | 清除覆盖值，回到只用清单声明 |
 
 ### 与进程同名的页面能力
 
-页面桥覆盖下列与进程共享的能力，入参、返回值与限制与同名 `host.*` 方法相同，只是前缀换成 `aicode.`。并非所有方法都存在页面封装：**页面没有端口映射（`host.ports.*` 仅进程侧）**，日志只有 `aicode.log.write`；`webview.login` 等没有专属封装的分支通过通用 `aicode.call` 调用。完整映射如下：
+页面桥覆盖下列与进程共享的能力，入参、返回值与限制与同名 `host.*` 方法相同，只是前缀换成 `aicode.`。并非所有方法都存在页面封装：**页面没有端口映射（`host.ports.*` 仅进程侧）**，日志只有 `aicode.log.write`；页面 SDK 没有通用调用入口，`webview.login` 等没有专属封装的分支无法从页面直接调用。完整映射如下：
 
 | 命名空间 | 方法 |
 | --- | --- |
@@ -108,7 +111,7 @@ main {
 | `aicode.terminal` | `run`、`poll`、`write`、`stop`、`close`、`list` |
 | `aicode.shizuku` | `exec(command, options)` |
 | `aicode.ssh` | `list()`、`exec(options)` |
-| `aicode.chat` | `listSessions`、`createSession`、`listMessages`、`sendMessage`、`setDraft`、`stop`、`openSession`、`getSession`、`renameSession`、`pinSession`、`deleteSession`、`getRunState`、`waitForRun`、`listApprovals`、`resolveToolApproval`、`resolveQuestion`、`resolvePlanApproval` |
+| `aicode.chat` | `listSessions`、`createSession`、`listMessages`、`sendMessage`、`listQueuedMessages`、`cancelMessage`、`editMessage`、`sendFile`、`setDraft`、`stop`、`openSession`、`getSession`、`renameSession`、`pinSession`、`deleteSession`、`getRunState`、`waitForRun`、`listApprovals`、`resolveToolApproval`、`resolveQuestion`、`resolvePlanApproval` |
 | `aicode.model` | `listProviders`、`listModels`、`create`、`close`、`start`、`read`、`cancel`，另有页面专属便捷方法 `stream` |
 | `aicode.providers` | `register`、`unregister`、`setBaseUrl`、`listModels`、`addModel`、`deleteModel`、`setModelContext`、`setApiKey` |
 | `aicode.sessionSource` | `setMessages`、`pushEvent` |
@@ -122,7 +125,6 @@ main {
 | `aicode.askUser` | `pick(options)`：宿主渲染单选选择器，选中返回 `{ selected }`，取消返回 `{ canceled: true }`；`options` 为 `{ sessionId, title?, options: [{ id, label, description? }], version? }`，`title` ≤ 200；`options` 为 1–20 项，`id` 非空、≤ 100 且在本次内唯一，`label` 非空、≤ 200，`description` ≤ 500；`version` 默认 1，大于 1 时返回 `{ status: "UNSUPPORTED" }` |
 | `aicode.overlay` | `create`、`update`、`close`、`postMessage`，另有浮层页面专属 `self()`、`moveBy(dx, dy)`、`resize(width, height, options)`、`setDragRegion(rect)`、`setVisibilityPolicy(policy)`、`onMessage(handler)` |
 | `aicode.tip(options)` | 聊天内提示条 |
-| `aicode.call` | `call('webview.login', options)`；SDK 没有 `aicode.webview` 封装，应用内登录只能走通用 `call` |
 | `aicode.log` | `write(level, message, options)` |
 | `aicode.ui` | `openUrl(url)` |
 | `aicode.applyTheme(variables)` | 把宿主主题变量写到 `document.documentElement` |
@@ -135,7 +137,7 @@ main {
 
 - 运行状态：`chat.run.started` / `chat.run.finished`；
 - 页面生命周期：`ui.lifecycle`；
-- 只读观察事件：`app.foreground.changed`、`workspace.changed`、`chat.session.created`、`chat.session.selected`、`chat.session.deleted`、`chat.session.rewound`、`chat.model.changed`、`chat.mode.changed`、`chat.reasoning_effort.changed`、`chat.messages.changed`、`chat.message.edited`、`chat.messages.deleted`、`chat.approval.changed`。
+- 只读观察事件：`app.foreground.changed`、`workspace.changed`、`chat.session.created`、`chat.session.selected`、`chat.session.deleted`、`chat.session.rewound`、`chat.model.changed`、`chat.mode.changed`、`chat.reasoning_effort.changed`、`chat.messages.changed`、`chat.queue.changed`、`chat.message.edited`、`chat.messages.deleted`、`chat.approval.changed`。
 
 观察事件与同名的进程侧 `observe` Hook 共用 payload（见 [Hooks](./hooks#只读观察事件)）；`provider.model.added` / `provider.model.removed` 只派发给所属插件进程 Hook，不会推送给页面。宿主只把事件投递给当前可见且属于当前工作区的页面（`app.foreground.changed` 不受工作区限制）。页面隐藏或工作区不匹配时事件会被丢弃、不排队，恢复显示后应重新读取当前状态。返回取消订阅函数。
 

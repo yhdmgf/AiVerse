@@ -339,6 +339,7 @@ jobs:
       # Release 发布成功后直接拉起镜像同步：不再依赖 workflow_run 事件链，
       # 之前那条只在 GitHub 侧匹配 tag 的守卫经常匹配不到而静默跳过。
       - name: 触发镜像同步（Gitee / GitCode）
+        if: ${{ always() }}
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |

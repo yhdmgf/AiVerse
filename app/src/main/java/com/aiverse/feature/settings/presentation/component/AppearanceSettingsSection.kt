@@ -12,7 +12,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Icon
+import com.aiverse.core.ui.AppIcon as Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
@@ -27,6 +27,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import android.content.Intent
 import android.net.Uri
@@ -78,6 +79,7 @@ import compose.icons.feathericons.Sliders
 import compose.icons.feathericons.Type
 import compose.icons.feathericons.Zap
 import compose.icons.feathericons.Plus
+import compose.icons.feathericons.Package
 import compose.icons.feathericons.Star
 import kotlin.math.roundToInt
 import java.io.File
@@ -134,19 +136,8 @@ internal fun AppearanceSettingsSection(
     codeAutoFoldEnabled: Boolean,
     codeShowLineNumber: Boolean,
     cornerStyleIndex: Int,
-    themes: List<PluginTheme>,
-    themesLoaded: Boolean,
-    appearanceConfiguration: AppearanceConfiguration,
-    terminalTheme: TerminalThemePreset,
-    pluginNames: Map<String, String>,
-    themePackBusy: Boolean,
-    onSelectTheme: (PluginTheme, Set<ThemePackSlot>) -> Unit,
-    onSelectAppPreset: (String) -> Unit,
-    onUseDynamicColor: () -> Unit,
-    onUseBuiltInIcons: () -> Unit,
-    onSelectTerminalPreset: (String) -> Unit,
-    onUseBuiltInEditorTheme: () -> Unit,
-    onSelectBackground: (Boolean) -> Unit,
+    activePackCount: Int,
+    onOpenThemePacks: () -> Unit,
     onSetCodeFontSizeSp: (Int) -> Unit,
     onSetCodeWrapEnabled: (Boolean) -> Unit,
     onSetCodeAutoFoldEnabled: (Boolean) -> Unit,
@@ -208,21 +199,6 @@ internal fun AppearanceSettingsSection(
             .padding(bottom = t.xl),
         verticalArrangement = Arrangement.spacedBy(t.sm)
     ) {
-        ThemePackSettingsGroup(
-            themes = themes,
-            loaded = themesLoaded,
-            appearance = appearanceConfiguration,
-            terminalTheme = terminalTheme,
-            pluginNames = pluginNames,
-            busy = themePackBusy,
-            onSelectTheme = onSelectTheme,
-            onSelectAppPreset = onSelectAppPreset,
-            onUseDynamicColor = onUseDynamicColor,
-            onUseBuiltInIcons = onUseBuiltInIcons,
-            onSelectTerminalPreset = onSelectTerminalPreset,
-            onUseBuiltInEditorTheme = onUseBuiltInEditorTheme,
-            onSelectBackground = onSelectBackground
-        )
         SettingsGroupHeader(text = stringResource(R.string.settings_appearance_general))
         SettingsGroup {
             SettingsRow(
@@ -274,6 +250,20 @@ internal fun AppearanceSettingsSection(
                         color = MaterialTheme.semanticColors.subtleText
                     )
                 }
+            )
+        }
+
+        SettingsGroupHeader(text = stringResource(R.string.appearance_customization_section))
+        SettingsGroup {
+            SettingsRow(
+                icon = FeatherIcons.Package,
+                title = stringResource(R.string.appearance_pack_title),
+                subtitle = if (activePackCount > 0) {
+                    pluralStringResource(R.plurals.appearance_pack_active_count, activePackCount, activePackCount)
+                } else {
+                    stringResource(R.string.appearance_pack_entry_desc)
+                },
+                onClick = onOpenThemePacks
             )
         }
 

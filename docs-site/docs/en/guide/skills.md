@@ -23,9 +23,13 @@ The list of skills available to the AI is generated at the start of a conversati
 
 ## List Page
 
-Skills are shown in two collapsible groups, "Current Project / Global"; tap a group title to expand or collapse it.
+At the top of the page there is always a "**Default skill install scope**" row (shown even when there are no skills yet), displaying "Project" or "Global"; tap it to open a single-choice dialog. It decides the default scope when you ask the AI to install a skill without specifying one: **Project** (default) installs to the current workspace's `.aiverse/skills/<name>/`, visible only in this project; **Global** installs to `~/.aiverse/skills/<name>/`, shared across all projects. This setting only affects the AI's default when installing a skill; it does not change the "Global" default when you tap "＋" to add a skill manually in the App, nor does it move existing skills. The current value is exposed to the AI as the system prompt variable <span v-pre>`{{AIVERSE_SKILL_DEFAULT_SCOPE}}`</span>.
+
+Below that, skills are shown in collapsible groups "Current Project / Global / From Plugins"; tap a group title to expand or collapse it. The "From Plugins" group appears only when an installed plugin contributes skills.
 
 Each row is one skill: icon, name, and description summary, with a colored badge to the right of the name showing whether it is enabled or disabled. Tap a row to open its details; swipe left to reveal the delete button, which pops up a confirmation dialog — it removes the skill directory directly and is **irreversible**.
+
+Skills in the "From Plugins" group are contributed by installed plugins and their names carry the plugin ID prefix; they do not live in the project or global skill directories. They cannot be swiped to delete or included in multi-select batch operations; opening their details shows a read-only notice at the top telling you which plugin provides them, and to disable or uninstall them go to plugin management. They are not included in backups either.
 
 The "＋" in the top-right corner adds a skill (see 〈Adding Skills〉 below).
 
@@ -56,6 +60,7 @@ Tap the "＋" in the top-right corner to open a bottom sheet; first choose the *
 -   **Create Manually**: Enters the edit page, where you fill in the name, description, and body to create a skill from scratch.
 -   **Import from File**: Choose a `.md` file (`.markdown` / `.txt` also work). The App reads the file's content, builds the skill from its frontmatter's `name`/`description` (falling back to the file name if `name` is missing), and writes it to `/skills//SKILL.md`.
 -   **Import from Archive**: Choose a `.zip`. After extracting, the App recognizes every directory inside that contains a `SKILL.md` (or `CLAUDE.md`) and imports them one by one — a single package can contain multiple skills, which is common with packaged downloads from GitHub repositories.
+-   **Pull from GitHub**: Enter a GitHub repository URL; the App downloads the source zip and imports the skills inside into the selected scope. Supported forms include `https://github.com/owner/repo` (with or without scheme, `www.`, or `.git`), `/tree/<branch>`, `/blob/<branch>`, `/archive/refs/heads/<branch>.zip`, and `git@github.com:owner/repo.git`. If the URL names a branch/tag/commit it downloads that ref, otherwise the default branch. An unrecognized URL, network failure, or empty response is reported as an error in the import result dialog.
 
 Importing is equivalent to creating manually: files are always normalized into a `SKILL.md` on disk, and afterwards you can edit them the same way with the editor or container commands.
 
@@ -64,7 +69,8 @@ Importing is equivalent to creating manually: files are always normalized into a
 -   The skill name is invalid (it contains characters that cannot be used in a directory name such as `/` `:`, or it is empty or too long);
 -   A skill with the same name already exists in the target scope (it will not be overwritten);
 -   The skill body is empty;
--   The archive contains no directory with a `SKILL.md` at all (fails as a whole).
+-   The archive contains no directory with a `SKILL.md` at all (fails as a whole);
+-   When pulling from GitHub, the URL is unrecognized or the download fails (fails as a whole).
 
 ## Detail Page
 
@@ -104,6 +110,26 @@ json
 
 The two levels are unioned; disabling in either scope takes effect. You can also edit the list by hand and it takes effect on the next read; in local mode the list refreshes automatically within a few seconds, while in remote mode you need to leave and re-enter the settings page after editing the list on the server to refresh it.
 
+## File Write Whitelist (file_whitelist)
+
+A skill can declare `file_whitelist` in the frontmatter of `SKILL.md` to restrict which file paths the AI may write while the skill is enabled:
+
+```yaml
+---
+name: demo-skill
+description: Only organize output inside the specified directories
+file_whitelist: ["~/workspace/demo", "/root/workspace/shared/out"]
+---
+```
+
+-   **How it merges**: the union of all **enabled** skills' whitelists; each entry is trimmed, trailing `/` removed, `~` expanded to the container home `/root`, then deduplicated.
+-   **Empty (default)**: writes are unrestricted and follow the normal authorization flow (confirmation each time by default; file writes under AUTO also ask unless the whole tool is allowed).
+-   **Non-empty**: for `writeFile`, `editFile`, and tools carrying the write-workspace capability with a `path` argument, the target path must equal an entry or lie under one; anything outside is denied in every mode without exception (including AUTO and "Allow all tools with one tap"). Write tools without a `path` argument are not checked at this step.
+-   **Union scope**: not isolated per skill — if one enabled skill broadens the range, other enabled skills share it too.
+-   **How to edit**: the in-app skill editor does not show this field, but saving writes it back unchanged; edit the `SKILL.md` text directly to set it. See [Tool Authorization](https://www.aivapp.cn/en/guide/permissions#skill-file-write-whitelist) for details.
+
 ## AI Managing Skills (manageSkill)
 
 Besides managing manually in the App, the AI can also manage skills directly in a conversation using the `manageSkill` tool: `list` to list, `create` to create, `edit` to edit, `delete` to delete, and `disable` to disable/enable. The parameters match creating/editing in the App (`name`, `new_name`, `description`, `body`, `scope`), and renaming only changes the `name` in `SKILL.md` without changing the directory name. Changes take effect in the next conversation (the available skills list is cached per conversation), consistent with "Enabling and Disabling" above.
+
+When you ask the AI in a conversation to "install this skill" without mentioning a scope, it follows the "Default skill install scope" in the system prompt to choose the target directory (Project by default; only installs globally when you explicitly ask for it). To change this default permanently, switch it at the top of the Skills page.

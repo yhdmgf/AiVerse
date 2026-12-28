@@ -78,7 +78,6 @@ HTML 壳的完整写法见[页面构建](/advanced/plugin/source-build#html-壳)
 ## 页面路由
 
 需要路由的页面自行安装并打包 `vue-router`：
-
 ```ts
 import { createRouter, createWebHashHistory } from 'vue-router';
 
@@ -148,7 +147,7 @@ TypeScript 页面可直接使用 SDK 的 `@jieapi/plugin-sdk/page` 入口：它�
 
 单次读取上限 512 KiB，写入上限 1 MiB，目录最多返回 500 条。本地模式下宿主只映射容器 rootfs、工作区与 `~/.aiverse`，App 自身的其它私有目录没有对应的容器路径，因此不可达。
 
-文件方法可在最后一个 `options` 参数中传入 `{contextKey}`。上下文已经变化时请求返回 `STALE_CONTEXT`，用于拦截仍在排队的旧项目操作：
+文件方法的 `options` 参数可传入 `{contextKey}` 与可选 `channel`（`follow` 默认 / `local` 本地 PRoot / `remote` 当前 SSH 服务器，`remote` 需 App 处于远程模式；`fs.watch` 的 `options` 是第二个参数），但 `aicode.fs.rename` 与 `aicode.fs.copy` 当前只透传 `contextKey`（`copy` 另透传 `overwrite`），不转发 `channel`；上下文已经变化时请求返回 `STALE_CONTEXT`，用于拦截仍在排队的旧项目操作：
 
 ```js
 const ctx = await aicode.context();
@@ -159,15 +158,15 @@ const file = await aicode.fs.read(ctx.workspace + '/README.md', {contextKey: ctx
 
 | 方法 | 作用 |
 | --- | --- |
-| `aicode.bash(command, options?)` | 在当前工作区执行一次性命令，返回 `{output, exitCode, truncated}`；`options.timeout` 以秒计，默认 30、上限 300 |
-| `aicode.terminal.run(command, options?)` | 创建共享终端标签，返回 `{tabId, state}`；`options.title` 可选 |
+| `aicode.bash(command, options?)` | 在指定通道的工作区执行一次性命令，返回 `{output, exitCode, truncated}`；`options.timeout` 以秒计，默认 30、上限 300；`options.channel` 可选 |
+| `aicode.terminal.run(command, options?)` | 创建共享终端标签并绑定创建时的通道，返回 `{tabId, state}`；`options.title`、`options.channel` 可选 |
 | `aicode.terminal.poll(tabId, offset)` | 返回 `{output, offset, state, exitCode?, truncated}`；`state` 为 `running` / `finished` / `cancelled` |
 | `aicode.terminal.stop(tabId)` | 发送 Ctrl-C；2 秒仍未退出则关闭标签 |
 | `aicode.terminal.close(tabId)` | 关闭标签 |
 | `aicode.terminal.write(tabId, text, options?)` | 向标签写入输入并回车；`options.appendNewline` 默认 true，文本上限 4000 字符 |
 | `aicode.terminal.list()` | 列出当前插件创建的标签 `{tabId, title, command, state}` |
 
-`aicode.bash` 适用于版本检测、状态查询等短命令，不应启动常驻进程或交互式程序。命令执行环境的初始化由终端页负责；未初始化时退出码为 `null`，输出中会包含引导提示。
+`aicode.bash` 适用于版本检测、状态查询等短命令，不应启动常驻进程或交互式程序。文件、监听、命令与终端的 `options.channel`（`follow` / `local` / `remote`）只影响本次调用，不改变全局执行模式；非法值返回 `PARAM_INVALID`，当前模式不支持时返回 `CHANNEL_UNAVAILABLE`。命令执行环境的初始化由终端页负责；未初始化时退出码为 `null`，输出中会包含引导提示。远程模式下显式 `local` 不绑定本地工作区，工作区根回退到本地容器 HOME。
 
 终端输出按偏移轮询；宿主仅保留最近 128 KiB，超出后 `truncated` 为 true。关闭页面不会停止命令；插件停用或卸载时，宿主将关闭其创建的全部标签。
 
@@ -180,26 +179,30 @@ const file = await aicode.fs.read(ctx.workspace + '/README.md', {contextKey: ctx
 | 方法 | 作用 |
 | --- | --- |
 | `aicode.chat.listSessions(options?)` | 返回 `{sessions}`；`options.includeSubagents` 默认 false，`options.limit` 默认 50、上限 200 |
-| `aicode.chat.createSession(options?)` | 返回 `{session}`；`options.title` 最多 100 字，`options.mode` 仅支持 `build` / `plan`（`auto` 只能由使用者手动选择） |
+| `aicode.chat.createSession(options?)` | 返回 `{session}`；`options.title` 最多 100 字，`options.mode` 支持 `build` / `plan` / `auto` |
 | `aicode.chat.listMessages(sessionId, options?)` | 返回 `{sessionId, messages, hasMore}`；`options.limit` 默认 50、上限 200，`options.before` / `options.after` 为毫秒时间戳，二者互斥 |
-| `aicode.chat.sendMessage(sessionId, text)` | 向会话追加用户消息并启动 AI 轮次；`text` 最多 32000 字符 |
-| `aicode.chat.setDraft(text, options?)` | 把文本写入输入框；`options.sessionId` 缺省当前会话，`options.append` 为 true 时追加，`options.at: "cursor"` 在当前光标/选区处插入（有选区则替换选区，写完光标停在插入内容末尾）。需要聊天页存活 |
+| `aicode.chat.sendMessage(sessionId, text, options?)` | 向会话追加用户消息并启动 AI 轮次（会话忙碌时入队）；`text` 最多 32000 字符；`options.interject: true` 时忙碌会话改为用户插话搭车送达；返回 `{sessionId, accepted, messageId}` |
+| `aicode.chat.listQueuedMessages(sessionId)` | 返回 `{sessionId, messages: [{messageId, text, createdAt, position}]}`，查看当前待执行队列 |
+| `aicode.chat.cancelMessage(sessionId, options?)` | `options.messageId` 取消指定排队消息，`options.all: true` 清空队列；返回 `{sessionId, cancelled}`；两者均未提供报 `PARAM_INVALID`，未匹配报 `MESSAGE_NOT_FOUND` |
+| `aicode.chat.editMessage(sessionId, messageId, text)` | `text` 非空且最多 32000 字符；优先修改排队消息（`queued: true`），否则修改已落库的用户消息（`queued: false`，不可编辑报 `MESSAGE_NOT_EDITABLE`，找不到报 `MESSAGE_NOT_FOUND`） |
+| `aicode.chat.sendFile(sessionId, path, options?)` | 读取并发送附件；`options.name` / `options.mimeType` / `options.text` 可选（未传 `text` 时使用宿主默认文件提示文案），`options.channel` 为 `follow` / `local` / `remote`（默认 `follow`），返回 `{sessionId, messageId, fileName, path, sizeBytes, accepted}`；文件不存在或不是文件报 `NOT_FOUND`，超过「发送文件大小上限」报 `TOO_LARGE` |
+| `aicode.chat.setDraft(text, options?)` | 把文本写入输入框；`options.sessionId` 缺省当前会话，`options.append` 为 true 时追加。当前页面封装不转发 `options.at: "cursor"`（仅进程侧 `host.chat.setDraft` 支持）。需要聊天页存活 |
 | `aicode.chat.stop(sessionId)` | 停止该会话正在运行的 AI 轮次 |
 | `aicode.chat.openSession(sessionId)` | 把聊天页切换到该会话 |
 | `aicode.chat.getSession(sessionId)` | 返回单个会话 |
 | `aicode.chat.renameSession(sessionId, title)` | 重命名；标题最多 100 字 |
 | `aicode.chat.pinSession(sessionId, pinned)` | 置顶/取消置顶 |
 | `aicode.chat.deleteSession(sessionId)` | 返回 `{sessionId, accepted}`，表示删除请求已入队；由聊天页取消在途任务并删除会话及消息 |
-| `aicode.chat.getRunState(sessionId)` | 返回 `{sessionId, run}`，`run` 含 `running`、`status`、`startedAt`、`finishedAt`、`error?` |
+| `aicode.chat.getRunState(sessionId)` | 返回 `{sessionId, run, queuedCount}`，`run` 含 `running`、`status`、`startedAt`、`finishedAt`、`error?`，`queuedCount` 为待执行队列长度 |
 | `aicode.chat.waitForRun(sessionId, options?)` | 等待本轮结束；`options.timeoutMs` 默认 120000、范围 1000–600000；返回 `{sessionId, timedOut, run}` |
 | `aicode.chat.listApprovals(sessionId)` | 返回 `{sessionId, tool, question, plan}`，分别对应待确认工具、提问与计划审批（无待处理项时为 `null`） |
 | `aicode.chat.resolveToolApproval(sessionId, requestId, choice)` | `choice` 为 `once` / `always` / `reject`（另接受别名 `allow` = `once`、`deny` = `reject`）；`always` 仅在可记忆时可用，否则报 `NOT_REMEMBERABLE` |
 | `aicode.chat.resolveQuestion(sessionId, requestId, answers)` | `answers` 为 `[{question, selected: [...], customText?}]` |
 | `aicode.chat.resolvePlanApproval(sessionId, requestId, choice)` | `choice` 为 `approve` / `refine`（`reject` 是 `refine` 的别名） |
 
-会话与消息读取仅限当前工作区；跨工作区的会话 id 返回 `SESSION_FORBIDDEN`。`sendMessage` / `setDraft` / `stop` / `openSession` / `deleteSession` 需要聊天页 ViewModel 存活（App 主界面存在时即满足），否则返回 `CHAT_UI_UNAVAILABLE`；请求队列已满时返回 `CHAT_BUSY`。常见错误码还包括 `PLUGIN_INACTIVE`、`WORKSPACE_UNAVAILABLE`、`SESSION_NOT_FOUND`、`MODE_UNSUPPORTED` 与 `PARAM_INVALID`。
+会话与消息读取仅限当前工作区；跨工作区的会话 id 返回 `SESSION_FORBIDDEN`。`sendMessage` / `sendFile` / `setDraft` / `stop` / `openSession` / `deleteSession` 需要聊天页 ViewModel 存活（App 主界面存在时即满足），否则返回 `CHAT_UI_UNAVAILABLE`；请求队列已满时返回 `CHAT_BUSY`。常见错误码还包括 `PLUGIN_INACTIVE`、`WORKSPACE_UNAVAILABLE`、`SESSION_NOT_FOUND`、`MODE_UNSUPPORTED` 与 `PARAM_INVALID`。
 
-`sendMessage` 只表示请求已入队，不等待 AI 完成。插件可以监听页面的 `chat.run.finished` 事件、已有的 `agent.run.finished` hook（payload 含 `sessionId`），或调用 `waitForRun` / `listMessages`。消息对象包含 `id`、`role`、`content`、`timestamp`、`toolName`、`isError`、压缩标记、token 计数，以及可选的 `reasoning`（最多 8000 字符）、`toolCalls`（最多 50 条，单条参数最多 4000 字符）与 `attachments`（最多 20 条，不含宿主本地路径）。
+`sendMessage` 只表示请求已受理，不等待 AI 完成。`sendFile` 同样接受可选 `channel`（`follow` 默认跟随当前环境 / `local` 本地 / `remote` 当前 SSH 服务器），仅影响本次读取源文件；页面文件、终端方法与 `sendFile` 的 `options.channel` 使用同一通道规则（前述 `rename` / `copy` 例外）。插件可以监听页面的 `chat.run.finished` 事件、已有的 `agent.run.finished` hook（payload 含 `sessionId`），或调用 `waitForRun` / `listMessages`。消息对象包含 `id`、`role`、`content`、`timestamp`、`toolName`、`isError`、压缩标记、token 计数，以及可选的 `reasoning`（最多 8000 字符）、`toolCalls`（最多 50 条，单条参数最多 4000 字符）与 `attachments`（最多 20 条，不含宿主本地路径）。
 
 ```js
 const created = await aicode.chat.createSession({title: '插件快捷提问', mode: 'build'});

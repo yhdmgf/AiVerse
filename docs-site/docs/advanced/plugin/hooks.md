@@ -32,6 +32,7 @@ Hooks 使插件可在 AI 运行的固定节点接收通知，或在工具执行�
 | `chat.reasoning_effort.changed` | 使用者改动同一会话的思考强度，成功写入后触发；本地会话与外部会话源提供的会话都会触发 | `sessionId`、`previousEffort`（变更前档位，可为 `null`）、`effort`、`sessionSource`；外部会话另带 `pluginId`、`sourceKey`（无 agent 公共字段） |
 | `chat.mode.changed` | 会话模式实际变化；AI 申请退出 PLAN 时等待使用者批准，拒绝或取消不会触发 | `sessionId`、`mode`、`previousMode`、`source`（`user` / `agent` / `goal`）、`sessionSource`；外部会话另带 `pluginId`、`sourceKey`（无 agent 公共字段） |
 | `chat.messages.changed` | 新消息成功落库后按会话合并通知，不含流式增量、历史导入、编辑、删除与回滚 | `sessionId`（无 agent 公共字段） |
+| `chat.queue.changed` | 会话待执行消息入队、取消或编辑后触发；不携带消息正文，队列详情通过 `chat.listQueuedMessages` 查询 | `sessionId`（无 agent 公共字段） |
 | `chat.message.edited` | 使用者编辑消息正文后触发；本地会话与外部会话源提供的会话都会触发，外部会话 `content` 携带编辑后的正文 | `sessionId`、`messageId`、`sessionSource`；外部会话另带 `content`、`pluginId`、`sourceKey`（无 agent 公共字段） |
 | `chat.messages.deleted` | 使用者删除消息后触发；删除用户消息时，其后的整轮消息一并计入；本地会话与外部会话源提供的会话都会触发 | `sessionId`、`messageIds`、`sessionSource`；外部会话另带 `pluginId`、`sourceKey`（无 agent 公共字段） |
 | `chat.approval.changed` | 聊天中的工具授权、提问或计划审批进入待处理状态、处理完毕或取消；不含插件私有授权 | `sessionId`、`requestId`、`kind`（`tool` / `plan` / `question`）、`status`（`pending` / `resolved` / `cancelled`；无 agent 公共字段） |
@@ -318,11 +319,11 @@ Transform Hook 不批准工具或绕过模式限制，改写参数后仍由宿�
 
 ## 附录：本实现的事件速查
 
-## hooks：34 个事件
+## hooks：35 个事件
 
 所有 hook 共用的载荷字段：`runId`、`sessionId`、`mode`、`scope`、`agentName`（可为 null）。仅 `plugin.*` 四个事件的载荷是 `{ pluginId, version, ... }`，且**只派发给事件对应的插件自身**；`provider.model.*` 的载荷为 `{ providerId, model, source: "user" }`，同样只派发给拥有该提供商的插件自身。
 
-### observe（29 个，默认模式）
+### observe（30 个，默认模式）
 
 异步派发，返回值只用于日志，不影响主流程。单个 hook 超时 30 秒。
 

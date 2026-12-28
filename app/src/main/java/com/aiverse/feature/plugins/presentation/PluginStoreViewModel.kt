@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.aiverse.core.util.FileLogger
 // P3a（feature/plugins/data/index）已提供：PluginIndexClient / PluginIndexSourceRepository /
 // PluginIndexPlugin / PluginIndexSource / PluginOfficialRepositories / NoMatchingReleaseException。
+import com.aiverse.feature.plugins.data.index.DownloadedPluginPackage
 import com.aiverse.feature.plugins.data.index.NoMatchingReleaseException
 import com.aiverse.feature.plugins.data.index.PluginIndexClient
 import com.aiverse.feature.plugins.data.index.PluginIndexException
@@ -36,8 +37,10 @@ import java.io.File
 import java.io.IOException
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
@@ -51,6 +54,9 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 /**
  * 商店列表条目：一条索引记录 + 该插件在本机的安装状态。
@@ -73,6 +79,17 @@ private const val REPO_STATS_FRESH_MS = 60L * 60 * 1000
 
 /** 条目的稳定标识：同一插件出现在多个来源时按来源区分。 */
 internal fun PluginStoreItem.storeItemKey(): String = "${source.id}:${plugin.id}"
+internal class PluginStoreInstallJobIdentity internal constructor(
+    val generation: Long,
+    val itemKey: String,
+    val pluginId: String = itemKey.substringAfter(':')
+)
+
+internal fun isCurrentPluginStoreInstallJob(
+    identity: PluginStoreInstallJobIdentity,
+    activeIdentity: PluginStoreInstallJobIdentity?
+): Boolean = identity === activeIdentity && identity.generation == activeIdentity?.generation
+
 
 /** 索引里的仓库地址写法不一（带协议/大小写/末尾斜杠），比对前统一成 `owner/repo`。 */
 private fun normalizeRepositoryKey(repository: String): String = repository.trim()
@@ -246,12 +263,8 @@ class PluginStoreViewModel @Inject constructor(
     val browseQuickFilter: StateFlow<StoreQuickFilter?> = _browseQuickFilter.asStateFlow()
 
     fun setBrowseQuery(value: String) {
+        // 搜索词与当前快捷筛选 / 分类标签叠加生效，不清空筛选，方便在标签内直接改关键词。
         _browseQuery.value = value
-        // 搜索走全库，分类与快捷筛选不再参与过滤；一并清掉，免得高亮着的 chip 与结果对不上。
-        if (value.isNotBlank()) {
-            _browseTag.value = null
-            _browseQuickFilter.value = null
-        }
     }
 
     fun setBrowseTag(value: String?) {
@@ -278,10 +291,12 @@ class PluginStoreViewModel @Inject constructor(
     private var lastRankingProbePeriod: Long? = null
     /** 进行中的索引加载；重进/刷新时取消上一轮，避免旧结果回写。 */
     private var loadJob: Job? = null
+    private val installLock = Any()
+    private val installMutex = Mutex()
+    private var installGeneration = 0L
+    private var activeInstallIdentity: PluginStoreInstallJobIdentity? = null
     /** 正在进行的安装/下载协程；取消时连同下载 Call 一起断掉。 */
     private var installJob: Job? = null
-    /** 用户取消后，各分支的异常不再转成错误提示。 */
-    @Volatile private var installCancelled = false
 
     init {
         viewModelScope.launch {
@@ -575,12 +590,22 @@ class PluginStoreViewModel @Inject constructor(
 
     /** 取消正在进行的安装/下载：先断 OkHttp 连接，再收掉协程与状态。 */
     fun cancelInstall() {
-        if (_state.value.installingPluginId == null) return
-        installCancelled = true
+        val job = synchronized(installLock) {
+            val identity = activeInstallIdentity ?: return
+            activeInstallIdentity = null
+            val currentJob = installJob
+            installJob = null
+            _state.update { current ->
+                if (current.installingPluginId == identity.pluginId) {
+                    current.copy(installingPluginId = null, installProgress = 0)
+                } else {
+                    current
+                }
+            }
+            currentJob
+        }
         client.cancelActiveDownload()
-        installJob?.cancel()
-        installJob = null
-        _state.update { it.copy(installingPluginId = null, installProgress = 0) }
+        job?.cancel()
     }
 
     /**
@@ -661,102 +686,183 @@ class PluginStoreViewModel @Inject constructor(
 
     fun install(item: PluginStoreItem) {
         if (!item.compatible) return
-        if (_state.value.installingPluginId != null) return
-        installCancelled = false
-        _state.update { it.copy(installingPluginId = item.plugin.id, installProgress = 0, error = null) }
-        installJob = viewModelScope.launch(Dispatchers.IO) {
-            try {
-                val asset = client.resolveRelease(item.plugin)
-                val packageFile = client.download(asset) { downloaded, total ->
-                    val p = if (total > 0) ((downloaded * 100) / total).toInt().coerceIn(0, 100) else 0
-                    _state.update { it.copy(installProgress = p) }
-                }
-                val result = packageFile.file.inputStream().use { manager.preview(it) }
-                when (result) {
-                    is PluginPreviewResult.Ready -> {
-                        val preview = result.preview
-                        val manifestVersion = preview.manifest.version.toString()
-                        if (preview.manifest.id != item.plugin.id ||
-                            preview.manifest.publisher != item.plugin.author ||
-                            preview.manifest.repository != item.plugin.repository ||
-                            asset.version != manifestVersion
-                        ) {
-                            manager.discard(preview.token)
-                            _state.update {
-                                it.copy(
-                                    installingPluginId = null,
-                                    installProgress = 0,
-                                    error = PluginStoreError(
-                                        code = PluginStoreErrorCode.PREVIEW_FAILED,
-                                        pluginError = consistencyError(preview, item, manifestVersion),
-                                        pluginId = item.plugin.id
-                                    )
-                                )
-                            }
-                            return@launch
+        val job = synchronized(installLock) {
+            if (activeInstallIdentity != null) return
+            val identity = PluginStoreInstallJobIdentity(
+                generation = ++installGeneration,
+                itemKey = item.storeItemKey(),
+                pluginId = item.plugin.id
+            )
+            activeInstallIdentity = identity
+            _state.update {
+                it.copy(installingPluginId = item.plugin.id, installProgress = 0, error = null)
+            }
+            viewModelScope.launch(Dispatchers.IO, start = CoroutineStart.LAZY) {
+                runInstall(identity, item)
+            }.also { installJob = it }
+        }
+        job.start()
+    }
+
+    private suspend fun runInstall(
+        identity: PluginStoreInstallJobIdentity,
+        item: PluginStoreItem
+    ) = installMutex.withLock {
+        if (!isCurrentInstall(identity)) return@withLock
+        var packageFile: DownloadedPluginPackage? = null
+        var stagedPreviewToken: String? = null
+        try {
+            val asset = client.resolveRelease(item.plugin)
+            val downloadedPackage = client.download(asset) { downloaded, total ->
+                val p = if (total > 0) ((downloaded * 100) / total).toInt().coerceIn(0, 100) else 0
+                updateInstallState(identity) { current -> current.copy(installProgress = p) }
+            }
+            packageFile = downloadedPackage
+            currentCoroutineContext().ensureActive()
+            val result = withContext(NonCancellable) {
+                downloadedPackage.file.inputStream().use { input ->
+                    manager.preview(input).also { previewResult ->
+                        if (previewResult is PluginPreviewResult.Ready) {
+                            stagedPreviewToken = previewResult.preview.token
                         }
-                        val official = item.official
-                        _state.update {
+                    }
+                }
+            }
+            currentCoroutineContext().ensureActive()
+            when (result) {
+                is PluginPreviewResult.Ready -> {
+                    val preview = result.preview
+                    val manifestVersion = preview.manifest.version.toString()
+                    if (preview.manifest.id != item.plugin.id ||
+                        preview.manifest.publisher != item.plugin.author ||
+                        preview.manifest.repository != item.plugin.repository ||
+                        asset.version != manifestVersion
+                    ) {
+                        completeInstall(identity) {
                             it.copy(
                                 installingPluginId = null,
                                 installProgress = 0,
-                                preview = PluginStorePreview(
-                                    preview = preview,
-                                    origin = PluginInstallOrigin(
-                                        kind = PluginInstallOrigin.KIND_INDEX,
-                                        sourceId = item.source.id,
-                                        sourceName = item.source.name,
-                                        indexUrl = item.source.indexUrl,
-                                        repository = item.plugin.repository,
-                                        official = official
-                                    ),
-                                    expectedRepository = if (official) null else item.plugin.repository,
-                                    sourceLabel = item.source.name,
-                                    officialSource = official
+                                error = PluginStoreError(
+                                    code = PluginStoreErrorCode.PREVIEW_FAILED,
+                                    pluginError = consistencyError(preview, item, manifestVersion),
+                                    pluginId = item.plugin.id
                                 )
                             )
                         }
+                        return@withLock
                     }
-                    is PluginPreviewResult.Failed -> _state.update {
+                    val official = item.official
+                    val published = completeInstall(identity) {
                         it.copy(
                             installingPluginId = null,
                             installProgress = 0,
-                            error = PluginStoreError(
-                                code = PluginStoreErrorCode.PREVIEW_FAILED,
-                                pluginError = result.errors.firstOrNull(),
-                                pluginId = item.plugin.id
+                            preview = PluginStorePreview(
+                                preview = preview,
+                                origin = PluginInstallOrigin(
+                                    kind = PluginInstallOrigin.KIND_INDEX,
+                                    sourceId = item.source.id,
+                                    sourceName = item.source.name,
+                                    indexUrl = item.source.indexUrl,
+                                    repository = item.plugin.repository,
+                                    official = official
+                                ),
+                                expectedRepository = if (official) null else item.plugin.repository,
+                                sourceLabel = item.source.name,
+                                officialSource = official
                             )
                         )
                     }
+                    if (published) stagedPreviewToken = null
                 }
-            } catch (e: NoMatchingReleaseException) {
-                if (installCancelled) return@launch
-                FileLogger.w(TAG, "解析插件版本失败: ${item.plugin.id}", e)
-                _state.update {
+                is PluginPreviewResult.Failed -> completeInstall(identity) {
                     it.copy(
                         installingPluginId = null,
                         installProgress = 0,
                         error = PluginStoreError(
-                            code = PluginStoreErrorCode.NO_COMPATIBLE_RELEASE,
-                            detail = e.message,
+                            code = PluginStoreErrorCode.PREVIEW_FAILED,
+                            pluginError = result.errors.firstOrNull(),
                             pluginId = item.plugin.id
                         )
                     )
                 }
-            } catch (e: Exception) {
-                if (installCancelled) return@launch
-                FileLogger.w(TAG, "下载插件失败: ${item.plugin.id}", e)
-                _state.update {
-                    it.copy(
-                        installingPluginId = null,
-                        installProgress = 0,
-                        error = PluginStoreError(
-                            code = PluginStoreErrorCode.DOWNLOAD_FAILED,
-                            detail = e.message,
-                            pluginId = item.plugin.id
-                        )
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: NoMatchingReleaseException) {
+            FileLogger.w(TAG, "解析插件版本失败: ${item.plugin.id}", e)
+            completeInstall(identity) {
+                it.copy(
+                    installingPluginId = null,
+                    installProgress = 0,
+                    error = PluginStoreError(
+                        code = PluginStoreErrorCode.NO_COMPATIBLE_RELEASE,
+                        detail = e.message,
+                        pluginId = item.plugin.id
                     )
+                )
+            }
+        } catch (e: Exception) {
+            FileLogger.w(TAG, "下载插件失败: ${item.plugin.id}", e)
+            completeInstall(identity) {
+                it.copy(
+                    installingPluginId = null,
+                    installProgress = 0,
+                    error = PluginStoreError(
+                        code = PluginStoreErrorCode.DOWNLOAD_FAILED,
+                        detail = e.message,
+                        pluginId = item.plugin.id
+                    )
+                )
+            }
+        } finally {
+            withContext(NonCancellable) {
+                packageFile?.file?.let { file ->
+                    runCatching { file.delete() }
+                        .onFailure { FileLogger.w(TAG, "删除插件下载缓存失败: ${item.plugin.id}", it) }
                 }
+                stagedPreviewToken?.let { token ->
+                    try {
+                        manager.discard(token)
+                    } catch (e: Exception) {
+                        FileLogger.w(TAG, "清理插件预览暂存失败: ${item.plugin.id}", e)
+                    }
+                }
+            }
+            clearInstallIfCurrent(identity)
+        }
+    }
+
+    private fun isCurrentInstall(identity: PluginStoreInstallJobIdentity): Boolean = synchronized(installLock) {
+        isCurrentPluginStoreInstallJob(identity, activeInstallIdentity)
+    }
+
+    private fun updateInstallState(
+        identity: PluginStoreInstallJobIdentity,
+        update: (PluginStoreUiState) -> PluginStoreUiState
+    ) {
+        synchronized(installLock) {
+            if (isCurrentPluginStoreInstallJob(identity, activeInstallIdentity)) {
+                _state.update(update)
+            }
+        }
+    }
+
+    private fun completeInstall(
+        identity: PluginStoreInstallJobIdentity,
+        update: (PluginStoreUiState) -> PluginStoreUiState
+    ): Boolean = synchronized(installLock) {
+        if (!isCurrentPluginStoreInstallJob(identity, activeInstallIdentity)) return@synchronized false
+        _state.update(update)
+        activeInstallIdentity = null
+        installJob = null
+        true
+    }
+
+    private fun clearInstallIfCurrent(identity: PluginStoreInstallJobIdentity) {
+        synchronized(installLock) {
+            if (isCurrentPluginStoreInstallJob(identity, activeInstallIdentity)) {
+                activeInstallIdentity = null
+                installJob = null
             }
         }
     }

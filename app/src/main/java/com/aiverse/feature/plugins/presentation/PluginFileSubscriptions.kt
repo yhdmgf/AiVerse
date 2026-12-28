@@ -7,19 +7,21 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
 internal class PluginFileSubscriptions(
     private val scope: CoroutineScope,
-    private val watch: (String, Boolean) -> Flow<JsonObject>,
+    private val watch: (String, Boolean, JsonElement?) -> Flow<JsonObject>,
     private val emit: (JsonObject) -> Unit
 ) {
     private data class Entry(
         val id: String,
         val path: String,
         val recursive: Boolean,
+        val channel: JsonElement?,
         var job: Job? = null
     )
 
@@ -29,7 +31,7 @@ internal class PluginFileSubscriptions(
     private var generation = 0L
     private var closed = false
 
-    fun add(id: String, path: String, recursive: Boolean) {
+    fun add(id: String, path: String, recursive: Boolean, channel: JsonElement? = null) {
         if (!ID_PATTERN.matches(id)) throw PluginHostException("PARAM_INVALID", "invalid subscription id")
         synchronized(lock) {
             if (closed) throw PluginHostException("PAGE_CLOSED", "page bridge is closed")
@@ -38,13 +40,13 @@ internal class PluginFileSubscriptions(
                 throw PluginHostException("TOO_MANY_WATCHES", "too many file subscriptions")
             }
         }
-        watch(path, recursive)
+        watch(path, recursive, channel)
         synchronized(lock) {
             if (closed) throw PluginHostException("PAGE_CLOSED", "page bridge is closed")
             if (id in entries || entries.size >= MAX_SUBSCRIPTIONS) {
                 throw PluginHostException("TOO_MANY_WATCHES", "file subscription limit reached")
             }
-            val entry = Entry(id, path, recursive)
+            val entry = Entry(id, path, recursive, channel)
             entries[id] = entry
             if (active) start(entry, generation)
         }
@@ -77,7 +79,7 @@ internal class PluginFileSubscriptions(
     private fun start(entry: Entry, version: Long) {
         entry.job = scope.launch {
             try {
-                watch(entry.path, entry.recursive).collect { payload ->
+                watch(entry.path, entry.recursive, entry.channel).collect { payload ->
                     sendIfCurrent(entry, version, payload)
                 }
             } catch (e: CancellationException) {

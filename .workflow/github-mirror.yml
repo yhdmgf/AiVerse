@@ -1,0 +1,35 @@
+version: '1.0'
+name: github-mirror
+displayName: 从 GitHub 同步到 Gitee
+triggers:
+  trigger: auto
+  schedule:
+    # 每 6 小时同步一次（Quartz 格式：秒 分 时 日 月 周）
+    - cron: '0 0 */6 * * ?'
+variables:
+  global:
+    - SYNC_GIT_URL
+stages:
+  - name: sync
+    displayName: 同步代码与 Release
+    strategy: naturally
+    trigger: auto
+    steps:
+      - step: build@python
+        name: sync_from_github
+        displayName: 从 GitHub 拉取代码、Tag、Release 公告与 APK
+        pythonVersion: '3.12'
+        commands:
+          - set -eu
+          - git config user.name "yhdmgf"
+          - git config user.email "225713231+yhdmgf@users.noreply.github.com"
+          - git remote remove github 2>/dev/null || true
+          - git remote add github https://gh-proxy.com/https://github.com/yhdmgf/AiVerse.git
+          - git fetch github main --tags --force || (git remote set-url github https://ghproxy.net/https://github.com/yhdmgf/AiVerse.git && git fetch github main --tags --force)
+          - git reset --hard github/main
+          - git push "${SYNC_GIT_URL}" HEAD:main --force --tags
+          - export GITHUB_DOWNLOAD_PROXY="https://gh-proxy.com/,https://ghproxy.net/"
+          - export GH_REPO="yhdmgf/AiVerse"
+          - export GITEE_OWNER="yhdmgf"
+          - export GITEE_REPO="aiverse"
+          - python3 scripts/sync-gitee-releases.py --all

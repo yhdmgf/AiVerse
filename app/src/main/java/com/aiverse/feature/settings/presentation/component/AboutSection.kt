@@ -23,7 +23,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
+import com.aiverse.core.ui.AppIcon as Icon
 import androidx.compose.material3.MaterialTheme
 import com.aiverse.core.ui.AdaptiveModalBottomSheet
 import androidx.compose.material3.Surface
@@ -70,11 +70,12 @@ import compose.icons.feathericons.GitBranch
 import compose.icons.feathericons.Globe
 import compose.icons.feathericons.MessageCircle
 import compose.icons.feathericons.RefreshCw
+import compose.icons.feathericons.Server
 import compose.icons.feathericons.Tag
 import compose.icons.feathericons.Users
 
 /**
- * 关于页：顶部应用信息、版本号（点击手动检查更新）、自动检查更新开关、更新通道、
+ * 关于页：顶部应用信息、版本号（点击手动检查更新）、自动检查更新开关、更新通道、镜像源、
  * GitHub 仓库、开源许可证、用户协议与隐私政策。检查更新逻辑与弹窗由全局 [SettingsViewModel]
  * 承载，本页只负责触发与展示设置项。
  */
@@ -83,14 +84,17 @@ import compose.icons.feathericons.Users
 internal fun AboutSection(
     updateCheckEnabled: Boolean,
     updateCheckChannel: UpdateChannel,
+    updateCheckUseMirror: Boolean,
     onToggleUpdateCheck: (Boolean) -> Unit,
     onSelectChannel: (UpdateChannel) -> Unit,
+    onSelectMirror: (Boolean) -> Unit,
     onCheckUpdate: () -> Unit,
-    isTestPackage: Boolean,
+    updateCheckSupported: Boolean,
     contributorWallService: ContributorWallService? = null
 ) {
     val context = LocalContext.current
     var showChannelSheet by remember { mutableStateOf(false) }
+    var showMirrorSheet by remember { mutableStateOf(false) }
     // 更新设置默认收起：关于页首屏只保留版本与入口，自动检查/通道按需展开。
     var showUpdateSettings by remember { mutableStateOf(false) }
 
@@ -151,11 +155,11 @@ internal fun AboutSection(
         AboutHeaderCard(appName = stringResource(R.string.app_name))
 
         SettingsGroup {
-            // 版本：正式包点击手动检查更新；测试包仅展示版本号（不参与检查更新）
+            // 版本：点击手动检查更新（正式包与 debug 包可检查，beta 不参与）
             SettingsRow(
                 icon = FeatherIcons.Tag,
                 title = stringResource(R.string.about_version),
-                onClick = if (isTestPackage) null else onCheckUpdate,
+                onClick = if (updateCheckSupported) onCheckUpdate else null,
                 trailing = {
                     Text(
                         text = "v${appInfo.name}",
@@ -165,9 +169,8 @@ internal fun AboutSection(
                 }
             )
             SettingsDivider()
-            // 测试包（debug/beta）不参与检查更新：包名与正式版不同，应用内升级会导向正式包。
-            // 更新设置默认收起，避免自动检查、通道、镜像三项把关于页首屏撑满。
-            if (!isTestPackage) {
+            if (updateCheckSupported) {
+                // 更新设置默认收起，避免自动检查、通道、镜像三项把关于页首屏撑满。
                 SettingsRow(
                     icon = FeatherIcons.RefreshCw,
                     title = stringResource(R.string.about_update_settings),
@@ -185,38 +188,64 @@ internal fun AboutSection(
                         )
                     }
                 )
-                if (showUpdateSettings) {
-                    SettingsDivider()
-                    SettingsRow(
-                        icon = FeatherIcons.RefreshCw,
-                        title = stringResource(R.string.about_auto_check_update),
-                        subtitle = stringResource(R.string.about_auto_check_update_desc),
-                        trailing = {
-                            AppSwitch(
-                                checked = updateCheckEnabled,
-                                onCheckedChange = onToggleUpdateCheck
-                            )
-                        }
-                    )
-                    SettingsDivider()
-                    SettingsRow(
-                        icon = FeatherIcons.Globe,
-                        title = stringResource(R.string.about_update_channel),
-                        onClick = { showChannelSheet = true },
-                        trailing = {
-                            Text(
-                                text = stringResource(
-                                    if (updateCheckChannel == UpdateChannel.STABLE) {
-                                        R.string.update_channel_stable
-                                    } else {
-                                        R.string.update_channel_latest
-                                    }
-                                ),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.semanticColors.subtleText
-                            )
-                        }
-                    )
+                // 展开 / 收起与贡献者墙同一套 AnimatedVisibility 过渡，避免内容瞬间顶开。
+                AnimatedVisibility(
+                    visible = showUpdateSettings,
+                    enter = fadeIn() + expandVertically(),
+                    exit = fadeOut() + shrinkVertically()
+                ) {
+                    Column {
+                        SettingsDivider()
+                        SettingsRow(
+                            icon = FeatherIcons.RefreshCw,
+                            title = stringResource(R.string.about_auto_check_update),
+                            subtitle = stringResource(R.string.about_auto_check_update_desc),
+                            trailing = {
+                                AppSwitch(
+                                    checked = updateCheckEnabled,
+                                    onCheckedChange = onToggleUpdateCheck
+                                )
+                            }
+                        )
+                        SettingsDivider()
+                        SettingsRow(
+                            icon = FeatherIcons.Globe,
+                            title = stringResource(R.string.about_update_channel),
+                            onClick = { showChannelSheet = true },
+                            trailing = {
+                                Text(
+                                    text = stringResource(
+                                        if (updateCheckChannel == UpdateChannel.STABLE) {
+                                            R.string.update_channel_stable
+                                        } else {
+                                            R.string.update_channel_latest
+                                        }
+                                    ),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.semanticColors.subtleText
+                                )
+                            }
+                        )
+                        SettingsDivider()
+                        SettingsRow(
+                            icon = FeatherIcons.Server,
+                            title = stringResource(R.string.about_update_mirror),
+                            onClick = { showMirrorSheet = true },
+                            trailing = {
+                                Text(
+                                    text = stringResource(
+                                        if (updateCheckUseMirror) {
+                                            R.string.about_update_mirror_value_mirror
+                                        } else {
+                                            R.string.about_update_mirror_value_github
+                                        }
+                                    ),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.semanticColors.subtleText
+                                )
+                            }
+                        )
+                    }
                 }
                 SettingsDivider()
             }
@@ -319,6 +348,17 @@ internal fun AboutSection(
         )
     }
 
+    if (showMirrorSheet) {
+        UpdateMirrorSheet(
+            current = updateCheckUseMirror,
+            onSelect = {
+                onSelectMirror(it)
+                showMirrorSheet = false
+            },
+            onDismiss = { showMirrorSheet = false }
+        )
+    }
+
     selectedContributor?.let { selected ->
         ContributorDetailsDialog(
             contributor = selected,
@@ -370,6 +410,49 @@ private fun AboutHeaderCard(appName: String) {
     }
 }
 
+/** 底部单选弹窗的通用选项行：标题 + 说明 + 选中态高亮与对勾。 */
+@Composable
+private fun SelectionOptionRow(
+    label: String,
+    description: String,
+    selected: Boolean,
+    onClick: () -> Unit
+) {
+    Surface(
+        onClick = onClick,
+        color = Color.Transparent
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = Spacing.lg, vertical = Spacing.md),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal
+                )
+                Text(
+                    text = description,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            if (selected) {
+                Icon(
+                    imageVector = FeatherIcons.Check,
+                    contentDescription = null,
+                    modifier = Modifier.size(20.dp),
+                    tint = MaterialTheme.colorScheme.primary
+                )
+            }
+        }
+    }
+}
+
 /** 更新通道底部弹窗：稳定版 / 最新版 单选，样式对齐语言切换。 */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -400,54 +483,76 @@ private fun UpdateChannelSheet(
                     .padding(bottom = Spacing.md)
             )
 
-            listOf(
-                UpdateChannel.STABLE to stringResource(R.string.update_channel_stable),
-                UpdateChannel.LATEST to stringResource(R.string.update_channel_latest)
-            ).forEach { (channel, label) ->
-                val selected = channel == current
-                Surface(
-                    onClick = {
-                        onDismiss()
-                        onSelect(channel)
-                    },
-                    color = Color.Transparent
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = Spacing.lg, vertical = Spacing.md),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = label,
-                                style = MaterialTheme.typography.bodyLarge,
-                                color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal
-                            )
-                            Text(
-                                text = stringResource(
-                                    if (channel == UpdateChannel.STABLE) {
-                                        R.string.update_channel_stable_desc
-                                    } else {
-                                        R.string.update_channel_latest_desc
-                                    }
-                                ),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        if (selected) {
-                            Icon(
-                                imageVector = FeatherIcons.Check,
-                                contentDescription = null,
-                                modifier = Modifier.size(20.dp),
-                                tint = MaterialTheme.colorScheme.primary
-                            )
-                        }
-                    }
+            SelectionOptionRow(
+                label = stringResource(R.string.update_channel_stable),
+                description = stringResource(R.string.update_channel_stable_desc),
+                selected = current == UpdateChannel.STABLE,
+                onClick = {
+                    onDismiss()
+                    onSelect(UpdateChannel.STABLE)
                 }
-            }
+            )
+            SelectionOptionRow(
+                label = stringResource(R.string.update_channel_latest),
+                description = stringResource(R.string.update_channel_latest_desc),
+                selected = current == UpdateChannel.LATEST,
+                onClick = {
+                    onDismiss()
+                    onSelect(UpdateChannel.LATEST)
+                }
+            )
+        }
+    }
+}
+
+/** 镜像源底部弹窗：优先镜像源 / 优先直连 GitHub 单选，交互与更新通道一致。 */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun UpdateMirrorSheet(
+    current: Boolean,
+    onSelect: (Boolean) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val sheetState = rememberModalBottomSheetState()
+    AdaptiveModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = MaterialTheme.colorScheme.surface
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = Spacing.xl)
+        ) {
+            Text(
+                text = stringResource(R.string.about_update_mirror),
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier
+                    .padding(horizontal = Spacing.lg)
+                    .padding(bottom = Spacing.md)
+            )
+
+            SelectionOptionRow(
+                label = stringResource(R.string.about_update_mirror_use_mirror),
+                description = stringResource(R.string.about_update_mirror_on_desc),
+                selected = current,
+                onClick = {
+                    onDismiss()
+                    onSelect(true)
+                }
+            )
+            SelectionOptionRow(
+                label = stringResource(R.string.about_update_mirror_use_github),
+                description = stringResource(R.string.about_update_mirror_off_desc),
+                selected = !current,
+                onClick = {
+                    onDismiss()
+                    onSelect(false)
+                }
+            )
         }
     }
 }

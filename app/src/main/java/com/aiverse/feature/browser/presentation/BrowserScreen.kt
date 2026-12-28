@@ -21,15 +21,13 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
+import com.aiverse.core.ui.AppIcon as Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -63,7 +61,6 @@ import com.aiverse.feature.settings.presentation.component.SettingsGroup
 import compose.icons.FeatherIcons
 import compose.icons.feathericons.Globe
 import compose.icons.feathericons.Plus
-import compose.icons.feathericons.RefreshCw
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -193,6 +190,21 @@ fun BrowserScreen(
         isEditingAddress = false
     }
 
+    // SSL 证书警告：参考浏览器警告弹窗，确认后仅本次加载或本次浏览会话放行
+    state.sslWarning?.let { warning ->
+        BrowserSslWarningDialog(
+            warning = warning,
+            onCancel = {
+                scope.launchBrowserOp { browserManager.cancelSslError(state.activeTabId) }
+            },
+            onConfirm = { rememberHost ->
+                scope.launchBrowserOp {
+                    browserManager.proceedSslError(state.activeTabId, rememberHost)
+                }
+            }
+        )
+    }
+
     // 网页对话框：面板可见时交给用户处理（UI 优先，AI 的 dialog action 会被拒）
     state.pendingDialog?.let { dialog ->
         BrowserJsDialog(
@@ -272,34 +284,14 @@ fun BrowserScreen(
                 )
             }
 
-            // 错误提示
+            // 错误提示：整页覆盖展示，避免白屏或仅一个悬浮卡片
             if (activeTab?.error != null) {
-                Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = MaterialTheme.colorScheme.errorContainer,
-                    modifier = Modifier
-                        .align(Alignment.Center)
-                        .padding(Spacing.lg)
-                ) {
-                    Column(
-                        modifier = Modifier.padding(Spacing.md),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        Text(
-                            text = activeTab.error.orEmpty(),
-                            color = MaterialTheme.colorScheme.onErrorContainer,
-                            style = MaterialTheme.typography.bodyMedium
-                        )
-                        Spacer(Modifier.height(Spacing.sm))
-                        IconButton(onClick = { scope.launchBrowserOp { browserManager.reload() } }) {
-                            Icon(
-                                FeatherIcons.RefreshCw,
-                                contentDescription = stringResource(R.string.browser_reload),
-                                tint = MaterialTheme.colorScheme.onErrorContainer
-                            )
-                        }
-                    }
-                }
+                BrowserErrorPage(
+                    message = activeTab.error.orEmpty(),
+                    url = activeTab.url,
+                    sslError = activeTab.errorIsSsl,
+                    onReload = { scope.launchBrowserOp { browserManager.reload() } }
+                )
             }
 
             // 空白标签页状态：引导输入网址

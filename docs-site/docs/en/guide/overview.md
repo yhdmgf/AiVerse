@@ -30,13 +30,20 @@ Entries marked with a version (e.g. "since 1.0.0") were introduced in that versi
 
 ## Settings
 
+### General Settings
+
+| Entry | Description |
+| --- | --- |
+| Preferences | Global preferences: invalid model cleanup, session on startup, default mode for new sessions, enter to send, first-token and chunk timeouts, retry count and backoff delays, auto-compression threshold, sendFile per-file limit and atomic batch validation (since 1.0.0) → [Docs](https://www.aivapp.cn/en/guide/general) |
+| Appearance | Light/dark theme, preset colors, dynamic color extraction, plugin theme packs (whole set / per slot), chat bubble styles, font sizes & UI scale, UI font, UI density, corner radius, code display, files, input box quick bar, custom wallpaper, theme pack import/export, multi-language → [Docs](https://www.aivapp.cn/en/guide/appearance) |
+
 ### AI Configuration & Extensions
 
 | Entry | Description |
 | --- | --- |
 | [Free vendors](https://www.aivapp.cn/en/guide/free-providers) | Model services usable without a paid key, and how to connect them |
-| [AI Vendors](https://www.aivapp.cn/en/guide/providers) | Connect model services, manage model lists, multi-key mode (since 1.0.0), custom names / weight badges (since 1.0.3), thinking effort |
-| [Default & dedicated models](https://www.aivapp.cn/en/guide/default-models) | Default model for new sessions, plus dedicated models for image recognition, image generation and title summarization |
+| [AI Vendors](https://www.aivapp.cn/en/guide/providers) | Connect model services (OpenAI / Anthropic / Gemini compatible, account-subscription providers), manage model lists, multi-key mode (since 1.0.0), custom names / weight badges (since 1.0.3), thinking effort and service tier |
+| [Default & dedicated models](https://www.aivapp.cn/en/guide/default-models) | Default model for new sessions, plus dedicated models for image recognition, image generation, subagent tiers, title summarization, input optimization and context compression |
 | [MCP servers](https://www.aivapp.cn/en/guide/mcp) | Connect external tools, global and project-level configuration |
 | [Skills](https://www.aivapp.cn/en/guide/skills) | On-demand specialist extension packs |
 | [Subagents](https://www.aivapp.cn/en/guide/subagent) | Spawn independent sessions to run tasks in parallel; create, edit, enable and disable in settings, with custom models and tool sets (since 1.0.0) |
@@ -62,10 +69,10 @@ Entries marked with a version (e.g. "since 1.0.0") were introduced in that versi
 
 | Entry | Description |
 | --- | --- |
-| [Tool authorization](https://www.aivapp.cn/en/guide/permissions) | Rules for which tools the AI may call |
+| [Tool authorization](https://www.aivapp.cn/en/guide/permissions) | Tool authorization rules, safety protection (disable safety interception, allow all tools with one tap) and skill file write whitelist |
 | [System permissions](https://www.aivapp.cn/en/guide/app-permissions) | Unknown apps install, storage, battery optimization, auto-start, Shizuku, floating ball, phone-control accessibility |
 | [Background running](https://www.aivapp.cn/en/guide/background-run) | Keep-alive, screen always on, completion / realtime / approval notifications |
-| [Logs](https://www.aivapp.cn/en/guide/logs) | View runtime logs and crash reports, access the app private directory |
+| [Logs](https://www.aivapp.cn/en/guide/logs) | App logs, AI request logs and crash traces; search and filter, share current file, package all diagnostics, clear current category or all logs |
 | [Error messages](https://www.aivapp.cn/en/guide/error-codes) | What retry bubbles mean, common HTTP errors and troubleshooting |
 
 ### Appearance & Language
@@ -82,7 +89,7 @@ Entries marked with a version (e.g. "since 1.0.0") were introduced in that versi
 | [Storage](https://www.aivapp.cn/en/guide/storage) | Per-category usage of chats, containers, workspaces, and cleanup of temporary data (since 1.0.0) |
 | [Backup & restore](https://www.aivapp.cn/en/guide/backup) | Encrypted export/import of configuration and workspaces |
 | [Session management](https://www.aivapp.cn/en/guide/sessions) | Manage sessions in workspace buckets with filtering, bulk move/delete and export |
-| [About](https://www.aivapp.cn/en/guide/about) | Version info and update checks; separate User Agreement and Privacy Policy entries open in the system browser |
+| [About](https://www.aivapp.cn/en/guide/about) | Version info and update checks, first-launch wizard and onboarding; separate User Agreement and Privacy Policy entries open in the system browser |
 | [User Agreement](https://www.aivapp.cn/en/terms) | Usage rules, AI and operational risks, third-party fees, and open-source rights |
 | [Privacy Policy](https://www.aivapp.cn/en/privacy) | Data storage, network transfers, logs, backups, and deletion |
 

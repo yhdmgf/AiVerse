@@ -50,7 +50,8 @@ class PluginTerminalRunner @Inject constructor(
         val pluginId: String,
         val tabId: String,
         val title: String,
-        val command: String
+        val command: String,
+        val provider: TerminalSessionProvider
     ) {
         @Volatile
         var cancelled: Boolean = false
@@ -60,7 +61,13 @@ class PluginTerminalRunner @Inject constructor(
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     /** 新建插件命令标签；命令结束后标签保留为已结束，由插件调用 [close]。 */
-    suspend fun start(pluginId: String, command: String, title: String?): String {
+    suspend fun start(
+        pluginId: String,
+        command: String,
+        title: String?,
+        channelProvider: TerminalSessionProvider? = null
+    ): String {
+        val activeProvider = channelProvider ?: provider
         requireActive(pluginId)
         if (command.isBlank()) throw PluginTerminalException("PARAM_INVALID", "empty command")
         if (command.length > PluginHostPaths.MAX_COMMAND_CHARS) {
@@ -69,16 +76,16 @@ class PluginTerminalRunner @Inject constructor(
         // notify=true 让命令结束后以真实退出码收尾（标签状态变为 Finished 并带上 exitCode），
         // sourceSessionId 留空避免把插件命令误当成用户后台任务通知到某个聊天会话。
         val tabId = withContext(Dispatchers.Main) {
-            provider.startBackgroundCommand(command, title, notify = true, sourceSessionId = null)
+            activeProvider.startBackgroundCommand(command, title, notify = true, sourceSessionId = null)
         }
-        runs[tabId] = Run(pluginId, tabId, title ?: tabId, command)
+        runs[tabId] = Run(pluginId, tabId, title ?: tabId, command, activeProvider)
         return tabId
     }
 
     /** 从 [offset] 读取新增输出；缓冲回卷时从头给全量并标记 truncated。 */
     suspend fun poll(pluginId: String, tabId: String, offset: Long): PluginTerminalPoll {
         val run = owned(pluginId, tabId)
-        val raw = withContext(Dispatchers.Main) { provider.getTabOutput(tabId) }.orEmpty()
+        val raw = withContext(Dispatchers.Main) { run.provider.getTabOutput(tabId) }.orEmpty()
         val snapshot = stripExitMarker(raw)
         val from = offset.coerceAtLeast(0)
         val output: String
@@ -95,7 +102,7 @@ class PluginTerminalRunner @Inject constructor(
             truncated = false
         }
         val status = withContext(Dispatchers.IO) {
-            runCatching { provider.listTabs().firstOrNull { it.id == tabId } }.getOrNull()
+            runCatching { run.provider.listTabs().firstOrNull { it.id == tabId } }.getOrNull()
         }
         val state = when {
             run.cancelled -> "cancelled"
@@ -115,27 +122,27 @@ class PluginTerminalRunner @Inject constructor(
     suspend fun stop(pluginId: String, tabId: String): Boolean {
         val run = owned(pluginId, tabId)
         run.cancelled = true
-        withContext(Dispatchers.Main) { provider.writeBytesToTab(tabId, 0x03) }
+        withContext(Dispatchers.Main) { run.provider.writeBytesToTab(tabId, 0x03) }
         val stopped = withTimeoutOrNull(STOP_TIMEOUT_MS) {
             while (true) {
-                val running = withContext(Dispatchers.Main) { tabRunning(tabId) }
+                val running = withContext(Dispatchers.Main) { tabRunning(tabId, run.provider) }
                 if (!running) break
                 delay(100)
             }
             true
         } ?: false
         if (!stopped) {
-            withContext(Dispatchers.Main) { provider.closeTab(tabId) }
+            withContext(Dispatchers.Main) { run.provider.closeTab(tabId) }
         }
         return true
     }
 
     /** 向自己的标签发送输入；[appendNewline] 为 true 时由终端补回车。 */
     suspend fun write(pluginId: String, tabId: String, text: String, appendNewline: Boolean = true): Boolean {
-        owned(pluginId, tabId)
+        val run = owned(pluginId, tabId)
         if (text.isEmpty()) throw PluginTerminalException("PARAM_INVALID", "empty input")
         if (text.length > MAX_INPUT_CHARS) throw PluginTerminalException("PARAM_INVALID", "input too long")
-        return withContext(Dispatchers.Main) { provider.sendInput(tabId, text, appendNewline) }
+        return withContext(Dispatchers.Main) { run.provider.sendInput(tabId, text, appendNewline) }
     }
 
     /** 列出当前插件自己创建的标签及其运行状态。 */
@@ -154,20 +161,19 @@ class PluginTerminalRunner @Inject constructor(
 
     /** 关闭标签并释放输出收集；标签已结束也可以调用。 */
     suspend fun close(pluginId: String, tabId: String): Boolean {
-        owned(pluginId, tabId)
+        val run = owned(pluginId, tabId)
         runs.remove(tabId)
-        return withContext(Dispatchers.Main) { provider.closeTab(tabId) }
+        return withContext(Dispatchers.Main) { run.provider.closeTab(tabId) }
     }
 
     /** 插件停用或卸载时关闭它创建的全部标签。 */
     fun closePlugin(pluginId: String) {
         runs.values
             .filter { it.pluginId == pluginId }
-            .map { it.tabId }
-            .forEach { tabId ->
-                runs.remove(tabId)
+            .forEach { run ->
+                runs.remove(run.tabId)
                 scope.launch {
-                    withContext(Dispatchers.Main) { provider.closeTab(tabId) }
+                    withContext(Dispatchers.Main) { run.provider.closeTab(run.tabId) }
                 }
             }
     }
@@ -181,18 +187,18 @@ class PluginTerminalRunner @Inject constructor(
         return run
     }
 
-    private suspend fun tabRunning(tabId: String): Boolean {
+    private suspend fun tabRunning(tabId: String, provider: TerminalSessionProvider): Boolean {
         val status = withContext(Dispatchers.IO) { provider.listTabs().firstOrNull { it.id == tabId } }
         return status?.running == true
     }
 
     private fun stateOf(run: Run): String {
         if (run.cancelled) return "cancelled"
-        return if (tabRunningSync(run.tabId)) "running" else "finished"
+        return if (tabRunningSync(run)) "running" else "finished"
     }
 
-    private fun tabRunningSync(tabId: String): Boolean =
-        runCatching { provider.listTabs().firstOrNull { it.id == tabId }?.running == true }
+    private fun tabRunningSync(run: Run): Boolean =
+        runCatching { run.provider.listTabs().firstOrNull { it.id == run.tabId }?.running == true }
             .getOrDefault(false)
 
     /** 去掉宿主后台命令追加的退出标记行，插件应只看到命令自身输出。 */

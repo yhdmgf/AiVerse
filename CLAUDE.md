@@ -271,9 +271,9 @@ Closes #73
 - 文件：中文公告 `docs-site/release-notes/zh/<版本号>.md`（GitHub Release 正文读取这份），英文公告 `docs-site/release-notes/en/<版本号>.md`；两者同名、逐条一一对应，文件名用纯版本号（如 `1.0.5.md`），不加 `v`。
 - **中英文成对（硬规则）**：新增版本公告时 `zh/<版本号>.md` 与 `en/<版本号>.md` 必须同时提交；英文逐条对应中文，不合并、不拆分，行尾 `(#N)` 与 `@用户名` 原样保留。
 - 默认不写标题、不写分类；正文直接从 `-` 列表开始，每个改动/每个已解决的问题单独一行。
-- **一个 issue 只占一行（硬规则）**：同一个 issue 的多个改动点**合并成一行**，绝不拆成两行（如查看器的动图播放与动态照片角标同属 #198，写一行而不是两行）。合并后若超出下面的字数上限，**精简用词压到上限内，而不是另起一行**。
+- **一个编号只占一行（硬规则）**：同一个 issue 或 PR 的多个改动点**合并成一行**，绝不拆成两行（如查看器的动图播放与动态照片角标同属 #198，写一行而不是两行）。合并后若超出下面的字数上限，**精简用词压到上限内，而不是另起一行**。
 - 每条 5–13 个汉字，长度自然浮动、不要固定成同一个字数；不写英文、不写括号，括号内也不补充说明（行尾的 `(#N)` 与 `@用户名` 除外，见下两条）。
-- issue 编号放行尾，**必须用井号加数字并套括号 `(#N)`**，例如 `- 修复远端图片 (#173)`；不要把 `#N` 写在行首，不要漏括号。
+- 编号放行尾，**必须用井号加数字并套括号 `(#N)`**，默认写对应 issue 编号，例如 `- 修复远端图片 (#173)`；没有对应 issue 的改动可以写本轮 PR 号，**不必强求 issue 编号**；不要把 `#N` 写在行首，不要漏括号。
 - **作者署名（硬规则）**：只有「issue 作者本人又提交了实现它的 PR」时才署名 —— 在 `(#N)` 后面空一格直接写 `@用户名`，**不要加括号**，形如 `- 修复远端图片 (#173) @yhdmgf`。
   - 只开 issue、没有对应 PR 的（单纯提问题），保持原样只写 `(#N)`，不署名。
   - 署名就是 issue 作者本人那个账号，不要写别人的名字，也不要把 `@` 套进括号写成 `(@用户名)`。
@@ -281,9 +281,9 @@ Closes #73
   - 用户名必须真实存在，写之前用 `gh api users/<用户名> --jq .login` 核对；拼错会变成 404 死链。
   - 行尾只允许两种后缀：`(#N)` 和 `@用户名`，除此之外不放任何说明文字。
 - 默认不写 `> [!NOTE]`；只有确实需要升级提醒（迁移、签名、兼容性、必须手动安装）才加，保持一两行。
-- 本轮关闭的 issue 全部写进公告，一个不漏。
+- 本轮关闭的 issue / PR 全部写进公告，一个不漏；没有对应 issue 的改动用本轮 PR 号。
 - **时机（硬规则，一次推送，不二次推）**：① 改完功能直接写好本轮更新公告；② 核对提交人署名（见 5.7，提交作者 = 受理人）；③ **公告与代码一起 `git push` 开 PR，这一步就结束本地动作**（云端 PR CI 会自动构建冒烟、跑单测/迁移/插件/镜像对账，并把 debug APK 作为 artifact 上传）；④ 从 PR 页面 Artifacts 下载 `app-universal-debug` 交用户真机验证；⑤ **用户确认没问题后由用户手动合并**。顺序不得颠倒：**公告必须随代码一起进 PR**，不要开发中途提前推，也不要本地冒烟验证完才回头写公告。
-- **推送前闸门（硬规则，不可跳过）**：**任何带用户可见改动（功能 / UI / 交互 / 工具行为）的代码，推送开 PR 时本轮关闭的 issue 对应的更新公告必须已经写好并随代码一起提交推送。** 没有 `docs-site/release-notes/zh/<版本号>.md`（及对应的 `en/<版本号>.md`）就不得 `git push`、不得开 PR。只改文档 / 纯 typo / CI 配置等无用户可见变化的推送，可豁免本闸门。验收时把「公告已存在且覆盖本轮全部 issue」当作与「CI 绿」同级的必过项；漏写即视为审核不通过，补齐后再推。
+- **推送前闸门（硬规则，不可跳过）**：**任何带用户可见改动（功能 / UI / 交互 / 工具行为）的代码，推送开 PR 时本轮关闭的 issue / PR 对应的更新公告必须已经写好并随代码一起提交推送。** 没有 `docs-site/release-notes/zh/<版本号>.md`（及对应的 `en/<版本号>.md`）就不得 `git push`、不得开 PR。只改文档 / 纯 typo / CI 配置等无用户可见变化的推送，可豁免本闸门。验收时把「公告已存在且覆盖本轮全部 issue / PR」当作与「CI 绿」同级的必过项；漏写即视为审核不通过，补齐后再推。
 - 覆盖范围：上一个正式版本到现在；发版流程按 `zh/<版本号>.md` 读取。
 
 ### 5.9 代码质量准则
@@ -360,7 +360,7 @@ Room：`feature/agent/data/local/database/AgentDatabase.kt` + 各 DAO。迁移�
 | 用途 | 命令 / 位置 |
 | --- | --- |
 | **日常验证（默认）** | 提 PR 自动触发 `.github/workflows/pr-check.yml`；要重跑到 Actions 页手动触发并选分支 |
-| `PR 检查` 执行内容 | 单测 `:app:testUniversalDebugUnitTest` + 编译冒烟 `:app:assembleUniversalDebug` + 迁移对账 + 插件 / 镜像脚本对账 + `sign` job 重签，最后上传 `app-universal-debug` / `apk-signature-info` / `unit-test-reports` |
+| `PR 检查` 执行内容 | 单测 `:app:testUniversalDebugUnitTest`（`UNIT_TEST_SHARDS` 个分片矩阵并行，每片 `-PkoverDisabled=true`）+ 编译冒烟 `:app:assembleUniversalDebug` + Android lint（`workflow_dispatch` 手动触发时才跑，历史 error 暂不阻断）+ 插件 / Web UI 类型检查与生成物对账（`frontend-checks` job）+ 迁移对账 + 插件 / 镜像脚本对账 + `sign` job 重签，最后上传 `app-universal-debug` / `apk-signature-info` / `unit-test-reports-shard-N` / `android-lint-report`；Kover 覆盖率门禁 `koverVerifyUniversalDebug` CI 不跑（需要时本地手动全量执行） |
 | 取真机验证包 | 同一次 `PR 检查` run 的 Artifacts → `app-universal-debug`（已用正式版同一套密钥重签 v1+v2+v3；`apk-signature-info` 是 `apksigner verify` 输出） |
 | 本地可选冒烟（仅快速反馈，非闸门） | `./gradlew :app:assembleUniversalDebug`（容器内务必 3GB 堆 + `sh gradlew`） |
 | 本地手动跑单测 / 迁移对账（仅调试） | `./gradlew :app:testUniversalDebugUnitTest`（建议也带 3GB 堆）/ `python3 scripts/check_migrations.py` |

@@ -17,8 +17,23 @@ enum class ChatBubbleStyle(val id: String, @androidx.annotation.StringRes val la
     ORIGINAL("original", R.string.bubble_original);
 
     companion object {
-        fun fromId(id: String?): ChatBubbleStyle =
-            entries.firstOrNull { it.id == id } ?: CLASSIC_OUTLINE
+        /** 用户消息默认样式：漫画（黑描边）。 */
+        val DEFAULT_USER = COMIC
+        /** AI 回复默认样式：无气泡（正文直接铺底）。 */
+        val DEFAULT_ASSISTANT = NO_BUBBLE
+
+        fun defaultFor(role: ChatBubbleRole): ChatBubbleStyle =
+            if (role == ChatBubbleRole.USER) DEFAULT_USER else DEFAULT_ASSISTANT
+
+        fun fromId(id: String?): ChatBubbleStyle = fromId(id, CLASSIC_OUTLINE)
+
+        fun fromId(id: String?, default: ChatBubbleStyle): ChatBubbleStyle =
+            fromIdOrNull(id) ?: default
+
+        /** 样式 id 是否合法；插件声明里的气泡样式 id 用它校验，非法即拒绝，不做静默回退。 */
+        fun isValidId(id: String?): Boolean = fromIdOrNull(id) != null
+
+        fun fromIdOrNull(id: String?): ChatBubbleStyle? = entries.firstOrNull { it.id == id }
     }
 }
 
@@ -26,10 +41,10 @@ enum class ChatBubbleStyle(val id: String, @androidx.annotation.StringRes val la
 enum class ChatBubbleRole { USER, ASSISTANT }
 
 /** 用户消息气泡样式，全局可读（由 AIEditorTheme 注入）。 */
-val LocalUserBubbleStyle = staticCompositionLocalOf { ChatBubbleStyle.CLASSIC_OUTLINE }
+val LocalUserBubbleStyle = staticCompositionLocalOf { ChatBubbleStyle.DEFAULT_USER }
 
 /** AI 回复气泡样式，全局可读（由 AIEditorTheme 注入）。 */
-val LocalAssistantBubbleStyle = staticCompositionLocalOf { ChatBubbleStyle.CLASSIC_OUTLINE }
+val LocalAssistantBubbleStyle = staticCompositionLocalOf { ChatBubbleStyle.DEFAULT_ASSISTANT }
 
 /**
  * 插件对底部聊天输入框的尺寸与阴影覆盖；无插件声明时为 null，渲染端回退现有默认。
@@ -63,6 +78,9 @@ data class PluginStyleOverride(
     /** 颜色文本：语义令牌名或 `#RRGGBB` / `#AARRGGBB`，由主题按当前配色方案解析。 */
     val bubbleUserColor: String? = null,
     val bubbleUserTextColor: String? = null,
+    /** 插件指定的聊天气泡样式（用户 / AI 两侧各自独立），null 表示保留使用者设置。 */
+    val userBubbleStyle: ChatBubbleStyle? = null,
+    val assistantBubbleStyle: ChatBubbleStyle? = null,
     val topBarColor: String? = null,
     val topBarTextColor: String? = null,
     val drawerColor: String? = null,

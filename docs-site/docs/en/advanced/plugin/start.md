@@ -29,7 +29,7 @@ Every value in the manifest that points at a file inside the package (`runtime.e
 - not start with `/` and contain no `\` or control characters;
 - have no empty segment and no `.` or `..` segment.
 
-Extensions are also fixed per type: pages `.html` / `.htm`, skills and agents `.md`, tool schemas, MCP and theme JSON `.json`, JavaScript entries `.js` / `.mjs` / `.cjs`, Python entries `.py`, npm dependency files `.json`, pip dependency files `.txt`, theme icons `.png` / `.webp`, and theme backgrounds `.png` / `.jpg` / `.jpeg` / `.webp`. At install time the host also checks that the file exists and lies inside the package.
+Extensions are also fixed per type: pages `.html` / `.htm`, skills and agents `.md`, tool schemas, MCP and theme JSON `.json`, JavaScript entries `.js` / `.mjs` / `.cjs`, Python entries `.py`, npm dependency files `.json`, pip dependency files `.txt`, theme icons and glyphs `.png` / `.webp`, and theme backgrounds `.png` / `.jpg` / `.jpeg` / `.webp`. At install time the host also checks that the file exists and lies inside the package.
 
 ### Archive limits
 
@@ -57,7 +57,7 @@ Symbolic links and permission bits in the ZIP are ignored; every entry is writte
 | MCP config | 256 KiB |
 | Manifest icon bitmap | 256 KiB |
 | Theme JSON | 128 KiB |
-| Theme icon image | 256 KiB |
+| Theme icon / glyph image | 256 KiB |
 | Theme background image | 4 MiB |
 
 ## Packaging, install, sideloading and dependencies
@@ -74,26 +74,26 @@ python3 -c "import shutil; shutil.make_archive('../demo-kit-1.0.0', 'zip', '.')"
 
 ### Install
 
-"Settings → Plugins → + (top right)" imports a `.zip`: extract and validate → install preview (lists every contribution and authorization) → confirm → written to `plugins/<id>/`. A new version with the same `id` replaces the old one; disabling only turns capabilities off and keeps data; uninstalling removes the plugin directory and `plugins/data/<id>/` (i.e. `data://`).
+"Settings → Plugins → + (top right)" imports a local `.zip`, resolves `{id}_{version}.zip` assets from a GitHub repository address (`owner/repo` or repository URL), or downloads a direct plugin package / Release asset link: extract and validate → install preview (lists every contribution and authorization) → confirm → written to `plugins/<id>/`. A new version with the same `id` replaces the old one; disabling only turns capabilities off and keeps data; uninstalling removes the plugin directory and `plugins/data/<id>/` (i.e. `data://`). Repository import only uses `{id}_{version}.zip` assets from non-draft Releases: for each plugin it prefers a stable version (the Release is not marked prerelease and the version has no prerelease suffix), falls back to prerelease releases only when no stable asset exists, and picks the highest version in the selected group; after download it verifies that the manifest `id` / `version` / `repository` match the selected asset and repository, refusing the install otherwise.
 
 ### Developer sideloading
 
 1. "Settings → Plugins → settings icon (top right)" → enable "Developer sideloading";
 2. Put the project directory in the container at `~/.aiverse/plugin-dev/<project>/` (host side: `filesDir/aiverse/plugin-dev/`, always on the device); each directory must contain `plugin.json`. In local mode you can simply let the AI create the project in this directory;
-3. Back on the plugins page, open the "Developing" tab and turn on the switch in the list: an uninstalled plugin is packaged, installed and enabled automatically without tapping "Install" first. The switch is disabled for projects with an invalid manifest; you can also tap "Install" or "Reload" on the project detail page. Saving files reloads automatically, pull to refresh rescans.
+3. Back on the plugins page, open the "Developing" tab and turn on the switch in the list: an unregistered project is registered from the dev directory, has dependencies installed with the package manager selected in plugin settings (npm by default, pnpm optional) and the build run if needed, then is enabled; projects with an invalid manifest keep the switch disabled. On the project detail page the button is "Install" before registration, and "Reload" plus "Uninstall" afterwards. Saving files reloads automatically, pull to refresh rescans.
 
-Sideloading skips `.git`, `node_modules`, `.venv`, `__pycache__`, `.idea` and only accepts regular files; the package limit is 2000 files / 64 MiB, but installation is still subject to the install limits above. Sideloaded plugins do not participate in online updates. This directory always lives in the local container; in remote SSH mode you must still sync the project there rather than to the remote server's home.
+Development plugins read the dev directory directly without packaging a zip; `.git`, `node_modules`, `.venv`, `dist` and similar directories are ignored for change detection. Sideloaded plugins do not participate in online updates. This directory always lives in the local container; in remote SSH mode you must still sync the project there rather than to the remote server's home.
 
 ### Preparing dependencies
 
-When `runtime.dependencies` is declared, "Prepare dependencies" appears in the plugin detail. The host prepares dependencies through a fingerprint cache at `aiverseDir/dependencies/<pluginId>/<fingerprint>`: on a hit it links the cached `node_modules` / `.venv` into the plugin install directory; on a miss it runs fixed (never plugin-supplied) commands in `dependencies/.staging/`:
+When `runtime.dependencies` is declared, "Prepare dependencies" appears in the plugin detail. The host runs fixed (never plugin-supplied) commands in `dependencies/.staging/`, then places the dependency directory according to the tool:
 
-| tool | Command |
+| tool | Preparation |
 | --- | --- |
-| `npm` | Writes a staging `package.json` with production `dependencies` only and runs `npm install --no-save --package-lock=false --no-audit --no-fund` |
-| `pip` | `python3 -m venv .venv && .venv/bin/pip install --disable-pip-version-check -r <file>` |
+| `npm` | Writes a `package.json` with production `dependencies` only. npm is the default: runs `npm install --no-save --package-lock=false --no-audit --no-fund`, caches under `aiverseDir/dependencies/<pluginId>/<fingerprint>` and links it into the plugin directory. When switched to pnpm, runs `pnpm install --prod --no-frozen-lockfile` (runs `pnpm import` first when a sibling `package-lock.json` exists without `pnpm-lock.yaml`), then moves `node_modules` directly into the plugin install directory and records the dependency fingerprint there; package files are hard-linked through the container global pnpm store. |
+| `pip` | Runs `python3 -m venv .venv && .venv/bin/pip install --disable-pip-version-check -r <file>`, caches `.venv` by plugin and fingerprint, then links it into the plugin directory. |
 
-`node_modules` / `.venv` in the plugin install directory may be symlinks into the cache; never include them in the release zip. If the container lacks node / npm or python3 / venv the UI points to the terminal's environment setup. See [dependency preparation](/en/advanced/plugin/tools-runtime#dependency-preparation) for the full cache and invalidation rules.
+The plugin setting "Plugin package manager" defaults to npm, and existing users without the setting also use npm; it can be switched to pnpm to share packages through the container global store. Switching only affects later dependency preparation and dev builds; existing installed plugins are not reinstalled automatically. In pnpm mode, `node_modules` in the plugin install directory is a real directory (not a symlink into host cache); after the plugin version is replaced, tap "Prepare dependencies" again, and the warm container global store is reused without downloading again in most cases. In npm mode, `node_modules` may be a symlink into host cache. Never include `node_modules` / `.venv` in the release zip. If the container lacks Node.js or python3 / venv, the UI points to the terminal's environment setup. Environment setup installs pnpm automatically with Node.js; when pnpm is selected but missing or not executable, the host also tries installing it with the existing npm (pinned to pnpm 10 and verified with `pnpm --version`; pnpm 12+ native binaries may fail to execute in Android PRoot containers); then tries corepack to prepare pnpm 10; if that still fails, it suggests switching back to npm. See [dependency preparation](/en/advanced/plugin/tools-runtime#dependency-preparation) for the full rules.
 
 ## Store, index and updates
 
@@ -126,11 +126,7 @@ If the entry has `package_url` it is downloaded directly; otherwise the host tri
 
 ### Uploading to the store
 
-The upload button on the in-app store page: pick a `.zip` → on first upload, fill in the "author name" (required, then reused) → anonymous `multipart/form-data` POST (`file` + `uploader`) to `https://api.aivapp.cn/upload` for review. The rest happens on the store server: after manual approval the `index.json` entry is updated. Plugin source and packages are **not stored in the index repository**: official plugins are published in Releases of [yhdmgf/aiverse-plugins](https://github.com/yhdmgf/aiverse-plugins), and third-party plugins in Releases of the author's own repository. The first segment of `id` in the file name must be the author name and must not start with `aiverse`.
-
-### Submit via Pull Request to the store repository
-
-Besides uploading in the app, you can open a Pull Request directly against the store index repository [yhdmgf/aiverseRules](https://github.com/yhdmgf/aiverserules). That repository **only maintains `index.json`**; it does not store plugin source, packages, or icons. Source and packages live in each plugin's own repository and are published there as Release assets named `{id}_{version}.zip`.
+Plugins are published by opening a Pull Request against the index repository [yhdmgf/aiverseRules](https://github.com/yhdmgf/aiverseRules); the app has no in-app upload entry. The index repository **only maintains `index.json`** and does not store plugin source, packages, or icons. Plugin source and packages live in each plugin's own repository and are published there as Release assets named `{id}_{version}.zip`. The first segment of `id` in the file name must be the author name and must not start with `aiverse`; official plugins are published in Releases of [yhdmgf/aiverse-plugins](https://github.com/yhdmgf/aiverse-plugins).
 
 **Repository layout**
 
@@ -191,7 +187,6 @@ Locally, run `python3 -m pip install jsonschema`, set `GITHUB_TOKEN`, then execu
 - Declare only the capabilities the plugin actually needs; do not request unrelated permissions.
 - See `README.md` and `schema/index.schema.json` in the index repository for the full publishing contract.
 
-> If you prefer not to open a PR, you can package and upload from the plugin management page in the app; after manual approval the index is updated and the package is published to the corresponding source repository's Release.
 
 ### Updates
 

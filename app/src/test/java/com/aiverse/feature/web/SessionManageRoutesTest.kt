@@ -41,6 +41,7 @@ class SessionManageRoutesTest {
         override suspend fun reasoningEffortChanged(sessionId: String?, previousEffort: String?, effort: String, workspacePath: String?, external: ExternalSessionObservation?) = Unit
         override suspend fun approvalChanged(sessionId: String?, requestId: String, kind: String, status: String) = Unit
         override suspend fun messagesChanged(sessionId: String, workspacePath: String?) = Unit
+        override suspend fun queueChanged(sessionId: String, workspacePath: String?) = Unit
         override suspend fun sessionDeleted(sessionId: String, workspacePath: String?, external: ExternalSessionObservation?) = Unit
         override suspend fun sessionRewound(sessionId: String, messageId: String, option: String, workspacePath: String?, external: ExternalSessionObservation?) = Unit
         override suspend fun messageEdited(sessionId: String, messageId: String, content: String?, workspacePath: String?, external: ExternalSessionObservation?) = Unit

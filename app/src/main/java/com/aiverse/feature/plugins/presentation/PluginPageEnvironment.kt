@@ -4,6 +4,7 @@ import com.aiverse.feature.agent.domain.container.RemoteSshConnection
 import com.aiverse.feature.plugins.domain.PluginFileWatchSource
 import com.aiverse.feature.plugins.domain.PluginHostPaths
 import com.aiverse.feature.plugins.domain.PluginWatchTarget
+import com.aiverse.feature.plugins.runtime.PluginExecutionChannelResolver
 import com.aiverse.feature.plugins.runtime.PluginObservationEvents
 import com.aiverse.feature.settings.data.repository.ExecutionMode
 import com.aiverse.feature.settings.data.repository.ExecutionModeHolder
@@ -15,12 +16,16 @@ import com.aiverse.feature.workspace.domain.model.RemoteConnection
 import java.security.MessageDigest
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.channelFlow
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -38,7 +43,8 @@ class PluginPageEnvironment @Inject constructor(
     private val pathMapper: WorkspacePathMapper,
     private val homeResolver: PathHomeResolver,
     private val watchSource: PluginFileWatchSource,
-    private val observations: PluginObservationEvents
+    private val observations: PluginObservationEvents,
+    private val executionChannelResolver: PluginExecutionChannelResolver
 ) {
     /** 当前远程连接的轻量身份；AiVerse 用多挂载模型，取列表中的当前连接。 */
     private data class RemoteIdentity(val host: String, val port: Int, val username: String)
@@ -87,48 +93,79 @@ class PluginPageEnvironment @Inject constructor(
      * 本地 `currentPath()` 是宿主路径，不能直接给插件。
      */
     fun workspaceRoot(): String =
-        if (modeHolder.currentMode() == ExecutionMode.REMOTE_SSH) {
-            workspaceRepository.currentPath()
-        } else {
-            homeResolver.home().trimEnd('/') + "/workspace"
-        }
+        PluginExecutionChannelResolver.currentContext()?.workspaceRoot
+            ?: if (modeHolder.currentMode() == ExecutionMode.REMOTE_SSH) {
+                workspaceRepository.currentPath()
+            } else {
+                homeResolver.home().trimEnd('/') + "/workspace"
+            }
 
-    fun watch(paths: PluginHostPaths, path: String, recursive: Boolean): Flow<JsonObject> {
-        val key = contextKey()
-        val target = paths.watchTarget(
-            path = path,
-            localFile = { containerPath ->
-                if (modeHolder.currentMode() == ExecutionMode.LOCAL_PROOT) {
-                    pathMapper.resolveFile(containerPath)
-                } else {
-                    null
+    suspend fun validateWatch(
+        paths: PluginHostPaths,
+        path: String,
+        recursive: Boolean,
+        channel: JsonElement? = null
+    ) {
+        executionChannelResolver.withChannel(channel) {
+            paths.watchTarget(
+                path = path,
+                localFile = { containerPath ->
+                    if (modeHolder.currentMode() == ExecutionMode.LOCAL_PROOT) {
+                        pathMapper.resolveFile(containerPath)
+                    } else {
+                        null
+                    }
+                },
+                recursive = recursive
+            )
+        }
+    }
+
+    fun watch(
+        paths: PluginHostPaths,
+        path: String,
+        recursive: Boolean,
+        channel: JsonElement? = null
+    ): Flow<JsonObject> = channelFlow {
+        val block: suspend () -> Unit = {
+            val key = contextKey()
+            val target = paths.watchTarget(
+                path = path,
+                localFile = { containerPath ->
+                    if (modeHolder.currentMode() == ExecutionMode.LOCAL_PROOT) {
+                        pathMapper.resolveFile(containerPath)
+                    } else {
+                        null
+                    }
+                },
+                recursive = recursive
+            )
+            val root = when (target) {
+                is PluginWatchTarget.Local -> target.file.absolutePath
+                is PluginWatchTarget.Remote -> target.path
+            }.trimEnd('/')
+            val logicalRoot = path.trimEnd('/')
+            watchSource.watch(target, recursive).collect { batch ->
+                val changes = batch.changes.mapNotNull { change ->
+                    val actual = change.hostPath.trimEnd('/')
+                    val relative = when {
+                        actual == root -> ""
+                        actual.startsWith("$root/") -> actual.removePrefix("$root/")
+                        else -> return@mapNotNull null
+                    }
+                    buildJsonObject {
+                        put("path", if (relative.isEmpty()) logicalRoot else "$logicalRoot/$relative")
+                        put("kind", change.kind.name.lowercase())
+                    }
                 }
-            },
-            recursive = recursive
-        )
-        val root = when (target) {
-            is PluginWatchTarget.Local -> target.file.absolutePath
-            is PluginWatchTarget.Remote -> target.path
-        }.trimEnd('/')
-        val logicalRoot = path.trimEnd('/')
-        return watchSource.watch(target, recursive).map { batch ->
-            val changes = batch.changes.mapNotNull { change ->
-                val actual = change.hostPath.trimEnd('/')
-                val relative = when {
-                    actual == root -> ""
-                    actual.startsWith("$root/") -> actual.removePrefix("$root/")
-                    else -> return@mapNotNull null
-                }
-                buildJsonObject {
-                    put("path", if (relative.isEmpty()) logicalRoot else "$logicalRoot/$relative")
-                    put("kind", change.kind.name.lowercase())
-                }
-            }
-            buildJsonObject {
-                put("contextKey", key)
-                put("changes", JsonArray(changes))
-                put("truncated", batch.truncated)
+                send(buildJsonObject {
+                    put("contextKey", key)
+                    put("changes", JsonArray(changes))
+                    put("truncated", batch.truncated)
+                })
             }
         }
+        if (channel == null) block() else executionChannelResolver.withChannel(channel) { block() }
+        awaitClose { }
     }
 }

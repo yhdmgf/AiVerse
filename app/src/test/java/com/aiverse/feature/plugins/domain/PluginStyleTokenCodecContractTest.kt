@@ -24,7 +24,8 @@ class PluginStyleTokenCodecContractTest {
         assertEquals(0..40, PluginStyleTokenCodec.SHADOW_RANGE)
         assertEquals(13, PluginStyleTokenCodec.NUMERIC_KEYS.size)
         assertEquals(7, PluginStyleTokenCodec.COLOR_KEYS.size)
-        assertEquals(20, PluginStyleTokenCodec.ALL_KEYS.size)
+        assertEquals(2, PluginStyleTokenCodec.BUBBLE_STYLE_KEYS.size)
+        assertEquals(22, PluginStyleTokenCodec.ALL_KEYS.size)
     }
 
     @Test fun emptyTokensAreBlankAndSerializeEmpty() {
@@ -63,6 +64,41 @@ class PluginStyleTokenCodecContractTest {
         assertEquals(7, json.size)
         assertEquals(t, PluginStyleTokenCodec.fromJson(json))
         assertEquals("secondary", (json["topBarColor"] as JsonPrimitive).content)
+    }
+
+    @Test fun bubbleStyleFieldsRoundTripJsonAndMerge() {
+        val t = PluginStyleTokensRef(userBubbleStyle = "comic", assistantBubbleStyle = "soft_shadow")
+        val json = PluginStyleTokenCodec.toJson(t)
+        assertEquals(2, json.size)
+        assertEquals(t, PluginStyleTokenCodec.fromJson(json))
+        val merged = PluginStyleTokenCodec.mergeOver(
+            PluginStyleTokensRef(userBubbleStyle = "comic", assistantBubbleStyle = "no_bubble"),
+            PluginStyleTokensRef(assistantBubbleStyle = "fresh_green")
+        )
+        assertEquals("comic", merged.userBubbleStyle)
+        assertEquals("fresh_green", merged.assistantBubbleStyle)
+    }
+
+    @Test fun invalidBubbleStyleIdsAreRejected() {
+        listOf("", "COMIC", "bubble", "round").forEach { bad ->
+            assertHostError("PARAM_INVALID") {
+                PluginStyleTokenCodec.fromJson(JsonObject(mapOf("userBubbleStyle" to JsonPrimitive(bad))))
+            }
+            assertHostError("PARAM_INVALID") {
+                PluginStyleTokenCodec.fromJson(JsonObject(mapOf("assistantBubbleStyle" to JsonPrimitive(bad))))
+            }
+        }
+        assertHostError("PARAM_INVALID") {
+            PluginStyleTokenCodec.fromJson(JsonObject(mapOf("userBubbleStyle" to JsonPrimitive(1))))
+        }
+    }
+
+    @Test fun everyChatBubbleStyleIdIsAccepted() {
+        listOf("no_bubble", "classic_outline", "soft_shadow", "minimal_white", "dark_mode", "comic", "fresh_green", "heartbeat", "original")
+            .forEach { id ->
+                assertEquals(id, PluginStyleTokenCodec.fromJson(buildJsonObject { put("userBubbleStyle", id) }).userBubbleStyle)
+                assertEquals(id, PluginStyleTokenCodec.fromJson(buildJsonObject { put("assistantBubbleStyle", id) }).assistantBubbleStyle)
+            }
     }
 
     @Test fun unknownKeyIsRejectedWithFieldName() {

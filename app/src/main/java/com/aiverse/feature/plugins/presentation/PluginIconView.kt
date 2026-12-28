@@ -4,7 +4,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Icon
+import com.aiverse.core.ui.AppIcon as Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -181,7 +181,7 @@ internal fun PluginStoreIconContent(
 internal fun resolvePluginBuiltinIcon(name: String): ImageVector = when (name.lowercase()) {
     "book", "memory", "brain", "notes" -> FeatherIcons.Book
     "file", "text" -> FeatherIcons.FileText
-    "settings", "config" -> FeatherIcons.Sliders
+    "settings", "config", "sliders" -> FeatherIcons.Sliders
     "terminal", "shell" -> FeatherIcons.Terminal
     "code", "format" -> FeatherIcons.Code
     "cloud", "provider", "gateway" -> FeatherIcons.Cloud

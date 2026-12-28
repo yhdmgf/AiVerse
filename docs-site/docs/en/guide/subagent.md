@@ -211,7 +211,9 @@ If the `inject` field is omitted, it defaults to `[base, skills, memory, project
 
 ## Managing in Settings
 
-Go to "Settings → Subagents" to browse all recognized subagents grouped by "Current project / Global".
+Go to "Settings → Subagents" to browse all recognized subagents in collapsible groups "Current project / Global / From Plugins"; the "From Plugins" group appears only when an installed plugin contributes subagents.
+
+Subagents in the "From Plugins" group are contributed by installed plugins and their names carry the plugin ID prefix; they do not live in the project or global definition directories. They cannot be swiped to delete or included in multi-select batch operations; opening their details shows a read-only notice at the top telling you which plugin provides them, and to disable or uninstall them go to plugin management.
 
 -   **Create**: tap the "＋" in the top-right. In the form you can enter a name and purpose description, choose the scope (current project / global), **select the model and thinking effort** from your configured providers, check the tool whitelist and blacklist, toggle the prompt snippets to inject, and finally write the agent prompt body;
 -   **Edit**: tap into a subagent's detail page, then tap the pencil icon in the top-right. Changing the name also renames its definition file;
@@ -223,7 +225,7 @@ Go to "Settings → Subagents" to browse all recognized subagents grouped by "Cu
 
 The "Multi-select" button in the top-right of the list (a box with a check) lets you handle multiple subagents at once:
 
-1.  Tap "Multi-select" to enter multi-select mode; a checkbox appears on the left of each row and tapping the row selects it; the "Current project / Global" groups share one selection set.
+1.  Tap "Multi-select" to enter multi-select mode; a checkbox appears on the left of each row and tapping the row selects it; the "Current project / Global" groups share one selection set, while "From Plugins" entries cannot be selected.
 2.  The top action bar provides "Enable / Disable / Delete" and "Select all / Deselect all"; the rightmost "×" or the system back key exits multi-select.
 3.  "Select all" includes the collapsed group.
 4.  Deletion pops up a confirmation dialog; after confirming, definition files are deleted one by one with "Deleting…" shown during the process, and the list refreshes and exits multi-select when done. In remote mode deletion goes over SSH, so when there are many items wait for the hint to disappear before leaving the page.
@@ -238,7 +240,7 @@ After toggling enable/disable in the App, the list refreshes. In local mode, man
 
 ## Runtime Mechanics and Limits
 
--   **Concurrency cap**: **20 subagents per session run simultaneously by default** (adjustable in "Settings → General → Preferences", range 1–100). The quota is per session — filling one session's quota does not block another; beyond it you must wait for existing tasks to finish or pause some manually;
+-   **Concurrency cap**: **20 subagents per session run simultaneously by default** (adjustable in "Settings → General → Preferences", range 1–100). The quota is counted per session — filling one session's quota does not block another; exceeding it makes that dispatch fail directly with a limit-reached message instead of queuing, so wait for existing tasks to finish or stop some manually with `stop` before creating new ones;
 -   **No nesting**: a subagent cannot spawn further sub-level subagents;
 -   **Two-way communication**: the main session can append messages to a running or finished subagent at any time (repeatedly), and a running subagent can also proactively report to or ask the main session for help; messages arrive asynchronously without blocking each other.
 -   **Default mode**: a subagent inherits the main session's mode at dispatch time by default. A subagent dispatched in plan (PLAN) mode can likewise only do read-only exploration — the list the main session sees then labels "File modify / Run command" as "No (PLAN read-only)", and the dispatch result carries the same reminder, avoiding discovering only after dispatch that it can't be done; in auto (AUTO) mode, like the main session, there are no per-action pop-ups. A custom subagent can use the `mode` field to **narrow** permissions (for example fixing `mode: plan` on a read-only subagent so it stays read-only whenever dispatched), but cannot widen them beyond the parent session — this way PLAN mode can't be bypassed by "dispatch a subagent to change it";

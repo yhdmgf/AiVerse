@@ -49,6 +49,7 @@ class LocalFileAccessTest {
         val home: PathHomeResolver = mockk()
         every { workspace.currentPath() } returns tmp.root.absolutePath
         every { installer.aiverseDir } returns File(tmp.root, "global")
+        every { installer.projectsDir } returns File(tmp.root, "projects")
         every { installer.rootfsDirFor(any()) } returns File(tmp.root, "rootfs")
         every { settings.activeProfileIdFlow } returns emptyFlow()
         every { home.home() } returns "/root"

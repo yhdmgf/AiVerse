@@ -22,7 +22,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentWidth
@@ -32,12 +31,14 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import com.aiverse.feature.agent.domain.mode.CustomMode
+import com.aiverse.feature.plugins.presentation.resolvePluginBuiltinIcon
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.outlined.ContentPaste
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
+import com.aiverse.core.ui.AppIcon as Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -77,6 +78,7 @@ import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -169,6 +171,10 @@ internal fun ChatInputBar(
     onSelectModel: (String, String) -> Unit,
     currentMode: AgentMode,
     onToggleMode: (AgentMode) -> Unit,
+    currentCustomMode: CustomMode? = null,
+    customModes: List<CustomMode> = emptyList(),
+    onToggleCustomMode: (CustomMode) -> Unit = {},
+    onRefreshCustomModes: () -> Unit = {},
     currentGoal: SessionGoalUi? = null,
     onSetGoalPaused: (Boolean) -> Unit = {},
     onClearGoal: () -> Unit = {},
@@ -830,14 +836,16 @@ internal fun ChatInputBar(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         // 模式名纯文字：底色容器已去掉，只保留文字色（AUTO 保留 error 安全语义）。
-                        val modeTextColor = when (currentMode) {
+                        val modeContext = LocalContext.current
+                        val modeLanguageTag = modeContext.resources.configuration.locales[0].toLanguageTag()
+                        val effectiveBaseMode = currentCustomMode?.baseMode ?: currentMode
+                        val modeTextColor = when (effectiveBaseMode) {
                             AgentMode.AUTO -> MaterialTheme.colorScheme.error
                             AgentMode.BUILD,
                             AgentMode.PLAN,
                             AgentMode.EXPERT -> MaterialTheme.colorScheme.onSurface
                         }
-                        val modeContext = LocalContext.current
-                        // 模式选择菜单：点击按钮向上展开四个选项（自动/构建/计划/专家），选后才切换，不再循环切换。
+                        // 模式选择菜单：点击按钮向上展开内置模式与插件自定义模式，选后才切换，不再循环切换。
                         var modeMenuExpanded by remember { mutableStateOf(false) }
                         Box(
                             modifier = Modifier.padding(start = Spacing.sm)
@@ -845,14 +853,21 @@ internal fun ChatInputBar(
                             // 点击高亮裁剪进按钮圆角，不再方块溢出容器。
                             // 高度收到 32dp 与右侧图标齐平；横向内距左右对称，左侧外边距 8dp 补偿后文字仍对齐正文 24dp 口径。
                             PressableSurface(
-                                onClick = { modeMenuExpanded = !modeMenuExpanded },
+                                onClick = {
+                                    // 插件配置页写 data://modes.json 后不会通知宿主，每次展开前重读一次。
+                                    onRefreshCustomModes()
+                                    modeMenuExpanded = !modeMenuExpanded
+                                },
                                 shape = RoundedCornerShape(Radius.xs),
                                 contentPadding = PaddingValues(start = Spacing.sm, end = Spacing.sm, top = 0.dp, bottom = 0.dp),
                                 // 与右侧 32dp 快捷图标齐平。
-                                modifier = Modifier.height(densityTokens.scale(32))
+                                modifier = Modifier
+                                    .onboardingTarget(OnboardingStep.AUTO_MODE)
+                                    .height(densityTokens.scale(32))
                             ) {
                                 Text(
-                                    text = stringResource(currentMode.labelRes),
+                                    text = currentCustomMode?.displayName(modeLanguageTag)
+                                        ?: stringResource(currentMode.labelRes),
                                     style = MaterialTheme.typography.labelLarge.copy(
                                         color = modeTextColor
                                     )
@@ -865,6 +880,43 @@ internal fun ChatInputBar(
                                     properties = PopupProperties(focusable = true, dismissOnBackPress = true)
                                 ) {
                                     val menuTokens = LocalUIDensityTokens.current
+                                    val menuDensity = LocalDensity.current
+                                    val menuLabelStyle = MaterialTheme.typography.labelMedium
+                                    val menuTextMeasurer = rememberTextMeasurer()
+                                    val menuLabels = listOf(
+                                        stringResource(AgentMode.AUTO.labelRes),
+                                        stringResource(AgentMode.BUILD.labelRes),
+                                        stringResource(AgentMode.PLAN.labelRes),
+                                        stringResource(AgentMode.EXPERT.labelRes)
+                                    ) + customModes.map { it.displayName(modeLanguageTag) }
+                                    // 菜单宽度按最长模式名动态收放：最少 2 个汉字宽、最多 4 个汉字宽；
+                                    // 超过 4 个字的模式名保持 4 字宽并省略，不再固定拉满一大块空白。
+                                    val menuWidth = remember(
+                                        menuLabels,
+                                        menuLabelStyle,
+                                        menuDensity,
+                                        menuTextMeasurer,
+                                        menuTokens.xs,
+                                        customModes.any { it.icon.isNotBlank() }
+                                    ) {
+                                        fun measurePx(text: String) = menuTextMeasurer.measure(
+                                            text = text,
+                                            style = menuLabelStyle,
+                                            maxLines = 1,
+                                            softWrap = false
+                                        ).size.width
+                                        val minLabelPx = measurePx("测测")
+                                        val maxLabelPx = measurePx("测测测测")
+                                        val widestLabelPx = menuLabels.maxOfOrNull(::measurePx) ?: minLabelPx
+                                        val labelWidthDp = with(menuDensity) {
+                                            widestLabelPx.coerceIn(minLabelPx, maxLabelPx).toDp()
+                                        }
+                                        val leadingIconDp = if (customModes.any { it.icon.isNotBlank() }) {
+                                            14.dp + menuTokens.xs
+                                        } else 0.dp
+                                        val trailingCheckDp = 14.dp + menuTokens.xs
+                                        labelWidthDp + 24.dp + leadingIconDp + trailingCheckDp
+                                    }
                                     Surface(
                                         shape = RoundedCornerShape(menuTokens.cardCorner),
                                         color = MaterialTheme.colorScheme.surface,
@@ -873,7 +925,9 @@ internal fun ChatInputBar(
                                     ) {
                                         Column(
                                             modifier = Modifier
-                                                .width(IntrinsicSize.Min)
+                                                .width(menuWidth)
+                                                .heightIn(max = 360.dp)
+                                                .verticalScroll(rememberScrollState())
                                                 .padding(vertical = 4.dp)
                                         ) {
                                             // 菜单顺序：自动 / 构建 / 计划 / 专家
@@ -883,13 +937,13 @@ internal fun ChatInputBar(
                                                 AgentMode.PLAN,
                                                 AgentMode.EXPERT
                                             ).forEach { m ->
-                                                val selected = m == currentMode
+                                                val selected = currentCustomMode == null && m == currentMode
                                                 Row(
                                                     modifier = Modifier
                                                         .fillMaxWidth()
                                                         .clickable {
                                                             modeMenuExpanded = false
-                                                            if (m != currentMode) {
+                                                            if (currentCustomMode != null || m != currentMode) {
                                                                 onToggleMode(m)
                                                                 // 切换后提示当前模式状态，避免用户不知道切到了什么。
                                                                 Toast.makeText(
@@ -912,7 +966,9 @@ internal fun ChatInputBar(
                                                             MaterialTheme.colorScheme.onSecondaryContainer
                                                         } else {
                                                             MaterialTheme.colorScheme.onSurface
-                                                        }
+                                                        },
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis
                                                     )
                                                     if (selected) {
                                                         Spacer(Modifier.width(Spacing.xs))
@@ -922,6 +978,77 @@ internal fun ChatInputBar(
                                                             tint = MaterialTheme.colorScheme.onSecondaryContainer,
                                                             modifier = Modifier.size(14.dp)
                                                         )
+                                                    }
+                                                }
+                                            }
+                                            if (customModes.isNotEmpty()) {
+                                                // 内置模式与插件自定义模式之间用一条分隔线区分，不再占用分组标题；
+                                                // 没有插件模式时不渲染这条线。
+                                                Box(
+                                                    modifier = Modifier
+                                                        .fillMaxWidth()
+                                                        .padding(horizontal = 12.dp, vertical = 4.dp)
+                                                        .height(1.dp)
+                                                        .background(MaterialTheme.colorScheme.outlineVariant)
+                                                )
+                                                customModes.forEach { custom ->
+                                                    val selected = currentCustomMode?.key == custom.key
+                                                    Row(
+                                                        modifier = Modifier
+                                                            .fillMaxWidth()
+                                                            .clickable {
+                                                                modeMenuExpanded = false
+                                                                if (!selected) {
+                                                                    onToggleCustomMode(custom)
+                                                                    Toast.makeText(
+                                                                        modeContext,
+                                                                        modeContext.getString(
+                                                                            R.string.mode_switch_custom,
+                                                                            custom.displayName(modeLanguageTag)
+                                                                        ),
+                                                                        Toast.LENGTH_SHORT
+                                                                    ).show()
+                                                                }
+                                                            }
+                                                            .background(
+                                                                if (selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent
+                                                            )
+                                                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                                                        verticalAlignment = Alignment.CenterVertically
+                                                    ) {
+                                                        if (custom.icon.isNotBlank()) {
+                                                            Icon(
+                                                                imageVector = resolvePluginBuiltinIcon(custom.icon),
+                                                                contentDescription = null,
+                                                                tint = if (selected) {
+                                                                    MaterialTheme.colorScheme.onSecondaryContainer
+                                                                } else {
+                                                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                                                },
+                                                                modifier = Modifier.size(14.dp)
+                                                            )
+                                                            Spacer(Modifier.width(Spacing.xs))
+                                                        }
+                                                        Text(
+                                                            text = custom.displayName(modeLanguageTag),
+                                                            style = MaterialTheme.typography.labelMedium,
+                                                            color = if (selected) {
+                                                                MaterialTheme.colorScheme.onSecondaryContainer
+                                                            } else {
+                                                                MaterialTheme.colorScheme.onSurface
+                                                            },
+                                                            maxLines = 1,
+                                                            overflow = TextOverflow.Ellipsis
+                                                        )
+                                                        if (selected) {
+                                                            Spacer(Modifier.width(Spacing.xs))
+                                                            Icon(
+                                                                FeatherIcons.Check,
+                                                                contentDescription = null,
+                                                                tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                                                                modifier = Modifier.size(14.dp)
+                                                            )
+                                                        }
                                                     }
                                                 }
                                             }

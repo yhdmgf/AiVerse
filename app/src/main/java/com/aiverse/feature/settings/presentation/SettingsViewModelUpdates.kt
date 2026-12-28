@@ -183,8 +183,8 @@ import kotlinx.coroutines.CancellationException
      * 每次启动都查一次，失败时静默（不弹错误窗）。
      */
     internal fun SettingsViewModel.checkUpdate(manual: Boolean) {
-        // 测试版（debug/beta）不走检查更新：包名与正式版不同，应用内升级会把测试机导向正式包。
-        if (isTestPackage) return
+        // beta 测试包不参与检查更新；正式包与 debug 包可以检查。
+        if (!updateCheckSupported) return
         val current = _updateCheckState.value
         // 下载中 / 安装包已就绪：不打断当前流程；手动点「版本」行只把弹窗重新亮出来，不重下
         if (current is UpdateCheckUiState.Downloading || current is UpdateCheckUiState.ReadyToInstall) {
@@ -207,7 +207,8 @@ import kotlinx.coroutines.CancellationException
             }
             val result = updateCheckService.checkForUpdate(
                 currentVersion = currentVersionName(),
-                channel = updateCheckSettingsRepository.channel
+                channel = updateCheckSettingsRepository.channel,
+                useMirror = updateCheckSettingsRepository.useMirror
             )
             _updateCheckState.value = when (result) {
                 is UpdateCheckResult.UpToDate -> {
@@ -314,7 +315,9 @@ import kotlinx.coroutines.CancellationException
                 url = asset.url,
                 fileName = apkDownloader.packageFileName(target.latestTag),
                 expectedSize = asset.size,
-                expectedSha256 = asset.sha256
+                expectedSha256 = asset.sha256,
+                mirrorUrl = asset.mirrorUrl,
+                builtInMirrorUrl = asset.builtInMirrorUrl
             ) { downloaded, total ->
                 _updateCheckState.value = UpdateCheckUiState.Downloading(
                     latestTag = target.latestTag,
@@ -411,6 +414,12 @@ import kotlinx.coroutines.CancellationException
     internal fun SettingsViewModel.setUpdateCheckChannel(channel: UpdateChannel) {
         updateCheckSettingsRepository.channel = channel
         _updateCheckChannel.value = channel
+    }
+
+    /** 更新检查镜像源：开启优先 dl.aivapp.cn，关闭优先 GitHub；失败始终回退另一个。 */
+    internal fun SettingsViewModel.setUpdateCheckUseMirror(enabled: Boolean) {
+        updateCheckSettingsRepository.useMirror = enabled
+        _updateCheckUseMirror.value = enabled
     }
 
     internal fun SettingsViewModel.currentVersionName(): String = runCatching {

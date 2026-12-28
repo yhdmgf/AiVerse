@@ -1,11 +1,12 @@
 name: Sync Mirror
 
-# 把 main 代码 + Tag + Release 公告/APK 附件同步到 Gitee 与 GitCode 两个镜像仓库
-#（两个 job 并行，互不阻塞）。
+# 把 main 代码 + Tag + Release 公告/APK 附件同步到 GitCode 镜像仓库。
+# Gitee 镜像改由 Gitee Go 的 github-mirror 流水线从 GitHub 拉取同步。
 #
 # 触发方式：① 发版工作流发布 Release 成功后由它直接 `gh workflow run` 拉起（主链路）；
 #           ② 每天北京时间 00:00 / 12:00 定时兜底；③ 手动 workflow_dispatch 补同步。
 # 不再用 workflow_run 事件链：那条链路要么不触发，要么按 commit 匹配 tag 匹配不到而静默跳过。
+# 注意：Gitee 不再由本工作流推送，由 Gitee Go 工作流负责。
 on:
   schedule:
     # 北京时间 00:00 / 12:00（= UTC 前一天 16:00 / 当天 04:00）
@@ -22,53 +23,7 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # ── Gitee 镜像：与 GitCode job 并行。代码/Tag 推送 + Release 公告与附件（幂等，已存在跳过）。 ──
-  sync-gitee:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-          ref: main
-
-      - name: 检查哈希并推送代码与 Tag
-        env:
-          GITEE_TOKEN: ${{ secrets.GITEE_TOKEN }}
-          GITEE_OWNER: aiverse-app
-          GITEE_REPO: aiverse
-          GITEE_USER: aiverse-app   # HTTPS 推送用户名 = Gitee 账号名（非 owner path）
-        run: |
-          GITHUB_SHA=$(git rev-parse HEAD)
-          echo "GitHub main HEAD: $GITHUB_SHA"
-
-          # 用 Bearer header 认证（Gitee 标准方式）
-          GITEE_SHA=$(curl -sf --max-time 15 \
-            -H "Authorization: Bearer ${GITEE_TOKEN}" \
-            "https://gitee.com/api/v5/repos/${GITEE_OWNER}/${GITEE_REPO}/commits?sha=main&per_page=1" \
-            | jq -r '.[0].sha // ""' 2>/dev/null || echo "")
-          echo "Gitee main HEAD: ${GITEE_SHA:-（空，首次推送）}"
-
-          if [ -n "$GITEE_SHA" ] && [ "$GITHUB_SHA" = "$GITEE_SHA" ]; then
-            echo "哈希相同（$GITHUB_SHA），跳过推送"
-          else
-            git remote add gitee https://${GITEE_USER}:${GITEE_TOKEN}@gitee.com/${GITEE_OWNER}/${GITEE_REPO}.git
-            git push gitee main --force --tags 2>&1
-            git remote remove gitee
-            echo "推送完成: $GITHUB_SHA → Gitee"
-          fi
-
-      - name: 同步 Release 公告与附件到 Gitee
-        env:
-          GITEE_TOKEN: ${{ secrets.GITEE_TOKEN }}
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GH_REPO: yhdmgf/AiVerse
-          GITEE_OWNER: aiverse-app
-          GITEE_REPO: aiverse
-        run: |
-          python3 scripts/sync-gitee-releases.py --all
-
-  # ── GitCode 镜像：与 Gitee job 并行。代码/Tag 推送 + Release 公告与附件（幂等，已存在跳过）。 ──
+  # ── GitCode 镜像：代码/Tag 推送 + Release 公告与附件（幂等，已存在跳过）。 ──
   sync-gitcode:
     runs-on: ubuntu-latest
     steps:

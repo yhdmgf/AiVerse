@@ -123,11 +123,17 @@ import javax.inject.Singleton
         when (request) {
             is AgentChatRequest.Send -> {
                 if (sessionUseCase.getSessionById(request.sessionId) == null) return
-                enqueueAgentRequest(
-                    request = request.text,
-                    projectRoot = request.workspacePath,
-                    targetSessionId = request.sessionId
-                )
+                if (request.interject) {
+                    interjectMessage(request)
+                } else {
+                    enqueueAgentRequest(
+                        request = request.text,
+                        projectRoot = request.workspacePath,
+                        inputAttachments = request.attachments,
+                        targetSessionId = request.sessionId,
+                        messageId = request.messageId
+                    )
+                }
             }
             is AgentChatRequest.Stop -> stopAgentSession(request.sessionId)
             is AgentChatRequest.Select,
@@ -148,7 +154,8 @@ import javax.inject.Singleton
         isAutoTrigger: Boolean = false,
         persistUserMessage: Boolean = true,
         skipTitleUpdate: Boolean = false,
-        notificationSeqs: List<Long> = emptyList()
+        notificationSeqs: List<Long> = emptyList(),
+        messageId: String? = null
     ): Job? {
         val sessionId = targetSessionId ?: return null
         val runToken = Any()
@@ -213,7 +220,7 @@ import javax.inject.Singleton
             )
             val isFirst = history.isEmpty()
 
-            val userMsgId = UUID.randomUUID().toString()
+            val userMsgId = messageId ?: UUID.randomUUID().toString()
             if (!persistUserMessage) {
                 // 目标续跑等内部轮次：不落库、不建检查点。
             } else if (!isAutoTrigger) {
@@ -250,7 +257,11 @@ import javax.inject.Singleton
 
             val sessionEntity = sessionUseCase.getSessionById(sessionId)
             val sessionDomain = sessionEntity?.toDomain()
-            val mode = sessionDomain?.mode ?: AgentMode.BUILD
+            val customMode = withContext(Dispatchers.IO) {
+                if (sessionDomain?.customModeId != null) pluginModeStore.refreshNow()
+                pluginModeStore.modeFor(sessionDomain?.customModeId)
+            }
+            val mode = customMode?.baseMode ?: sessionDomain?.mode ?: AgentMode.BUILD
             val agentDefinition = withContext(Dispatchers.IO) {
                 sessionEntity?.takeIf { it.parentId != null }
                     ?.subagentType
@@ -293,7 +304,9 @@ import javax.inject.Singleton
                 serviceTier = sessionDomain?.serviceTier?.wireValue,
                 agentDefinition = agentDefinition,
                 roleIdentity = roleIdentity,
-                workflowState = sessionDomain?.workflowState
+                workflowState = sessionDomain?.workflowState,
+                customModePrompt = customMode?.prompt,
+                customModeName = customMode?.displayName(java.util.Locale.getDefault().toLanguageTag())
             )
 
             val allTools = toolRegistry.getAvailableTools()
@@ -313,7 +326,19 @@ import javax.inject.Singleton
             }.let { list ->
                 if (goalActive) list.filterNot { it.name == "planMode" }
                 else list.filterNot { it.name == "goalStatus" }
-            }.filterNot { it.name in disabledWholeTools }
+            }.filterNot { it.name in disabledWholeTools }.let { list ->
+                val custom = customMode
+                if (custom == null) {
+                    list
+                } else {
+                    list.filter { tool ->
+                        // 自定义模式不允许通过 planMode 改写会话模式，避免 customModeId 与基础模式脱节。
+                        tool.name != "planMode" &&
+                            (custom.toolsAllow.isEmpty() || tool.name in custom.toolsAllow) &&
+                            tool.name !in custom.toolsDeny
+                    }
+                }
+            }
 
             var currentAssistantMessageId: String? = null
             var currentReasoningStart: Long? = null

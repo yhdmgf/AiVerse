@@ -55,6 +55,7 @@ class PermissionRulesRepositoryTest {
         every { workspace.currentPath() } returns workspaceDir.absolutePath
         every { workspace.current } returns MutableStateFlow(null)
         every { installer.aiverseDir } returns File(filesDir, "aiverse")
+        every { installer.projectsDir } returns File(filesDir, "projects")
         every { installer.rootfsDirFor(any()) } returns File(filesDir, "rootfs")
         every { settings.activeProfileIdFlow } returns emptyFlow()
         every { home.home() } returns "/root"

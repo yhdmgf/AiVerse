@@ -27,7 +27,7 @@ class PluginApiSurfaceContractTest {
         assertTrue(start >= 0 && end > start)
         val active = source.substring(start, end)
         val methods = Regex("""(?m)^\s+'(host\.[^']+)'\s*:""").findAll(active).map { it.groupValues[1] }.toList()
-        assertEquals(106, methods.size)
+        assertEquals(110, methods.size)
         assertEquals(methods.size, methods.toSet().size)
         assertTrue(methods.contains("host.fs.read"))
         assertEquals(1, methods.count { it == "host.fs.read" })
@@ -252,7 +252,7 @@ class PluginApiSurfaceContractTest {
     fun pageBridgeSurface_containsEverySdkCall() {
         val sdk = text("app/src/main/assets/plugin-ui/aicode.js")
         val calls = Regex("""call\(\s*['"]([A-Za-z][\w.]*)['"]""").findAll(sdk).map { it.groupValues[1] }.toSet()
-        assertEquals(98, calls.size)
+        assertEquals(102, calls.size)
         assertTrue(calls.isNotEmpty())
         assertTrue(calls.contains("app.info"))
         assertEquals(1, calls.count { it == "app.info" })
@@ -461,8 +461,8 @@ class PluginApiSurfaceContractTest {
         assertTrue(schema.contains("\"required\""))
         val contributes = kotlinx.serialization.json.Json.parseToJsonElement(schema)
             .jsonObject["properties"]!!.jsonObject["contributes"]!!.jsonObject["properties"]!!.jsonObject
-        val expected = setOf("agents", "backup", "completions", "configPage", "dashboards", "executionBackends", "hooks", "languageServers", "languages", "mcp", "modelAccess", "overlay", "providers", "sessionSources", "sessions", "shizuku", "skills", "ssh", "styleTokens", "themes", "tools", "uiEntries", "workflows", "workspaceTools")
-        assertEquals(24, expected.size)
+        val expected = setOf("agents", "backup", "completions", "configPage", "dashboards", "executionBackends", "hooks", "languageServers", "languages", "mcp", "modelAccess", "modes", "overlay", "providers", "sessionSources", "sessions", "shizuku", "skills", "ssh", "styleTokens", "themes", "tools", "uiEntries", "workflows", "workspaceTools")
+        assertEquals(25, expected.size)
         assertEquals(expected, contributes.keys)
     }
 }

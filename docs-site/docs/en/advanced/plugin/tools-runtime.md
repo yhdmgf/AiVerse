@@ -108,14 +108,14 @@ Before removing a `host.*` method the host marks it deprecated: plugins still co
 | `host.fs.readBinary` | `{path}` | `{base64, size}`; up to 512 KiB per call |
 | `host.fs.writeBinary` | `{path, base64}` | Base64 write; up to 1 MiB decoded |
 
-Host file paths follow the same rules as the [page file interface](/en/advanced/plugin/ui-pages#files) and accept real paths, `~` and `data://`. Processes also get `AICODE_DATA_DIR` and `AICODE_WORKSPACE` environment variables; over SSH, `host.fs.*` operates on remote paths while the process's own file operations stay inside the phone container.
+Host file paths follow the same rules as the [page file interface](/en/advanced/plugin/ui-pages#files) and accept real paths, `~` and `data://`. Processes also get `AICODE_DATA_DIR` and `AICODE_WORKSPACE` environment variables; over SSH, `host.fs.*` operates on remote paths by default while the process's own file operations stay inside the phone container. `host.fs.*`, `host.bash`, `host.terminal.run` and `host.chat.sendFile` accept an optional `channel` (`follow` default / `local` phone local / `remote` current SSH server, which requires remote mode) to override the execution channel for that call only without changing global settings; invalid values fail with `PARAM_INVALID`, and unsupported channels fail with `CHANNEL_UNAVAILABLE`. In remote mode `local` binds no local workspace and falls back to the local container HOME as the workspace root.
 
 ### Commands and terminal
 
 | Method | Parameters | Returns / limits |
 | --- | --- | --- |
-| `host.bash` | `{command, timeout?}` | `{output, exitCode, truncated}`; default 30 seconds, range 1–300; command up to 4000 characters |
-| `host.terminal.run` | `{command, title?}` | `{tabId, state}`; command up to 4000 characters |
+| `host.bash` | `{command, timeout?, channel?}` | `{output, exitCode, truncated}`; default 30 seconds, range 1–300; command up to 4000 characters |
+| `host.terminal.run` | `{command, title?, channel?}` | `{tabId, state}`; command up to 4000 characters; the tab stays bound to the channel that created it |
 | `host.terminal.poll` | `{tabId, offset}` | `{output, offset, state, exitCode?, truncated}`; after the command finishes `state` becomes `finished` with the real `exitCode` (`cancelled` means interrupted by `terminal.stop`); only the latest 128 KiB is kept |
 | `host.terminal.stop` | `{tabId}` | Sends Ctrl-C, closes after 2 seconds without exit |
 | `host.terminal.close` | `{tabId}` | Closes the tab |
@@ -129,9 +129,13 @@ Terminal tab ownership, visibility and lifecycle match the [page terminal interf
 | Method | Parameters | Returns / limits |
 | --- | --- | --- |
 | `host.chat.listSessions` | `{includeSubagents?, limit?}` | `{sessions}`; current workspace only, `limit` defaults to 50 with a max of 200 |
-| `host.chat.createSession` | `{title?, mode?}` | `{session}`; `mode` is `build` / `plan` only |
+| `host.chat.createSession` | `{title?, mode?}` | `{session}`; `mode` supports `build` / `plan` / `auto` |
 | `host.chat.listMessages` | `{sessionId, limit?, before?, after?}` | `{sessionId, messages, hasMore}`; `before` / `after` are exclusive |
-| `host.chat.sendMessage` | `{sessionId, text}` | `{sessionId, accepted}`; starts an ordinary AI turn and needs a live chat page |
+| `host.chat.sendMessage` | `{sessionId, text, interject?}` | `{sessionId, messageId, accepted}`; `text` must be non-empty and up to 32000 characters; starts an ordinary AI turn when idle, queues while busy, and needs a live chat page; `interject: true` delivers a user interjection into a busy session instead |
+| `host.chat.listQueuedMessages` | `{sessionId}` | `{sessionId, messages: [{messageId, text, createdAt, position}]}`; inspect the pending queue |
+| `host.chat.cancelMessage` | `{sessionId, messageId?}` or `{sessionId, all: true}` | `{sessionId, cancelled}`; `cancelled` is the removed count; specifying an unmatched `messageId` returns `MESSAGE_NOT_FOUND` |
+| `host.chat.editMessage` | `{sessionId, messageId, text}` | `{sessionId, messageId, queued, ok}`; `text` must be non-empty and up to 32000 characters; edits a queued message (`queued: true`) or a persisted user message (`queued: false`, `MESSAGE_NOT_EDITABLE` when not editable, `MESSAGE_NOT_FOUND` when missing) |
+| `host.chat.sendFile` | `{sessionId, path, name?, mimeType?, text?, channel?}` | `{sessionId, messageId, fileName, path, sizeBytes, accepted}`; reads the source file from the given channel and sends it as an attachment; a missing or non-file path returns `NOT_FOUND`, exceeding the send-file size limit returns `TOO_LARGE`, and an omitted `text` uses the host default file notice |
 | `host.chat.setDraft` | `{text, sessionId?, append?, at?}` | `{sessionId?, accepted}`; writes the input box, appends when `append` is true, `at: "cursor"` inserts at the current cursor/selection, needs a live chat page |
 | `host.chat.stop` | `{sessionId}` | `{sessionId, accepted}`; stops the session's AI turn |
 | `host.chat.openSession` | `{sessionId}` | `{sessionId, accepted}`; switches the chat page session |
@@ -139,14 +143,14 @@ Terminal tab ownership, visibility and lifecycle match the [page terminal interf
 | `host.chat.renameSession` | `{sessionId, title}` | `{ok, session}`; renames, title up to 100 characters |
 | `host.chat.pinSession` | `{sessionId, pinned}` | `{ok, session}`; pins or unpins |
 | `host.chat.deleteSession` | `{sessionId}` | `{sessionId, accepted}`; queues the delete; needs a live chat page |
-| `host.chat.getRunState` | `{sessionId}` | `{sessionId, run}` |
+| `host.chat.getRunState` | `{sessionId}` | `{sessionId, run, queuedCount}`; `queuedCount` is the pending queue length |
 | `host.chat.waitForRun` | `{sessionId, timeoutMs?}` | `{sessionId, timedOut, run}`; default 120 seconds, range 1–600 |
 | `host.chat.listApprovals` | `{sessionId}` | `{sessionId, tool, question, plan}`; absent items are `null` |
 | `host.chat.resolveToolApproval` | `{sessionId, requestId, choice}` | `{ok}`; `choice` accepts `once` / `allow` / `always` / `reject` / `deny` |
 | `host.chat.resolveQuestion` | `{sessionId, requestId, answers}` | Answers `AskUserQuestion` |
 | `host.chat.resolvePlanApproval` | `{sessionId, requestId, choice}` | `approve` / `refine` |
 
-Session scope, message shapes, run state and approval behavior are in the [page session interface](/en/advanced/plugin/ui-pages#sessions-and-messages). Processes can wait with `host.chat.waitForRun` or the `agent.run.finished` hook; `sendMessage` only queues and never waits for the AI. `sendMessage` / `setDraft` / `stop` / `openSession` / `deleteSession` need a live chat page, otherwise `CHAT_UI_UNAVAILABLE`.
+Session scope, message shapes, run state and approval behavior are in the [page session interface](/en/advanced/plugin/ui-pages#sessions-and-messages). Processes can wait with `host.chat.waitForRun` or the `agent.run.finished` hook; `sendMessage` only means the request was accepted and never waits for the AI. `sendMessage` / `sendFile` / `setDraft` / `stop` / `openSession` / `deleteSession` need a live chat page, otherwise `CHAT_UI_UNAVAILABLE`.
 
 ### System, secrets and network
 
@@ -369,14 +373,16 @@ Or:
 }
 ```
 
-Tapping **Prepare dependencies** on the plugin detail uses the dependency cache:
+Tapping **Prepare dependencies** on the plugin detail prepares third-party libraries:
 
-- **Fingerprint cache**: the host hashes `runtime.type`, tool, the dependency manifest file and sibling `package-lock.json` / `npm-shrinkwrap.json` / `requirements.lock` contents into a fingerprint. Cache lives at `aiverseDir/dependencies/<pluginId>/<fingerprint>` with a `.complete` marker.
-- **Hit and reuse**: on a cache hit, the host links the cached `node_modules` / `.venv` directly into the plugin install directory and skips installation; replacing code never deletes reusable dependencies. On a miss it installs in `dependencies/.staging/`, then commits the cache and cleans old/orphan entries.
-- **npm**: the host writes a staging `package.json` containing only production `dependencies` and runs `npm install --no-save --package-lock=false --no-audit --no-fund`. Build-time SDKs, TypeScript, bundlers and `devDependencies` therefore never enter runtime; runtime libraries must be listed in `dependencies` and marked external at build time.
-- **pip**: runs `python3 -m venv .venv && .venv/bin/pip install --disable-pip-version-check -r <file>`. The Python runtime prefers the cached virtualenv interpreter.
-- `node_modules` / `.venv` in the plugin install directory may be symlinks into the cache; **never include them in the release zip** (sideload packaging also skips them).
-- Preparation runs in the plugin's own terminal tab (hidden by default), keeps running after leaving the plugin page, and persists its result across refreshes and restarts; a stale task cannot overwrite a newer install's state. When the container lacks node/npm or python3 the host only points to "Environment install" in the terminal and never installs system packages automatically.
+- **Package manager selection**: Node.js dependencies use npm by default; you can switch to pnpm in the plugin settings (top-right settings) under "Plugin package manager". Existing users without the setting also use npm. Switching only affects later dependency preparation and dev builds; existing installed plugins are not reinstalled automatically.
+- **Commands and staging**: The host writes a staging `package.json` containing only production `dependencies` in `dependencies/.staging/` and runs fixed (never plugin-supplied) commands.
+- **npm (default)**: Runs `npm install --no-save --package-lock=false --no-audit --no-fund`; keeps the host fingerprint cache at `aiverseDir/dependencies/<pluginId>/<fingerprint>` with a `.complete` marker, and links cached `node_modules` into the plugin install directory on a hit. npm and pnpm fingerprints are isolated. Build-time SDKs, TypeScript, bundlers and `devDependencies` never enter runtime; runtime libraries must be listed in `dependencies` and marked external at build time.
+- **pnpm (optional)**: When a sibling `package-lock.json` exists without `pnpm-lock.yaml`, runs `pnpm import` first, then `pnpm install --prod --no-frozen-lockfile`. On success, moves the staged `node_modules` directly into the plugin install directory and records the dependency fingerprint there; nothing is written to the host dependency cache. Package files are hard-linked through the container global pnpm store, sharing the same file bodies with dev directories and other pnpm projects. Changes to the manifest or `pnpm-lock.yaml` reinstall by fingerprint; replacing the plugin version replaces the install directory, and tapping **Prepare dependencies** again reinstalls quickly from the warm store.
+- **pip**: Runs `python3 -m venv .venv && .venv/bin/pip install --disable-pip-version-check -r <file>`, keeps the host fingerprint cache and links `.venv` into the plugin install directory; the Python runtime prefers the cached virtualenv interpreter.
+- **Never include** `node_modules` / `.venv` in the release zip (sideload packaging also skips them); in pnpm mode `node_modules` is a real directory.
+- Preparation runs in the plugin's own terminal tab (hidden by default), keeps running after leaving the plugin page, and persists its result across refreshes and restarts; a stale task cannot overwrite a newer install's state. Environment setup installs pnpm automatically with Node.js; when a usable pnpm is missing during preparation or dev builds, the host tries installing it with the existing npm (pinned to pnpm 10 and verified with `pnpm --version`; pnpm 12+ native binaries may fail to execute in Android PRoot containers), then prepares pnpm 10 via corepack, and if that still fails suggests manual installation or switching back to npm.
+
 ## Resident and auto start
 
 Long-running services (a local provider or file watcher, for example) should set `resident: true` and declare an `app.started` hook:

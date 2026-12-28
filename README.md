@@ -203,6 +203,7 @@ Beta 包含尚未正式发布的功能，可能存在不稳定之处，不建议
 - **Bug 反馈**：到 [Issues](https://github.com/yhdmgf/AiVerse/issues) 提交，附上复现步骤、设备型号与系统版本，便于定位
 - **功能建议**：想加新功能或改进，欢迎先在 [Issues](https://github.com/yhdmgf/AiVerse/issues) 讨论
 - **贡献代码**：欢迎提交 [Pull Request](https://github.com/yhdmgf/AiVerse/pulls)，动手前先看[开发指南](docs/development-guide.md)
+- **贡献指南与社区规范**：提交前请阅读 [贡献指南](CONTRIBUTING.md) 与 [行为准则](CODE_OF_CONDUCT.md)；安全问题请按 [安全政策](SECURITY.md) 私密报告
 
 ## 致谢
 

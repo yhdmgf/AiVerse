@@ -38,7 +38,7 @@ class MarkdownPreviewViewModel @Inject constructor(
         /** [WebViewAssetLoader] 的默认虚拟 host。 */
         const val ASSET_HOST = "appassets.androidplatform.net"
 
-        private const val ASSET_BASE = "https://$ASSET_HOST/assets/markdown/"
+        private const val ASSET_BASE = "https://$ASSET_HOST/assets/plugin-ui/markdown/"
         private const val LOCAL_PREFIX = "/local/"
         private const val TAG = "MarkdownPreview"
 

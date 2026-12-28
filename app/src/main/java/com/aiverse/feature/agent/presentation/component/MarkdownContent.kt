@@ -22,7 +22,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
+
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -303,7 +303,6 @@ internal fun MarkdownContent(
                         ) {
                             itemsIndexed(
                                 items = state.node.children,
-                                key = { _, node -> node.startOffset },
                                 contentType = { _, node -> node.type }
                             ) { index, node ->
                                 val lastIndex = state.node.children.lastIndex
@@ -315,10 +314,7 @@ internal fun MarkdownContent(
                                         LocalIsFirstBlock provides (index == 0),
                                         LocalIsLastBlock provides (index == lastIndex)
                                     ) {
-                                        // 列表位置按偏移保留，节点内部状态与当前 AST 绑定。
-                                        key(node) {
-                                            MarkdownElement(node, components, state.content, includeSpacer = false)
-                                        }
+                                        MarkdownElement(node, components, state.content, includeSpacer = false)
                                     }
                                 }
                             }

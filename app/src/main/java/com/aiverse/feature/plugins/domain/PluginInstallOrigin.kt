@@ -15,6 +15,8 @@ data class PluginInstallOrigin(
     companion object {
         const val KIND_LOCAL = "local"
         const val KIND_INDEX = "index"
+        const val KIND_REPOSITORY = "repository"
+        const val KIND_LINK = "link"
 
         /**
          * 记忆「假插件」来源标记：不落盘、不参与安装/卸载，仅供已安装列表展示与启停

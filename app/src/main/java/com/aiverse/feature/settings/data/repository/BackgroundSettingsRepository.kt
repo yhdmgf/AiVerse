@@ -81,6 +81,8 @@ class BackgroundSettingsRepository @Inject constructor(
         private val SETTINGS_IMAGE_PATH_KEY = stringPreferencesKey("settings_background_image_path")
         /** 设置页是否也铺背景图。老用户无此键 => false，保持「只设置、不生效」的旧观感。 */
         private val SETTINGS_BACKGROUND_ENABLED_KEY = booleanPreferencesKey("settings_background_enabled")
+        /** 全局显示：开启后侧边栏会话与设置页卡片也显示背景图（默认开启，对齐上游 AiCode）。 */
+        private val GLOBAL_DISPLAY_ENABLED_KEY = booleanPreferencesKey("background_global_display_enabled")
         private val MASK_KEY = floatPreferencesKey("background_mask")
         /** 旧版「透明度」key：仅用于把已有用户迁移到新蒙版语义的初值，不再写入。 */
         private val LEGACY_ALPHA_KEY = floatPreferencesKey("background_alpha")
@@ -112,6 +114,11 @@ class BackgroundSettingsRepository @Inject constructor(
     /** 设置页实际要画的图：没有专用图就回落到聊天页那张。 */
     val effectiveSettingsImagePathFlow: Flow<String?> = context.backgroundDataStore.data.map {
         it[SETTINGS_IMAGE_PATH_KEY] ?: it[IMAGE_PATH_KEY]
+    }
+
+    /** 全局显示开关：默认开启，侧边栏会话与设置页卡片也显示背景图。 */
+    val globalDisplayEnabledFlow: Flow<Boolean> = context.backgroundDataStore.data.map {
+        it[GLOBAL_DISPLAY_ENABLED_KEY] ?: true
     }
 
     /** 蒙版强度（底色 overlay 不透明度，0~MAX_MASK）。 */
@@ -158,6 +165,11 @@ class BackgroundSettingsRepository @Inject constructor(
     /** 设置页是否也铺背景图；默认关，老用户升级后观感不变。 */
     suspend fun setSettingsBackgroundEnabled(enabled: Boolean) {
         context.backgroundDataStore.edit { it[SETTINGS_BACKGROUND_ENABLED_KEY] = enabled }
+    }
+
+    /** 全局显示开关；开启后侧边栏会话与设置页卡片也显示背景图。 */
+    suspend fun setGlobalDisplayEnabled(enabled: Boolean) {
+        context.backgroundDataStore.edit { it[GLOBAL_DISPLAY_ENABLED_KEY] = enabled }
     }
 
     /** 把 uri 规整成 JPEG 落到 [dirName] 目录并写入 [key]，成功后返回新路径；任一步失败返回 null。 */

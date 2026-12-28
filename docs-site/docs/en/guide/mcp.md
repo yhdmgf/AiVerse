@@ -17,6 +17,12 @@ MCP configuration has two levels, global and project:
 
 What actually takes effect is the merge of the two, with **project-level taking priority** — for servers with the same name, the project configuration overrides the global one.
 
+## MCP Servers Provided by Plugins
+
+Once a plugin that declares MCP configuration is enabled, its servers automatically join the active connection list with no manual setup, following the plugin's on/off state: connected when enabled, disconnected and removed when disabled or uninstalled, and reconnected with the new configuration on plugin updates. Plugin servers are renamed to `plugin__<pluginId>__<localId>__<originalServerName>` (characters other than letters, digits, underscore, and hyphen become underscores), giving them a separate `plugin__` namespace so they never overwrite global or project entries you added by hand; only if a user configuration happens to use the exact rewritten name does the user configuration win and the plugin entry get skipped.
+
+These servers **do not** appear in the server list on this page and cannot be edited or deleted here; view them under "capabilities" in "Settings → Plugins → plugin details". Plugin-provided MCP servers are also subject to global settings such as "MCP request timeout" and "MCP lazy tool loading".
+
 ## Server List
 
 Each row shows the server name, source (global / project), type (built-in / HTTP), and connection status. When connected it also shows the number of tools; when a local stdio server is not connected it shows the startup command; when a server requires OAuth authorization and you are not signed in yet, it shows "Sign-in required".
@@ -73,6 +79,30 @@ Some remote services require OAuth authorization (returning 401 on connect and s
 -   **Environment variables**: key-value pairs passed to the process, such as API\_KEY.
 
 stdio servers need to run inside a container: in local mode they run on the current container, and in remote SSH mode they run on the "default container". After switching containers, all stdio servers disconnect automatically and reconnect with the new container; HTTP servers are unaffected.
+
+### Paste JSON to Batch Import
+
+After tapping + at the top right, first choose the **scope** (Global / Current project). The sheet then offers two ways to add servers: fill in the fields manually, or **Paste mcpServers JSON to batch import**. The latter accepts a standard config:
+
+```json
+{
+  "mcpServers": {
+    "fetch": {
+      "command": "npx",
+      "args": ["-y", "@modelcontextprotocol/server-fetch"],
+      "env": { "API_KEY": "your-key" }
+    },
+    "remote": {
+      "url": "https://example.com/mcp",
+      "headers": { "Authorization": "Bearer xxx" }
+    }
+  }
+}
+```
+
+-   The top level must contain an `mcpServers` object; each entry is recognized as local stdio by `command` or remote HTTP by `url`, and supports `args`, `env`, `headers`, `type`, `enabled`, `disabledTools`, `auth`, and related fields.
+-   Entries are imported into the selected scope; **an entry with the same name overwrites** the old one in that scope, while other existing servers are kept.
+-   Entries without `command` or `url` are skipped. If no valid entry remains, an error is shown and existing config is untouched. A successful import reconnects automatically so the new config takes effect.
 
 ## Request Timeout
 

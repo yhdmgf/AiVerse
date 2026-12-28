@@ -20,11 +20,12 @@ Plugins come from third-party developers; make sure you trust the source before 
 | Skills and sub-agents | Added automatically to the AI's skill / sub-agent lists |
 | UI entries | End of Settings groups, bottom of the sidebar, chat top-bar menu, empty-state suggestions, session long-press menu, file-tree long-press menu, editor selection menu |
 | Project tool pages | Project tools drawer on the right |
-| MCP servers | "Settings → MCP servers", following the plugin's on/off state |
+| MCP servers | Merged into MCP connections as the plugin is enabled/disabled, under the `plugin__<pluginId>__<localId>__<name>` namespace; listed in the plugin detail "capabilities", but not shown or editable in the "Settings → MCP servers" list |
 | AI providers | Entries tagged "plugin" under "Settings → AI providers" |
+| Chat modes | Below the built-in modes in the mode menu (after the divider); pair it with the "Mode Manager" plugin to create modes visually on its config page |
 | External session sources | A new source group in the sidebar |
 | Overlay, backup, Shizuku, SSH | Require a separate grant in the plugin detail |
-| Appearance | Style tokens change the radius, opacity and colors of the chat input, bubbles, top bar and sidebar; theme pack plugins can also provide App colors, icons, terminal/editor colors and a chat background |
+| Appearance | Style tokens change the radius, opacity and colors of the chat input, bubbles, top bar and sidebar; theme pack plugins can also provide App colors, icons, terminal/editor colors and a background image |
 
 ::: info Note
 A plugin that only registers tools adds no button anywhere — that is expected; its capability lives directly in the AI's tool list.
@@ -37,12 +38,22 @@ Open "**Settings → Plugins**":
 | Location | Contents |
 | --- | --- |
 | Top tabs | "Installed" and "Plugin store"; "Developing" appears once developer sideloading is on |
-| "＋" (top right) | Import from a zip |
-| Gear (top right) | "Plugin settings": third-party sources, mirror URL, developer sideloading switch |
+| "＋" (top right) | Add plugin: import from local, or from a repository / link |
+| Gear (top right) | "Plugin settings": third-party sources, mirror URL, silent update check for installed plugins at startup, plugin dependency package manager (npm by default, pnpm optional), developer sideloading switch |
 | Search field | Shown once there are 3 or more installed plugins; filters by name; the store page has its own search |
 | Long-press in the installed list | Enters multi-select: batch uninstall, batch share, batch export |
 
-## Three ways to install
+## Built-in capabilities (Memory / Read Aloud / Scheduled Tasks)
+
+At the very top of the "Installed" list three built-in capability rows are always shown: "**Memory**", "**Read Aloud**", and "**Scheduled Tasks**". They are not zip plugins, only master switches for built-in features:
+
+- Each row has only an on/off switch and a one-line description: no version, author, or detail arrow, no swipe-to-uninstall, and tapping does not open details. When turned off the row stays and can be turned on again at any time.
+- **Memory off**: the Memory entry in Settings is hidden, the AI no longer reads or writes memory, and stored memories are kept.
+- **Read Aloud off**: the Read Aloud entry in Settings and the read-aloud button on messages are hidden.
+- **Scheduled Tasks off**: the Scheduled Tasks entry in Settings is hidden, stored tasks stop firing but are kept, and the `/schedule` command no longer appears.
+- These switches only control built-in capabilities; they do not create plugin directories and are not removed by plugin updates or uninstalls.
+
+## Four ways to install
 
 ### Option 1: from a zip
 
@@ -64,6 +75,8 @@ The zip root must be the plugin contents (with `plugin.json`), not an outer fold
 | Source changed | A replacement install revokes the plugin's existing Shizuku and overlay grants and closes open overlays; grant them again |
 | Confirm plugin source | Only for store plugins from a **non-official index**: you must type the plugin's repository URL by hand, every time you install or update; a mismatch cannot continue |
 
+Store plugins from a **non-official index** also go through two confirmation steps before the install preview: first an information page, then a risk notice explaining that third-party code may access files, the network, and session data. On the risk page you must stay for at least **2 seconds** and tick "I have read and understood the risks" before continuing; only then do you type the repository URL. Official plugins skip both steps.
+
 ::: warning Package naming (required for the store)
 Zip files submitted to the store must be named:
 
@@ -77,7 +90,16 @@ author.plugin-name_version.zip
 - Local zip imports are not bound by the file name; store submissions are.
 :::
 
-### Option 2: from the plugin store
+### Option 2: from a repository or link
+
+Tap "**＋**" (top right) and choose "**Import from repository or link**":
+
+- **GitHub repository**: enter `owner/repo` or `https://github.com/owner/repo` (repository Releases / tree page URLs also work). The host reads `{id}_{version}.zip` assets from non-draft Releases and keeps only the highest version per plugin ID, preferring stable releases over prereleases. If the repository publishes several plugins, you choose one; a single match goes straight to the install preview.
+- **Direct plugin link**: paste any `http(s)` plugin package download URL or a GitHub Release asset link (`https://github.com/owner/repo/releases/download/...`); the host downloads the zip and runs the same install preview.
+- Non-official repositories show a third-party code warning below the input. Only import repositories or links you trust.
+- If the repository's Releases contain no package named `{id}_{version}.zip`, the host reports that no installable plugin was found.
+
+### Option 3: from the plugin store
 
 1. Switch to the "**Plugin store**" tab.
 2. Browse by group (built-in / custom) or search; entries carry "Official", "Unofficial", "Installed", "Update available" or "Incompatible" badges.
@@ -88,7 +110,7 @@ author.plugin-name_version.zip
 - Each entry shows the plugin's own icon on the left: an image URL from the index if present, otherwise the icon matching its built-in icon name, and a generic package icon when neither exists; if the image cannot be fetched, it falls back to the built-in icon.
 - "Incompatible" means the entry's minimum app version is higher than the current one; it cannot be installed.
 - The store index refreshes when you open the store, pull to refresh, or on the startup check; offline it shows the last cache, so freshly published plugins may take a moment.
-- Packages are hosted on GitHub and downloaded through a mirror; the index itself is fetched directly.
+- The plugin index, repository API / RAW queries, and plugin packages are all hosted on GitHub: direct by default, or through the mirror URL in Plugin settings when set. On any failure it falls back to direct; a 2xx mirror response whose content fails to parse also counts as a miss and falls back.
 - When an installed version is outdated, store entries and the detail page show a `v old → v new` version transition; a failed download keeps the current version.
 
 #### Store trending
@@ -96,6 +118,8 @@ author.plugin-name_version.zip
 The "**Trending**" chip sits next to "All / Official / Update available" in the filter row and gives new or overlooked plugins a slot:
 
 The filter row is single-select: tapping a chip stays on that chip, and tapping it again keeps it selected instead of jumping back to "All". Use the "All" chip on the left to clear the filter.
+
+After "All / Official / Update available / Trending", the filter row also appends the category tags actually present in the current index (Provider, Tool, Skill, Agent, MCP, UI, Integration, Other). These tags are mutually exclusive with the quick filters above and are single-select too; tap "All" to clear all filters.
 
 - **How it ranks**: heat comes from each plugin's recent download growth — daily downloads are smoothed with a logarithm, then blended as 0.7 × the last-7-day mean plus 0.3 × the last-28-day mean. Plugins with no download growth in the past 30 days are left out.
 - **Slots**: the top 10 places hold 6 **trend slots** (pure heat) and 4 **recommendation slots**, pinned at positions 3, 5, 7 and 9; everything after #10 follows by heat. When fewer than 10 entries qualify, no recommendation slots are used.
@@ -108,25 +132,33 @@ The filter row is single-select: tapping a chip stays on that chip, and tapping 
 
 The header shows the plugin name, author and a "Developer" tag on the left, and the version plus a "Version" tag on the right. Below sits a row of metrics — stars, installs, minimum host version — then the "About / Changelog" tabs. Stars, installs and the changelog come from the code repository; when they cannot be fetched the value reads "—", and switching to "Changelog" or tapping "Retry" requests them again.
 
+-   **About**: the full description, plus the index-provided category, license, homepage (openable), index source, and source repository (openable); missing fields are hidden.
+-   **Changelog**: a Release list with release notes, including versions marked "Pre-release"; when the network is unavailable the cached content is shown with a notice, and a failed fetch offers "Retry".
+
 **Plugin settings (gear, top right)**
 
 | Item | Notes |
 | --- | --- |
 | Third-party plugin sources | Open it to add or remove third-party index URLs (multiple allowed); removal asks for confirmation; the official index is always kept first and cannot be removed |
-| Mirror URL | Speeds up GitHub package downloads; empty means direct; must start with `http://` or `https://` or it is ignored |
-| Developer sideloading | See option 3 |
+| Mirror URL | Speeds up GitHub plugin index, repository queries, and package downloads; empty means direct; when set, tries the mirror first and falls back to direct on failure; must start with `http://` or `https://` or it is ignored |
+| Plugin update reminders | On by default: silently checks installed plugins for newer versions at startup and shows pending updates; turning it off clears the pending list immediately and stops checking |
+| Plugin dependency package manager | `npm` by default, switchable to `pnpm`; takes effect the next time dependencies are prepared; pnpm dependencies are hard-linked from the container's global store |
+| Developer sideloading | See option 4 |
 
-### Option 3: the developing directory (edit and retry)
+The bottom of the plugin settings page also offers two doc links: "About plugins" (opens this user guide) and "Develop plugins" (opens the plugin developer guide).
+
+### Option 4: the developing directory (edit and retry)
 
 For writing plugins or editing their source directly:
 
-1. Gear (top right) → enable "**Developer sideloading**". The settings sheet shows the "dev directory", which is `~/.aiverse/plugin-dev/` inside the container (always on the device at `filesDir/aiverse/plugin-dev/`; even in remote SSH mode the dev directory is not on the remote server). In the local container you can let the AI create projects directly under this directory; the host only protects the directory root itself from being deleted or overwritten, subdirectories are fully writable.
+1. Gear (top right) → open the "Plugin settings" page and enable "**Developer sideloading**". The plugin settings page shows the "dev directory", which is `~/.aiverse/plugin-dev/` inside the container (always on the device at `filesDir/aiverse/plugin-dev/`; even in remote SSH mode the dev directory is not on the remote server). In the local container you can let the AI create projects directly under this directory; the host only protects the directory root itself from being deleted or overwritten, subdirectories are fully writable.
 2. Put plugin projects there; each sub-directory must contain `plugin.json`; they appear in the "**Developing**" tab.
-3. A project card shows "Not installed", "Installed vX.Y.Z" or "Invalid manifest"; tap "Install" to package and install, or "Reload" once installed. While sideloading is on, **saving project files reloads automatically**.
-4. A project can be deleted from its card: this removes the project's dev directory and source; the installed plugin is unaffected; this cannot be undone.
+3. A project card shows "Not installed", "Installed vX.Y.Z" or "Invalid manifest". Turning on the switch in the list registers an unregistered project, installs dependencies, runs the build if needed and then enables it; turning it off only disables the development version and keeps the source in the dev directory without deleting data.
+4. Enabled development versions are injected into the "Installed" list with a `dev` badge next to the name and temporarily take over the same-ID release version, so runtime uses the development code. Turning the development switch off withdraws it from "Installed", the same-ID release version reappears, and the development data is kept. On the project detail page the button is "Install" before registration; afterwards both "Reload" and "Uninstall" are available — Reload re-reads and enables the development version, while Uninstall removes the development registration and deletes its data without touching the source in the dev directory. While sideloading is on, **saving project files reloads automatically**.
+5. A project can be deleted from its card: this removes the project's dev directory and source; the installed plugin is unaffected; this cannot be undone. This differs from "Uninstall", which only handles the installed development registration and data and keeps the source.
 
 ::: tip Note
-Packaging from the dev directory skips `.git`, `node_modules`, `.venv` and similar; sideloaded plugins do not take part in online updates. To write a plugin, see the [Plugin Development Guide](../advanced/plugin/).
+Development plugins read the dev directory directly without packaging a zip; `.git`, `node_modules`, `.venv`, `dist` and similar directories are ignored for change detection; sideloaded plugins do not take part in online updates. To write a plugin, see the [Plugin Development Guide](../advanced/plugin/).
 :::
 
 ## Enable and disable

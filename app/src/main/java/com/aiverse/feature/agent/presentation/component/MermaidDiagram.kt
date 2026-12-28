@@ -24,7 +24,7 @@ import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
+import com.aiverse.core.ui.AppIcon as Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -57,7 +57,7 @@ import compose.icons.feathericons.X
 import java.io.ByteArrayInputStream
 
 internal const val MERMAID_ASSET_HOST = "appassets.androidplatform.net"
-private const val MERMAID_ASSET_BASE = "https://$MERMAID_ASSET_HOST/assets/markdown/"
+private const val MERMAID_ASSET_BASE = "https://$MERMAID_ASSET_HOST/assets/plugin-ui/markdown/"
 private const val TAG = "MermaidDiagram"
 
 /**

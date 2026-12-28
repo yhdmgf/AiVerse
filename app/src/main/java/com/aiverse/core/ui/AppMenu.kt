@@ -16,7 +16,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
+import com.aiverse.core.ui.AppIcon as Icon
 import com.aiverse.core.theme.ThemeIcon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme

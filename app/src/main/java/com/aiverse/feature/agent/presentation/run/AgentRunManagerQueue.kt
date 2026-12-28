@@ -121,7 +121,8 @@ import javax.inject.Singleton
         inputAttachments: List<AgentAttachment> = emptyList(),
         isAutoTrigger: Boolean = false,
         persistUserMessage: Boolean = true,
-        targetSessionId: String? = null
+        targetSessionId: String? = null,
+        messageId: String? = null
     ) {
         val sid = targetSessionId ?: return
         val started = executeAgentRequestStream(
@@ -134,12 +135,13 @@ import javax.inject.Singleton
             inputAttachments = inputAttachments,
             targetSessionId = sid,
             isAutoTrigger = isAutoTrigger,
-            persistUserMessage = persistUserMessage
+            persistUserMessage = persistUserMessage,
+            messageId = messageId
         )
         if (started != null) return
         run {
             val req = QueuedRequest(
-                id = UUID.randomUUID().toString(),
+                id = messageId ?: UUID.randomUUID().toString(),
                 request = request,
                 modelRequest = modelRequest,
                 currentFile = currentFile,
@@ -153,6 +155,7 @@ import javax.inject.Singleton
             val currentList = _queuedRequests.value[sid] ?: emptyList()
             _queuedRequests.update { it + (sid to (currentList + req)) }
         }
+        publishQueueChanged(sid)
         // 入队期间阻塞方可能刚好结束并已走完消费队列的步骤，这里复查一次避免请求滞留。
         processNextInQueue(sid)
     }
@@ -160,6 +163,16 @@ import javax.inject.Singleton
     internal fun AgentRunManager.removeQueuedRequest(sessionId: String, id: String) {
         val queue = _queuedRequests.value[sessionId] ?: return
         _queuedRequests.update { it + (sessionId to queue.filterNot { it.id == id }) }
+        publishQueueChanged(sessionId)
+    }
+
+    internal fun AgentRunManager.clearQueuedRequests(sessionId: String) {
+        _queuedRequests.update { it + (sessionId to emptyList()) }
+        publishQueueChanged(sessionId)
+    }
+
+    private fun AgentRunManager.publishQueueChanged(sessionId: String) {
+        scope.launch { chatObservationEvents.queueChanged(sessionId) }
     }
 
     internal fun AgentRunManager.moveQueuedRequest(sessionId: String, fromIndex: Int, toIndex: Int) {
@@ -179,6 +192,7 @@ import javax.inject.Singleton
                 else req.copy(request = text, modelRequest = syncQueuedModelRequest(req, text))
             }
             ) }
+        publishQueueChanged(sessionId)
     }
 
     internal fun AgentRunManager.syncQueuedModelRequest(req: QueuedRequest, newText: String): String {
@@ -200,7 +214,8 @@ import javax.inject.Singleton
             sourceId = sessionId,
             title = "",
             outcome = NotificationOutcome.COMPLETED,
-            message = req.request
+            message = req.request,
+            userMessageId = req.id
         )
         val job = sessionJobs[sessionId]?.takeIf {
             it.isActive && !it.isCompleted && canInterruptPureTextStreaming(sessionId)
@@ -218,6 +233,34 @@ import javax.inject.Singleton
             steeringInterruptJobs.remove(job)
             flushPendingNotifications(sessionId)
         }
+    }
+
+    /**
+     * 插件跨会话插话：目标会话空闲时按普通发送直接开一轮（保留排队语义）；
+     * 忙碌时不进请求队列，改走用户插话通知——下一批工具结果搭车送达，本轮无工具调用则结束后开新一轮。
+     */
+    internal fun AgentRunManager.interjectMessage(request: AgentChatRequest.Send) {
+        if (!isSessionBusy(request.sessionId)) {
+            enqueueAgentRequest(
+                request = request.text,
+                projectRoot = request.workspacePath,
+                inputAttachments = request.attachments,
+                targetSessionId = request.sessionId,
+                messageId = request.messageId
+            )
+            return
+        }
+        deliverSystemEvent(
+            request.sessionId,
+            PendingNotification(
+                kind = AgentNotificationKind.USER_MESSAGE,
+                sourceId = request.sessionId,
+                title = "",
+                outcome = NotificationOutcome.COMPLETED,
+                message = request.text,
+                userMessageId = request.messageId
+            )
+        )
     }
 
     internal fun AgentRunManager.canInterruptPureTextStreaming(sessionId: String): Boolean {
@@ -251,11 +294,13 @@ import javax.inject.Singleton
             inputAttachments = next.inputAttachments,
             targetSessionId = sessionId,
             isAutoTrigger = next.isAutoTrigger,
-            persistUserMessage = next.persistUserMessage
+            persistUserMessage = next.persistUserMessage,
+            messageId = next.id
         ) ?: return
         _queuedRequests.update { it + (
             sessionId to queue.filterNot { it.id == next.id }
         ) }
+        publishQueueChanged(sessionId)
     }
 
     /** 命令执行结束后的接续（斜杠命令在聊天页执行，结束后通知运行器消费队列）。 */

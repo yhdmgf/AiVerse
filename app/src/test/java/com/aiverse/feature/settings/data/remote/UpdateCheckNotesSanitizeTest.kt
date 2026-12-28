@@ -41,12 +41,18 @@ class UpdateCheckNotesSanitizeTest {
     }
 
     @Test
-    fun keepsTagForLegacyBodyWithoutHeading() {
+    fun neverGeneratesVersionTagForLegacyBodyWithoutHeading() {
         val update = VersionUpdate(
             tag = "v1.0.6",
             changelog = "- 修复问题"
         )
-        assertEquals("v1.0.6\n- 修复问题", buildInAppChangelog(listOf(update)))
+        assertEquals("- 修复问题", buildInAppChangelog(listOf(update)))
+    }
+
+    @Test
+    fun stripsPlainApkSummaryHeading() {
+        val notes = "## 1.0.7-rc4\n\n- 修复问题\n\nAPK 说明\n\n| 包名 | ABI |"
+        assertEquals("## 1.0.7-rc4\n\n- 修复问题", stripApkSummarySection(notes))
     }
 
     @Test
@@ -56,7 +62,7 @@ class UpdateCheckNotesSanitizeTest {
             VersionUpdate("v1.0.7-rc2", "- 旧修复")
         )
         assertEquals(
-            "## 1.0.7-rc3\n\n- 新修复\n\nv1.0.7-rc2\n- 旧修复",
+            "## 1.0.7-rc3\n\n- 新修复\n\n- 旧修复",
             buildInAppChangelog(updates)
         )
     }

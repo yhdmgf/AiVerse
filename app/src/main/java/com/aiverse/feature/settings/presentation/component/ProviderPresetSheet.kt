@@ -298,7 +298,7 @@ internal fun ProviderPresetSheet(
                                             verticalAlignment = Alignment.CenterVertically,
                                             horizontalArrangement = Arrangement.spacedBy(4.dp)
                                         ) {
-                                            androidx.compose.material3.Icon(
+                                            com.aiverse.core.ui.AppIcon(
                                                 FeatherIcons.ExternalLink,
                                                 contentDescription = null,
                                                 modifier = Modifier.size(12.dp),

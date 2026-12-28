@@ -252,7 +252,19 @@ class SessionUseCase @Inject constructor(
             newMode == AgentMode.PLAN -> s.modeBeforePlan
             else -> null
         }
-        chatSessionDao.upsert(s.copy(mode = newMode.name, modeBeforePlan = modeBeforePlan))
+        chatSessionDao.upsert(s.copy(mode = newMode.name, modeBeforePlan = modeBeforePlan, customModeId = null))
+    }
+
+    /** 切换为插件自定义模式：基础权限语义落到 [baseMode]，自定义键一并入库。 */
+    suspend fun updateCustomMode(sessionId: String, customModeId: String, baseMode: AgentMode) {
+        val s = chatSessionDao.getById(sessionId) ?: return
+        chatSessionDao.upsert(
+            s.copy(
+                mode = baseMode.name,
+                modeBeforePlan = null,
+                customModeId = customModeId
+            )
+        )
     }
 
     suspend fun updateProviderModel(sessionId: String, providerId: String?, model: String?) {

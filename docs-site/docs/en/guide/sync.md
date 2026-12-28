@@ -23,6 +23,10 @@ Tap + in the top-right to create a connection channel:
 
 **Sorting**: long-press the name area of a channel row and drag up or down to reorder (the order persists after restart). This order has a real effect — the "Associated connection channel" dropdown when creating a mount and the "SSH channel" dropdown when editing a container both default to the first item in the list.
 
+### SSH Guide
+
+The first time you enter this page, an "SSH guide" bottom sheet opens automatically, introducing the key entry and the add-host entry in the top-right corner. After you have seen it once it no longer opens automatically; you can reopen it any time with the "?" icon in the top bar. This prompt only appears in the top bar of the "Connection Configuration" tab.
+
 ### SSH Keys and Host Fingerprints
 
 Tap the key icon in the top bar to enter; there are two tabs at the bottom:

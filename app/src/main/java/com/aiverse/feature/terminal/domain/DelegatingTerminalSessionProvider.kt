@@ -29,8 +29,10 @@ class DelegatingTerminalSessionProvider @Inject constructor(
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
-    private fun delegate(): TerminalSessionProvider =
-        if (modeHolder.currentMode() == ExecutionMode.REMOTE_SSH) remote else local
+    private fun delegate(): TerminalSessionProvider = providerForMode(modeHolder.currentMode())
+
+    fun providerForMode(mode: ExecutionMode): TerminalSessionProvider =
+        if (mode == ExecutionMode.REMOTE_SSH) remote else local
 
     /**
      * 随执行模式切换重新订阅对应实现的事件流。不能简单 getter 转发 delegate()：订阅方

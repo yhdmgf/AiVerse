@@ -46,8 +46,6 @@ object ZhipuSearchService : SearchService<SearchServiceOptions.ZhipuOptions> {
                 val response = runCatching {
                     json.decodeFromString<ZhipuDto>(bodyRaw)
                 }.onFailure {
-                    it.printStackTrace()
-                    println(bodyRaw)
                     error("Failed to decode response: $bodyRaw")
                 }.getOrThrow()
 
@@ -62,7 +60,6 @@ object ZhipuSearchService : SearchService<SearchServiceOptions.ZhipuOptions> {
                         }
                     ))
             } else {
-                println(response.body?.string())
                 error("response failed #${response.code}")
             }
         }

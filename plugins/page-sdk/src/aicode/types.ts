@@ -48,6 +48,9 @@ export type AicodeErrorCode =
   | 'CHAT_UI_UNAVAILABLE'
   | 'CHAT_BUSY'
   | 'MODE_UNSUPPORTED'
+  | 'MESSAGE_NOT_FOUND'
+  | 'MESSAGE_NOT_EDITABLE'
+  | 'CHANNEL_UNAVAILABLE'
   | 'APPROVAL_NOT_FOUND'
   | 'NOT_REMEMBERABLE'
   // 模型
@@ -108,8 +111,10 @@ export type ApprovalChoice = 'once' | 'always' | 'reject';
 /** 计划审批选择。 */
 export type PlanApprovalChoice = 'approve' | 'refine';
 
-/** 新建会话可用的模式；`auto` 只能由使用者手动选择。 */
-export type ChatMode = 'build' | 'plan';
+/** 新建会话可用的模式。 */
+export type ChatMode = 'build' | 'plan' | 'auto';
+/** 单次插件 I/O 请求的执行通道：follow 跟随当前后端，local/remote 显式指定。 */
+export type ExecutionChannel = 'follow' | 'local' | 'remote';
 
 /** 终端标签状态。 */
 export type TerminalState = 'running' | 'finished' | 'cancelled';
@@ -172,6 +177,7 @@ export interface AicodeEventPayloads extends PluginObservationPayloads {
   'ui.lifecycle': { visible: boolean; reason: string; contextKey: string };
   'chat.run.started': { sessionId: string; startedAt: number };
   'chat.run.finished': { sessionId: string; status: string; error?: string; finishedAt: number };
+  'chat.queue.changed': { sessionId: string; sessionSource: 'local' | 'external'; pluginId?: string | null; sourceKey?: string | null };
 }
 
 /** 页面收到的宿主或插件事件。 */
@@ -191,6 +197,8 @@ export interface FsOptions {
    * 用于拦截仍在排队的旧项目操作。
    */
   contextKey?: string;
+  /** 执行通道；远程模式下可指定 `local` 使用本地 PRoot，省略时跟随当前模式。 */
+  channel?: ExecutionChannel;
 }
 
 export interface FsWatchOptions extends FsOptions {
@@ -367,6 +375,28 @@ export interface ChatMessageListResult {
 export interface ChatRunStateResult {
   sessionId: string;
   run: ChatRun;
+  queuedCount?: number;
+}
+
+export interface ChatQueuedMessage {
+  messageId: string;
+  text: string;
+  createdAt: number;
+  position: number;
+}
+
+export interface ChatQueuedMessagesResult {
+  sessionId: string;
+  messages: ChatQueuedMessage[];
+}
+
+export interface ChatFileResult {
+  sessionId: string;
+  messageId: string;
+  fileName: string;
+  path: string;
+  sizeBytes: number;
+  accepted: boolean;
 }
 
 export interface ChatWaitForRunResult {
@@ -605,7 +635,7 @@ export interface ModelReadOptions {
   /** 上次读取返回的 cursor；首次省略或传 0。 */
   cursor?: number;
   maxEvents?: number;
-  /** 没有新事件时的最长等待，默认 15000。 */
+  /** 没有新事件时的最长等待，默认 10000。 */
   waitMs?: number;
 }
 
@@ -704,7 +734,7 @@ export interface HttpRequestOptions {
   method?: 'GET' | 'HEAD' | 'POST' | 'PUT' | 'PATCH' | 'DELETE' | (string & {});
   headers?: Record<string, string>;
   body?: string;
-  /** 单位秒，默认 60。 */
+  /** 单位秒，默认 30。 */
   timeout?: number;
 }
 
@@ -797,6 +827,10 @@ export interface PluginStyleTokens {
   drawerOpacity?: number;
   bubbleUserColor?: string;
   bubbleUserTextColor?: string;
+  /** 用户消息气泡样式 id；取 `comic`、`no_bubble`、`classic_outline`、`soft_shadow`、`minimal_white`、`dark_mode`、`fresh_green`、`heartbeat`、`original` 之一。 */
+  userBubbleStyle?: string;
+  /** AI 回复气泡样式 id；取值同 `userBubbleStyle`。 */
+  assistantBubbleStyle?: string;
   topBarColor?: string;
   topBarTextColor?: string;
   drawerColor?: string;
@@ -889,7 +923,7 @@ export interface AicodeBridge {
   invoke<T = unknown>(handler: string, args?: Record<string, unknown>): Promise<T>;
 
   /** 在当前工作区执行一次性命令；`timeout` 单位秒，默认 30、上限 300。 */
-  bash(command: string, options?: { timeout?: number }): Promise<BashResult>;
+  bash(command: string, options?: { timeout?: number; channel?: ExecutionChannel }): Promise<BashResult>;
 
   /** 通过 Shizuku 在 Android 系统执行命令；需插件声明范围且使用者已单独授权。 */
   shizuku: {
@@ -903,7 +937,7 @@ export interface AicodeBridge {
   };
 
   terminal: {
-    run(command: string, options?: { title?: string }): Promise<TerminalRunResult>;
+    run(command: string, options?: { title?: string; channel?: ExecutionChannel }): Promise<TerminalRunResult>;
     poll(tabId: string, offset: number): Promise<TerminalPollResult>;
     stop(tabId: string): Promise<{ ok: boolean }>;
     close(tabId: string): Promise<{ ok: boolean }>;
@@ -919,8 +953,16 @@ export interface AicodeBridge {
       sessionId: string,
       options?: { limit?: number; before?: number; after?: number }
     ): Promise<ChatMessageListResult>;
-    /** 只表示请求已入队；需要聊天页存活。 */
-    sendMessage(sessionId: string, text: string): Promise<{ sessionId: string; accepted: boolean }>;
+    /** 只表示请求已受理；需要聊天页存活。`options.interject` 为 true 时目标会话忙碌则不进队列，改为用户插话搭车送达。 */
+    sendMessage(sessionId: string, text: string, options?: { interject?: boolean }): Promise<{ sessionId: string; accepted: boolean; messageId?: string }>;
+    listQueuedMessages(sessionId: string): Promise<ChatQueuedMessagesResult>;
+    cancelMessage(sessionId: string, options?: { messageId?: string; all?: boolean }): Promise<{ sessionId: string; cancelled: number }>;
+    editMessage(sessionId: string, messageId: string, text: string): Promise<{ sessionId: string; messageId: string; queued: boolean; ok: boolean }>;
+    sendFile(
+      sessionId: string,
+      path: string,
+      options?: { name?: string; mimeType?: string; text?: string; channel?: ExecutionChannel }
+    ): Promise<ChatFileResult>;
     setDraft(
       text: string,
       options?: { sessionId?: string; append?: boolean }
