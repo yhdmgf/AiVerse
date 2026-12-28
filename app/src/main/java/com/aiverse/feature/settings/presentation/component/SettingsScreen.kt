@@ -80,6 +80,7 @@ import com.aiverse.core.ui.ListSelectionState
 import com.aiverse.core.ui.SelectionToggleAction
 import com.aiverse.core.ui.glassTopBarContainer
 import com.aiverse.core.ui.glassTopBarActive
+import com.aiverse.core.ui.LiquidGlassWallpaper
 import com.aiverse.core.ui.LocalLiquidBackdrop
 import com.aiverse.core.ui.glassTopBarSurface
 import com.aiverse.core.ui.isLiquidBackdropSupported
@@ -914,6 +915,9 @@ fun SettingsScreen(
                 isDarkTheme = darkTheme,
                 sharedBitmap = backdropBitmap
             )
+        } else if (liquidGlass && isLiquidBackdropSupported) {
+            // 无背景图时铺一层主题色光斑，卡片的模糊/透镜折射与顶栏玻璃才有可采样的颜色起伏。
+            LiquidGlassWallpaper(modifier = Modifier.fillMaxSize())
         }
     }
     CompositionLocalProvider(
@@ -927,7 +931,7 @@ fun SettingsScreen(
                 modifier = Modifier
                     .width(SettingsMenuWidth)
                     .fillMaxHeight()
-                    .background(if (backdropActive) Color.Transparent else settingsPageBackground())
+                    .background(if (backdropActive || liquidGlass) Color.Transparent else settingsPageBackground())
             ) {
                 Box(
                     modifier = if (liquidGlass) Modifier.liquidGlassTopBar() else Modifier
@@ -1150,7 +1154,8 @@ fun SettingsScreen(
                 }
             }
             Scaffold(
-        containerColor = if (backdropActive) Color.Transparent else settingsPageBackground(),
+        // 液态玻璃档页面底色已画进 LayerBackdrop，Scaffold 保持透明才能露出下面的光斑并让卡片采样到。
+        containerColor = if (backdropActive || liquidGlass) Color.Transparent else settingsPageBackground(),
         topBar = {
             if (!pluginDetailOpen) Box(
                 modifier = if (liquidGlass) Modifier.liquidGlassTopBar() else Modifier

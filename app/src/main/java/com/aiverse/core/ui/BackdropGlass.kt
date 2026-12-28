@@ -1,11 +1,14 @@
 package com.aiverse.core.ui
 
 import android.os.Build
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
@@ -66,9 +69,9 @@ fun Modifier.liquidGlassCard(shape: Shape): Modifier {
     if (backdrop == null || !isLiquidBackdropSupported) return this.liquidGlassSurface(shape)
     val light = MaterialTheme.colorScheme.background.luminance() > 0.5f
     val surface = if (light) {
-        Color.White.copy(alpha = 0.30f)
+        Color.White.copy(alpha = 0.24f)
     } else {
-        Color(0xFF0C131F).copy(alpha = 0.36f)
+        Color(0xFF0C131F).copy(alpha = 0.30f)
     }
     val cornerBased = shape is CornerBasedShape
     return this.drawBackdrop(
@@ -105,9 +108,9 @@ fun Modifier.liquidGlassTopBar(
     if (backdrop == null || !isLiquidBackdropSupported) return this.glassTopBarSurface(strong = true)
     val light = MaterialTheme.colorScheme.background.luminance() > 0.5f
     val surface = if (light) {
-        Color.White.copy(alpha = 0.52f)
+        Color.White.copy(alpha = 0.44f)
     } else {
-        Color(0xFF0A1220).copy(alpha = 0.56f)
+        Color(0xFF0A1220).copy(alpha = 0.48f)
     }
     return this.drawBackdrop(
         backdrop = backdrop,
@@ -120,4 +123,43 @@ fun Modifier.liquidGlassTopBar(
         shadow = null,
         onDrawSurface = { drawRect(surface) }
     )
+}
+
+/**
+ * 液态玻璃档的默认页底：纯色页面底色上叠几团主题色柔和光斑。
+ * 设置页这类没有背景图、也没有滚动内容垫底的静态页面，卡片与顶栏背后必须有颜色起伏，
+ * 模糊 / 透镜折射才看得出来（纯色底怎么折射都是纯色）。
+ */
+@Composable
+fun LiquidGlassWallpaper(modifier: Modifier = Modifier) {
+    val scheme = MaterialTheme.colorScheme
+    val dark = scheme.background.luminance() <= 0.5f
+    val base = scheme.background
+    val primary = scheme.primary
+    val secondary = scheme.secondary
+    val tertiary = scheme.tertiary
+    Canvas(modifier = modifier) {
+        drawRect(base)
+        fun orb(color: Color, cx: Float, cy: Float, radiusFraction: Float, alpha: Float) {
+            val center = Offset(size.width * cx, size.height * cy)
+            val radius = maxOf(size.width, size.height) * radiusFraction
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colorStops = arrayOf(
+                        0f to color.copy(alpha = alpha),
+                        0.55f to color.copy(alpha = alpha * 0.45f),
+                        1f to color.copy(alpha = 0f)
+                    ),
+                    center = center,
+                    radius = radius
+                ),
+                radius = radius,
+                center = center
+            )
+        }
+        orb(primary, 0.88f, 0.04f, 0.60f, if (dark) 0.55f else 0.42f)
+        orb(secondary, 0.04f, 0.32f, 0.55f, if (dark) 0.42f else 0.36f)
+        orb(Color(0xFF7C5CFF), 0.90f, 0.62f, 0.55f, if (dark) 0.42f else 0.28f)
+        orb(tertiary, 0.14f, 0.92f, 0.50f, if (dark) 0.32f else 0.26f)
+    }
 }
