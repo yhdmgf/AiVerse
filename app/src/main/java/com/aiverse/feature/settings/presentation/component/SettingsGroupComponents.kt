@@ -36,6 +36,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.unit.Dp
+import com.aiverse.core.ui.liquidGlassCard
 import com.aiverse.core.ui.ChevronRotationStyle
 import com.aiverse.core.ui.ExpandableChevronIcon
 import com.aiverse.core.ui.pressScale
@@ -50,6 +51,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aiverse.R
+import com.aiverse.core.theme.LocalLiquidGlassStyle
 import com.aiverse.core.theme.Radius
 import com.aiverse.core.theme.Spacing
 import com.aiverse.core.theme.semanticColors
@@ -177,12 +179,16 @@ internal fun SettingsGroup(
     val t = LocalUIDensityTokens.current
     val semantic = MaterialTheme.semanticColors
     val dark = isSystemInDarkTheme()
+    // 液态玻璃档：卡面交给 Backdrop（采样身后背景做真实模糊/透镜折射 + 高光），Surface 只负责圆角裁剪与排布。
+    val liquid = LocalLiquidGlassStyle.current
     Surface(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth().then(
+            if (liquid) Modifier.liquidGlassCard(t.cardShape).clip(t.cardShape) else Modifier
+        ),
         shape = t.cardShape,
-        color = settingsCardColor(),
-        border = BorderStroke(1.dp, glassBorderOr(semantic.surfaceGlassBorder)),
-        shadowElevation = elevation ?: if (LocalSurfaceGlassStyle.current && !dark) {
+        color = if (liquid) Color.Transparent else settingsCardColor(),
+        border = if (liquid) null else BorderStroke(1.dp, glassBorderOr(semantic.surfaceGlassBorder)),
+        shadowElevation = if (liquid) 0.dp else elevation ?: if (LocalSurfaceGlassStyle.current && !dark) {
             0.dp
         } else {
             t.elevationSm
@@ -219,17 +225,24 @@ internal fun LazyGroupItem(
         MaterialTheme.semanticColors.subtleBorder
     }
     val borderWidth = t.scale(1)
+    // 液态玻璃档：整行换成 Backdrop 液态玻璃卡面；自定义 containerColor 的行仍按原色铺底。
+    val liquid = LocalLiquidGlassStyle.current && containerColor == null
     Column(
         modifier = modifier
             .fillMaxWidth()
             // 抬起时的阴影（拖拽排序）画在最外层，再依次描边、裁圆角、铺底色。
             // clip=false：shadow 默认会在 elevation>0 时裁掉后续内容，描边有一半在边界外侧会被切掉。
             .then(if (elevation > 0.dp) Modifier.shadow(elevation, shape, clip = false) else Modifier)
-            // 描边先画整圈，再 clip 出圆角背景；行圆角闭合，不再是首尾拼边框。
-            .border(borderWidth, borderColor, shape)
-            .clip(shape)
-            .background(
-                containerColor ?: settingsCardColor()
+            .then(
+                if (liquid) {
+                    Modifier.liquidGlassCard(shape).clip(shape)
+                } else {
+                    // 描边先画整圈，再 clip 出圆角背景；行圆角闭合，不再是首尾拼边框。
+                    Modifier
+                        .border(borderWidth, borderColor, shape)
+                        .clip(shape)
+                        .background(containerColor ?: settingsCardColor())
+                }
             )
     ) {
         content()

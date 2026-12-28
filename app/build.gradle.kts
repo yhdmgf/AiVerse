@@ -472,6 +472,8 @@ dependencies {
     // 图片异步加载（GitHub 作者头像、正文内嵌远程图片）。Coil 2.x 只加依赖不注册 Decoder 不会
     // 自动启用对应能力，GIF / 动图 / SVG 解码器由 core/ui/CoilImageSupport 统一注册。
     implementation("io.coil-kt:coil-compose:2.7.0")
+    // 液态玻璃主题：Kyant Backdrop（GraphicsLayer 采集 + AGSL 着色器实现真实背景模糊与透镜折射）。
+    implementation("io.github.kyant0:backdrop:1.0.2")
     // GIF（含动图）解码，API 26/27 上作为 ImageDecoderDecoder 的兜底。
     implementation("io.coil-kt:coil-gif:2.7.0")
     // SVG 解码（AndroidSVG），让查看器与正文能直接渲染 .svg。

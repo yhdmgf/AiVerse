@@ -26,12 +26,18 @@ import com.aiverse.core.theme.semanticColors
  * 玻璃的观感主要来自「模糊层透出来 + 边缘发丝线」，不是靠底色本身。
  */
 @Composable
-fun Modifier.glassTopBarSurface(): Modifier {
+fun Modifier.glassTopBarSurface(strong: Boolean = false): Modifier {
     if (!LocalSurfaceGlassStyle.current) return this
     val lightBackground = MaterialTheme.colorScheme.background.luminance() > 0.5f
     // 卡片用的 surfaceGlass 不透明度接近 0.85，直接铺在顶栏上会把模糊完全盖住。
+    // strong 用于无模糊层可托底的场景（低版本/直接压在滚动内容上），用更实的色罩保证文字可读。
     val surface = MaterialTheme.semanticColors.surfaceGlass.copy(
-        alpha = if (lightBackground) 0.30f else 0.44f
+        alpha = when {
+            strong && lightBackground -> 0.74f
+            strong -> 0.66f
+            lightBackground -> 0.30f
+            else -> 0.44f
+        }
     )
     val hairline = MaterialTheme.semanticColors.surfaceGlassBorder
     val highlight = if (lightBackground) {

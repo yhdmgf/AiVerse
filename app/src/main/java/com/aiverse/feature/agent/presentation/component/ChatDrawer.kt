@@ -4,6 +4,7 @@ import androidx.activity.compose.BackHandler
 import android.net.Uri
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -39,6 +40,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
+import com.aiverse.core.ui.liquidGlassTopBar
+import com.aiverse.core.theme.LocalLiquidGlassStyle
 import com.aiverse.core.ui.expandEnter
 import com.aiverse.core.ui.expandExit
 import com.aiverse.core.ui.Motion
@@ -320,10 +323,18 @@ fun ChatDrawerContent(
 
     // 底部在导航栏 / 键盘之上再留一段呼吸间距，避免最后一行贴着系统栏（t.xl 与 FloatingTabBar 一致）。
     val imeInset = rememberImeBottomInset()
+    // 液态玻璃档：抽屉整面采样身后聊天页做真实模糊（无采样层/旧版本时回退玻璃色罩与旧磨砂底板）。
+    // 底部卡片通过上层提供的 LocalLiquidBackdrop 继续采样同一层，做透镜折射的玻璃卡面。
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(pluginDrawerBackground(settingsPageBackground()))
+            .then(
+                if (LocalLiquidGlassStyle.current) {
+                    Modifier.liquidGlassTopBar(shape = RectangleShape)
+                } else {
+                    Modifier.background(pluginDrawerBackground(settingsPageBackground()))
+                }
+            )
             .windowInsetsPadding(
                 WindowInsets.systemBars.only(
                     WindowInsetsSides.Horizontal + WindowInsetsSides.Top

@@ -3,6 +3,12 @@ package com.aiverse.feature.agent.presentation.component
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import com.kyant.backdrop.backdrops.LayerBackdrop
+import com.aiverse.core.ui.liquidGlassTopBar
+import com.aiverse.core.ui.liquidGlassActive
+import com.aiverse.core.ui.layerBackdropIf
+import com.aiverse.core.theme.LocalSurfaceGlassStyle
+import com.aiverse.core.theme.LocalLiquidGlassStyle
 import com.aiverse.feature.agent.domain.command.SlashNavTarget
 import android.net.Uri
 import android.widget.Toast
@@ -266,6 +272,8 @@ fun AIChatPanel(
     settingsViewModel: SettingsViewModel? = null,
     workspaceViewModel: WorkspaceViewModel? = null,
     onOpenDrawer: () -> Unit,
+    /** 液态玻璃档：宿主挂载的消息内容层 LayerBackdrop，供顶栏采样身后滚动内容做真实模糊/折射。 */
+    contentBackdrop: LayerBackdrop? = null,
     /** 侧栏角色入口点击后递增；>0 时打开角色切换抽屉。 */
     openRoleSwitcherSignal: Int = 0,
     /** 侧栏角色入口信号已被消费，父层需复位，避免导航返回重组时把旧信号当成新请求自动弹层。 */
@@ -2127,6 +2135,9 @@ fun AIChatPanel(
                             )
                         }
                     }
+                    // 液态玻璃档：把消息内容录进 LayerBackdrop（记录的是未渐隐擦除的原始内容），
+                    // 悬浮顶栏据此做真实背景模糊 + 透镜折射，滚动消息从玻璃下穿过。
+                    .layerBackdropIf(contentBackdrop, liquidGlassActive())
             ) {
             Box(
                 modifier = Modifier
@@ -2561,6 +2572,14 @@ fun AIChatPanel(
                         )
                     }
                     .onSizeChanged { headerHeightPx = it.height.toFloat() }
+                    // 液态玻璃档：顶栏直接采样消息内容层（或回退强色罩），保证标题与模型名清晰可读。
+                    .then(
+                        if (LocalLiquidGlassStyle.current) {
+                            Modifier.liquidGlassTopBar(backdrop = contentBackdrop)
+                        } else {
+                            Modifier
+                        }
+                    )
             ) {
             Column(modifier = Modifier.fillMaxWidth()) {
             ChatHeader(

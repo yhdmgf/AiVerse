@@ -33,10 +33,12 @@ Three choices: follow system, fixed dark, fixed light.
 
 ### Color Scheme
 
-Six presets, each with light and dark modes configured:
+Seven presets, each with light and dark modes configured:
 
 -   **HyperOS (default)**: the default color scheme, picking colors in the HyperOS style.
 -   **HyperOS Glass** (**since 1.0.3**): keeps the HyperOS colors but makes surfaces like cards and pop-up layers a semi-transparent frosted glass texture; on Android 12+, standalone pop-up layers add real background blur for a richer look. The settings top bar uses the same glass base: when a background image is set, the bar draws that image once more behind itself and blurs it, then lays a translucent tint, a top highlight and a hairline on top; with no background image it keeps only the translucent tint. The blur exists only in the glass preset on Android 12+ and costs nothing in other themes.
+-   **Liquid Glass** (**since 1.0.8**): a cool, translucent palette with an ice-blue primary color that goes beyond the glass preset and adds real backdrop sampling (Kyant Backdrop): a carrier layer records its content into a `LayerBackdrop` via GraphicsLayer, and glass surfaces then run GPU blur, lens refraction (with dispersion), highlight rim and a light shadow — the same look as Kyant0/AndroidLiquidGlass. The chat top bar samples the message content layer so scrolled messages blur past underneath while the title and model name stay legible; the whole sidebar drawer samples the chat page, and its footer card becomes a refracting glass card; settings cards and the top bar sample the page background and wallpaper, so with a background image the cards truly blur and refract the image behind them, and without one they still blur the page base color while staying translucent. Backdrop rendering needs Android 12+ (lens refraction needs Android 13+); older versions fall back to the previous frosted-glass look.
+
 -   **Blue**: blue tones.
 -   **Coffee**: warm terracotta + an off-white paper-feel base.
 -   **Graphite**: neutral cool gray with the least color interference.

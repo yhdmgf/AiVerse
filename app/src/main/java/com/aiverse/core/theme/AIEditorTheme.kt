@@ -331,6 +331,9 @@ val LocalHyperOSStyle = staticCompositionLocalOf { false }
  *  仅在需要的表面（独立弹层窗口 blur 等）用它做更激进的半透明表现，不改现有 HyperOS 分支。 */
 val LocalSurfaceGlassStyle = staticCompositionLocalOf { false }
 
+/** 液态玻璃档开关：当前主题预设是否为液态玻璃（liquid_glass），启用 Kyant Backdrop 真实背景采样。 */
+val LocalLiquidGlassStyle = staticCompositionLocalOf { false }
+
 /** 玻璃档返回 [glass]，其它档回退 [fallback]（改动前的原实色）。用于表面背景取色，磨砂只门控在玻璃档。 */
 @Composable
 fun glassOr(glass: Color, fallback: Color): Color =
@@ -535,7 +538,7 @@ fun AIEditorTheme(
                 if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
             deriveDynamicThemeColors(dynamicScheme, darkTheme)
         } else if (packedSeed != null) {
-            deriveThemeColors(packedSeed, dark = darkTheme, glass = preset.id == "hyperos_glass")
+            deriveThemeColors(packedSeed, dark = darkTheme, glass = preset.glass)
         } else if (darkTheme) {
             preset.dark
         } else {
@@ -572,8 +575,10 @@ fun AIEditorTheme(
         }
     }
 
-    val isHyperOS = preset.id == "hyperos"
-    val isGlass = preset.id == "hyperos_glass"
+    // 液态玻璃沿用 HyperOS 的大圆角/胶囊造型，让玻璃表面与控件形态统一。
+    val isHyperOS = preset.id == "hyperos" || preset.liquidGlass
+    val isGlass = preset.glass
+    val isLiquidGlass = preset.liquidGlass
     val baseTypography = if (isHyperOS) HyperOSAppTypography else AppTypography
     // 界面字体：空串=系统默认；导入字体文件失效时回落系统默认，避免整个 UI 崩掉。
     val appFontFamily = remember(uiFontPath) {
@@ -589,6 +594,7 @@ fun AIEditorTheme(
         LocalThemeIcons provides themeIcons,
         LocalHyperOSStyle provides isHyperOS,
         LocalSurfaceGlassStyle provides isGlass,
+        LocalLiquidGlassStyle provides isLiquidGlass,
         LocalIconColorful provides iconColorful,
         LocalUserBubbleStyle provides (pluginStyleTokens?.userBubbleStyle ?: userBubbleStyle),
         LocalAssistantBubbleStyle provides (pluginStyleTokens?.assistantBubbleStyle ?: assistantBubbleStyle),

@@ -44,7 +44,11 @@ data class AppThemePreset(
     val id: String,
     @param:StringRes val nameRes: Int,
     val light: AppThemeColors,
-    val dark: AppThemeColors
+    val dark: AppThemeColors,
+    /** 玻璃档：开启半透明磨砂表面等玻璃语义色（HyperOS 玻璃与液态玻璃均为 true）。 */
+    val glass: Boolean = false,
+    /** 液态玻璃档：进一步启用 Kyant Backdrop 真实背景采样（模糊 + 透镜折射 + 高光）。 */
+    val liquidGlass: Boolean = false
 ) {
     /** 选择器色块预览：主色与页面底色。 */
     fun previewColors(dark: Boolean): Pair<Color, Color> {
@@ -214,11 +218,43 @@ data class AppThemePreset(
             glass = true
         )
 
-        /** HyperOS 默认排第一（应用默认主题），其后 HyperOS 玻璃、咖啡、品牌蓝、石墨、森林。 */
+        /** 液态玻璃：冷白 + 冰蓝主色，配合 Backdrop 实时背景模糊与透镜折射。 */
+        val LIQUID_GLASS = fromSeeds(
+            id = "liquid_glass",
+            nameRes = R.string.theme_preset_liquid_glass,
+            lightSeed = AppThemeSeed(
+                primary = Color(0xFF0A84FF),
+                secondary = Color(0xFF5AC8FA),
+                tertiary = Color(0xFFFF9F0A),
+                background = Color(0xFFEEF4FB),
+                surface = Color(0xFFFFFFFF),
+                surfaceVariant = Color(0xFFE8EEF6),
+                onSurface = Color(0xFF0B1220),
+                onSurfaceVariant = Color(0xFF5C6B80),
+                outline = Color(0xFFB7C3D4),
+                outlineVariant = Color(0xFFDCE5F0)
+            ),
+            darkSeed = AppThemeSeed(
+                primary = Color(0xFF409CFF),
+                secondary = Color(0xFF64D2FF),
+                tertiary = Color(0xFFFFD60A),
+                background = Color(0xFF05080E),
+                surface = Color(0xFF16202E),
+                surfaceVariant = Color(0xFF1F2C3D),
+                onSurface = Color(0xFFF2F7FF),
+                onSurfaceVariant = Color(0xFF93A4BA),
+                outline = Color(0xFF3B4B60),
+                outlineVariant = Color(0xFF263447)
+            ),
+            glass = true,
+            liquidGlass = true
+        )
+
+        /** HyperOS 默认排第一（应用默认主题），其后 HyperOS 玻璃、液态玻璃、咖啡、品牌蓝、石墨、森林。 */
         /** 应用默认主题 id（用户从未选过主题时展示与回退都用它，和 findById 的回退一致）。 */
         val APP_DEFAULT_PRESET_ID: String = HYPEROS.id
 
-        val ALL_PRESETS = listOf(HYPEROS, HYPEROS_GLASS, COFFEE, DEFAULT, GRAPHITE, FOREST)
+        val ALL_PRESETS = listOf(HYPEROS, HYPEROS_GLASS, LIQUID_GLASS, COFFEE, DEFAULT, GRAPHITE, FOREST)
 
         fun findById(id: String?): AppThemePreset =
             ALL_PRESETS.firstOrNull { it.id == id } ?: HYPEROS
@@ -228,12 +264,15 @@ data class AppThemePreset(
             @StringRes nameRes: Int,
             lightSeed: AppThemeSeed,
             darkSeed: AppThemeSeed,
-            glass: Boolean = false
+            glass: Boolean = false,
+            liquidGlass: Boolean = false
         ) = AppThemePreset(
             id = id,
             nameRes = nameRes,
             light = deriveThemeColors(lightSeed, dark = false, glass = glass),
-            dark = deriveThemeColors(darkSeed, dark = true, glass = glass)
+            dark = deriveThemeColors(darkSeed, dark = true, glass = glass),
+            glass = glass,
+            liquidGlass = liquidGlass
         )
     }
 }

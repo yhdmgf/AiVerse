@@ -78,6 +78,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.text.style.TextAlign
+import com.aiverse.core.ui.rememberLiquidBackdrop
+import com.aiverse.core.ui.layerBackdropIf
+import com.aiverse.core.ui.LocalLiquidBackdrop
+import com.aiverse.core.theme.LocalLiquidGlassStyle
 import com.aiverse.core.security.SignatureGuard
 import kotlin.system.exitProcess
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -1124,6 +1128,10 @@ fun AppNavigation(
     // issue #271：侧栏底部的角色入口复用聊天页同一个角色切换抽屉，这里只递增信号。
     var roleSwitcherSignal by remember { mutableIntStateOf(0) }
 
+    // 液态玻璃档：聊天页整层（背景图 + 顶栏 + 内容）录进 LayerBackdrop，抽屉盖上来时采样它做真实模糊/折射。
+    val liquidGlass = LocalLiquidGlassStyle.current
+    val appContentBackdrop = rememberLiquidBackdrop()
+
     // 侧栏内容：modal 抽屉与大屏常驻栏共用同一份，不在两处重复几十行参数。
     val drawerBody: @Composable (Boolean) -> Unit = { animationsEnabled ->
         val roleSwitcherViewModel: RoleSwitcherViewModel = hiltViewModel()
@@ -1132,7 +1140,11 @@ fun AppNavigation(
         val drawerRole = remember(drawerRoles, drawerRoleId) {
             roleSwitcherViewModel.resolveCurrentRole(drawerRoleId, drawerRoles)
         }
-        CompositionLocalProvider(LocalChatAnimationsEnabled provides animationsEnabled) {
+        CompositionLocalProvider(
+            LocalChatAnimationsEnabled provides animationsEnabled,
+            // 大屏常驻侧栏不覆盖聊天页，不采样；窄窗抽屉采样聊天页那一层，底部卡片也吃同一层。
+            LocalLiquidBackdrop provides if (expanded) null else appContentBackdrop
+        ) {
         ChatDrawerContent(
             sessions = sessions,
             currentSessionId = currentSessionId,
@@ -1404,6 +1416,8 @@ fun AppNavigation(
                             modifier = Modifier
                                 .weight(if (paneOpen) paneSplit else 1f)
                                 .onSizeChanged { leftPaneWidthPx = it.width }
+                                // 液态玻璃档：把整个聊天页录进 LayerBackdrop 供窄窗抽屉采样（大屏侧栏不采样，省一层录制）。
+                                .layerBackdropIf(appContentBackdrop, liquidGlass && !expanded)
                         ) {
                             // 聊天页底图：仅聊天路由挂载，置于内容（AIChatPanel）之下。
                             // 先声明即在下层，且 bgPath 为 null 时 ChatBackground 不绘制任何东西。
@@ -1420,6 +1434,8 @@ fun AppNavigation(
                                 AppThemeMode.DARK -> true
                                 AppThemeMode.LIGHT -> false
                             }
+                            // 液态玻璃聊天顶栏采样层：由 AIChatPanel 把消息内容层录进来，顶栏做真实模糊/折射。
+                            val chatContentBackdrop = rememberLiquidBackdrop()
                             ChatBackground(
                                 backgroundPath = pluginBgPath ?: chatBgPath,
                                 mask = chatBgMask,
@@ -1441,6 +1457,7 @@ fun AppNavigation(
                                     workspaceViewModel = workspaceViewModel,
                                     openRoleSwitcherSignal = roleSwitcherSignal,
                                     onRoleSwitcherSignalConsumed = { roleSwitcherSignal = 0 },
+                                    contentBackdrop = chatContentBackdrop,
                                     // 窄窗拉开 modal 抽屉；大屏则始终是常驻侧栏的开关：展开时收起，收起时展开。
                                     onOpenDrawer = {
                                         if (expanded) sidebarCollapsed = !sidebarCollapsed
@@ -1924,7 +1941,9 @@ fun AppNavigation(
                     drawerShape = RectangleShape,
                     // 外层 sheet 优先跟随插件声明的 drawerColor：带透明度时半透明效果不会被外层不透明底色盖住；
                     // 无插件声明时回退页面背景。内层抽屉内容取色与这里保持一致。
-                    drawerContainerColor = pluginDrawerBackground(settingsPageBackground()),
+                    // 液态玻璃档：抽屉自己用 Backdrop 采样聊天页做玻璃底板，外层保持透明不挡采样。
+                    drawerContainerColor = if (liquidGlass) Color.Transparent
+                    else pluginDrawerBackground(settingsPageBackground()),
                     drawerTonalElevation = 0.dp,
                     // 底部导航栏留白已由抽屉内容的 imeInset 垫一次（ChatDrawer.kt），sheet 默认
                     // windowInsets（Vertical + Start）再垫一份会让侧栏底部空出两份导航栏高度；

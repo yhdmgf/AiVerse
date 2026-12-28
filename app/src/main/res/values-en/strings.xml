@@ -945,6 +945,7 @@
     <string name="theme_preset_default">Blue</string>
     <string name="theme_preset_hyperos">HyperOS (Default)</string>
     <string name="theme_preset_hyperos_glass">HyperOS Glass</string>
+    <string name="theme_preset_liquid_glass">Liquid Glass</string>
     <string name="theme_preset_coffee">Coffee</string>
     <string name="theme_preset_graphite">Graphite</string>
     <string name="theme_preset_forest">Forest</string>

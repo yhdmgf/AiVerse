@@ -62,6 +62,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.aiverse.core.theme.LocalLiquidGlassStyle
 import com.aiverse.core.theme.LocalUIDensityTokens
 import com.aiverse.feature.plugins.domain.PluginUiSlots
 import com.aiverse.feature.plugins.domain.newmodel.PluginPage
@@ -79,7 +80,12 @@ import com.aiverse.core.ui.ListSelectionState
 import com.aiverse.core.ui.SelectionToggleAction
 import com.aiverse.core.ui.glassTopBarContainer
 import com.aiverse.core.ui.glassTopBarActive
+import com.aiverse.core.ui.LocalLiquidBackdrop
 import com.aiverse.core.ui.glassTopBarSurface
+import com.aiverse.core.ui.isLiquidBackdropSupported
+import com.aiverse.core.ui.layerBackdropIf
+import com.aiverse.core.ui.liquidGlassTopBar
+import com.aiverse.core.ui.rememberLiquidBackdrop
 import com.aiverse.feature.agent.presentation.component.ChatBackground
 import com.aiverse.feature.agent.presentation.component.GlassBarBackdrop
 import com.aiverse.feature.agent.presentation.component.rememberChatBackgroundBitmap
@@ -887,18 +893,33 @@ fun SettingsScreen(
     // 底图只解码一份：页面铺一层、玻璃顶栏再模糊铺一层，两处共用同一张图。
     val backdropBitmap = rememberChatBackgroundBitmap(barBackdropPath)
 
+    val liquidGlass = LocalLiquidGlassStyle.current
+    // 液态玻璃档：把页面底色 + 背景图录进 LayerBackdrop，卡片与顶栏直接采样这一层做真实模糊/折射。
+    val settingsBackdrop = rememberLiquidBackdrop()
+
     Box(modifier = Modifier.fillMaxSize()) {
-    if (backdropActive) {
-        ChatBackground(
-            backgroundPath = settingsBackdropPath,
-            mask = backgroundAlpha,
-            mode = backgroundMode,
-            portraitHeight = backgroundPortraitHeight,
-            isDarkTheme = darkTheme,
-            sharedBitmap = backdropBitmap
-        )
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            // layerBackdrop 要在 background 外层：录进 LayerBackdrop 的才包含页面底色，而不仅是背景图。
+            .layerBackdropIf(settingsBackdrop, liquidGlass && isLiquidBackdropSupported)
+            .background(settingsPageBackground())
+    ) {
+        if (backdropActive) {
+            ChatBackground(
+                backgroundPath = settingsBackdropPath,
+                mask = backgroundAlpha,
+                mode = backgroundMode,
+                portraitHeight = backgroundPortraitHeight,
+                isDarkTheme = darkTheme,
+                sharedBitmap = backdropBitmap
+            )
+        }
     }
-    CompositionLocalProvider(LocalSettingsBackdropActive provides backdropActive) {
+    CompositionLocalProvider(
+        LocalSettingsBackdropActive provides backdropActive,
+        LocalLiquidBackdrop provides if (liquidGlass) settingsBackdrop else null
+    ) {
     Row(modifier = Modifier.fillMaxSize()) {
         // 大屏：菜单常驻左栏，右栏只换详情，不再整页来回切。
         if (expanded) {
@@ -908,8 +929,10 @@ fun SettingsScreen(
                     .fillMaxHeight()
                     .background(if (backdropActive) Color.Transparent else settingsPageBackground())
             ) {
-                Box {
-                    if (glassChrome) {
+                Box(
+                    modifier = if (liquidGlass) Modifier.liquidGlassTopBar() else Modifier
+                ) {
+                    if (glassChrome && !liquidGlass) {
                         GlassBarBackdrop(
                             backgroundPath = barBackdropPath,
                             bitmap = backdropBitmap,
@@ -920,11 +943,13 @@ fun SettingsScreen(
                         )
                     }
                     // 玻璃色罩在模糊底图之上、标题之下，只做一层半透明着色和高光。
-                    Box(modifier = Modifier.matchParentSize().glassTopBarSurface())
+                    if (!liquidGlass) {
+                        Box(modifier = Modifier.matchParentSize().glassTopBarSurface())
+                    }
                     TopAppBar(
                         title = { Text(stringResource(R.string.settings_title)) },
                         colors = TopAppBarDefaults.topAppBarColors(
-                            containerColor = glassTopBarContainer(
+                            containerColor = if (liquidGlass) Color.Transparent else glassTopBarContainer(
                                 if (backdropActive) {
                                     MaterialTheme.semanticColors.pageBackground.copy(alpha = 0.86f)
                                 } else {
@@ -1127,8 +1152,10 @@ fun SettingsScreen(
             Scaffold(
         containerColor = if (backdropActive) Color.Transparent else settingsPageBackground(),
         topBar = {
-            if (!pluginDetailOpen) Box {
-                if (glassChrome) {
+            if (!pluginDetailOpen) Box(
+                modifier = if (liquidGlass) Modifier.liquidGlassTopBar() else Modifier
+            ) {
+                if (glassChrome && !liquidGlass) {
                     GlassBarBackdrop(
                         backgroundPath = barBackdropPath,
                         bitmap = backdropBitmap,
@@ -1138,7 +1165,9 @@ fun SettingsScreen(
                         isDarkTheme = darkTheme
                     )
                 }
-                Box(modifier = Modifier.matchParentSize().glassTopBarSurface())
+                if (!liquidGlass) {
+                    Box(modifier = Modifier.matchParentSize().glassTopBarSurface())
+                }
                 TopAppBar(
                 title = {
                     Text(
@@ -1155,7 +1184,7 @@ fun SettingsScreen(
                     )
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = glassTopBarContainer(
+                    containerColor = if (liquidGlass) Color.Transparent else glassTopBarContainer(
                         if (backdropActive) {
                             MaterialTheme.semanticColors.pageBackground.copy(alpha = 0.86f)
                         } else {

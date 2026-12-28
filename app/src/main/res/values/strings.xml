@@ -944,6 +944,7 @@
     <string name="theme_preset_default">蓝色</string>
     <string name="theme_preset_hyperos">HyperOS（默认）</string>
     <string name="theme_preset_hyperos_glass">HyperOS 玻璃</string>
+    <string name="theme_preset_liquid_glass">液态玻璃</string>
     <string name="theme_preset_coffee">咖啡</string>
     <string name="theme_preset_graphite">石墨</string>
     <string name="theme_preset_forest">森林</string>
