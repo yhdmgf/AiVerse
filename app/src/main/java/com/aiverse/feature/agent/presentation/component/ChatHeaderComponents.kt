@@ -239,8 +239,10 @@ internal fun ChatHeader(
                         lineHeight = 22.sp,
                         fontWeight = FontWeight.Medium
                     )
+                    // 玻璃档下顶栏浮在内容与模糊底图之上，标题统一用 onSurface 保证对比度。
                     val titleColor = com.aiverse.core.theme.pluginTopBarTextColor()
-                        ?: MaterialTheme.colorScheme.onBackground
+                        ?: if (LocalSurfaceGlassStyle.current) MaterialTheme.colorScheme.onSurface
+                        else MaterialTheme.colorScheme.onBackground
                     // 点标题弹出「重命名会话」对话框：按容器圆角裁剪高亮，不再方块溢出。
                     if (sessionId != null && onRenameSession != null) {
                         PressableSurface(
@@ -292,7 +294,10 @@ internal fun ChatHeader(
                                     .ifBlank { stringResource(R.string.chat_no_model_selected) },
                                 fontSize = 11.sp,
                                 lineHeight = 14.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                                // 玻璃档下副行直接压在模糊底图上，提高不透明度保证模型名清晰可读。
+                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(
+                                    alpha = if (LocalSurfaceGlassStyle.current) 0.92f else 0.7f
+                                ),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )

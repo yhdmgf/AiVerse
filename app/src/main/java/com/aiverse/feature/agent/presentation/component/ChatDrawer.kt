@@ -4,6 +4,7 @@ import androidx.activity.compose.BackHandler
 import android.net.Uri
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.RectangleShape
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -89,6 +90,8 @@ import com.aiverse.feature.settings.presentation.component.SettingsGroup
 import com.aiverse.feature.settings.presentation.component.SettingsGroupHeader
 import com.aiverse.feature.settings.presentation.component.SettingsRow
 import com.aiverse.feature.settings.presentation.component.settingsPageBackground
+import com.aiverse.core.theme.LocalSurfaceGlassStyle
+import com.aiverse.core.ui.liquidGlassSurface
 import com.aiverse.core.theme.pluginDrawerBackground
 import com.aiverse.feature.agent.domain.model.ChatSession
 import com.aiverse.feature.agent.domain.model.Role
@@ -320,10 +323,15 @@ fun ChatDrawerContent(
 
     // 底部在导航栏 / 键盘之上再留一段呼吸间距，避免最后一行贴着系统栏（t.xl 与 FloatingTabBar 一致）。
     val imeInset = rememberImeBottomInset()
+    // 液态玻璃档：抽屉整面换成磨砂液态玻璃底板（外层 sheet 已透明），底部卡片再叠液态玻璃卡面。
+    val glassDrawer = LocalSurfaceGlassStyle.current
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(pluginDrawerBackground(settingsPageBackground()))
+            .then(
+                if (glassDrawer) Modifier.liquidGlassSurface(RectangleShape)
+                else Modifier.background(pluginDrawerBackground(settingsPageBackground()))
+            )
             .windowInsetsPadding(
                 WindowInsets.systemBars.only(
                     WindowInsetsSides.Horizontal + WindowInsetsSides.Top

@@ -14,24 +14,35 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.addOutline
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.aiverse.core.theme.LocalSurfaceGlassStyle
 import com.aiverse.core.theme.semanticColors
 
+/** 玻璃底板/整页背景统一使用的模糊半径（与顶栏底图模糊保持同一档，避免各页面手感不一致）。 */
+val GlassBackdropBlurRadius: Dp = 28.dp
+
 /**
  * 玻璃主题下的顶栏底板：一层薄色罩 + 顶部淡淡的高光 + 底部 1dp 发丝线。
  *
- * 只在「HyperOS 玻璃」档生效，其余主题原样返回，不影响原有观感。
+ * 只在玻璃档生效，其余主题原样返回，不影响原有观感。
  * 色罩刻意压得比卡片更薄：底下垫的是模糊后的背景图，罩太实会把模糊糊成一块白，
  * 玻璃的观感主要来自「模糊层透出来 + 边缘发丝线」，不是靠底色本身。
+ *
+ * @param strong 聊天顶栏这类直接压在滚动内容上的场景用更强色罩，保证标题与模型名清晰可读。
  */
 @Composable
-fun Modifier.glassTopBarSurface(): Modifier {
+fun Modifier.glassTopBarSurface(strong: Boolean = false): Modifier {
     if (!LocalSurfaceGlassStyle.current) return this
     val lightBackground = MaterialTheme.colorScheme.background.luminance() > 0.5f
     // 卡片用的 surfaceGlass 不透明度接近 0.85，直接铺在顶栏上会把模糊完全盖住。
     val surface = MaterialTheme.semanticColors.surfaceGlass.copy(
-        alpha = if (lightBackground) 0.30f else 0.44f
+        alpha = when {
+            strong && lightBackground -> 0.74f
+            strong -> 0.66f
+            lightBackground -> 0.30f
+            else -> 0.44f
+        }
     )
     val hairline = MaterialTheme.semanticColors.surfaceGlassBorder
     val highlight = if (lightBackground) {
@@ -109,6 +120,55 @@ fun Modifier.liquidGlassSurface(shape: Shape): Modifier {
                 0f to rim,
                 0.55f to rim.copy(alpha = rim.alpha * 0.3f),
                 1f to rim.copy(alpha = rim.alpha * 0.75f),
+                start = Offset.Zero,
+                end = Offset(size.width, size.height)
+            ),
+            style = Stroke(width = 1.dp.toPx())
+        )
+    }
+}
+
+/**
+ * 液态玻璃卡面：分组卡片、侧栏底部卡片这类铺在模糊底图上方的表面。
+ *
+ * 与 [liquidGlassSurface]（弹层菜单用，底色较实）相比底色更透，让背后模糊底图的光晕透出来，
+ * 再叠一层左上斜向镜面高光、底部内反光与亮边，形成「通透但有厚度」的液态玻璃卡片。
+ * 只在玻璃档生效，其余主题返回原 modifier。
+ */
+@Composable
+fun Modifier.liquidGlassCard(shape: Shape): Modifier {
+    if (!LocalSurfaceGlassStyle.current) return this
+    val light = MaterialTheme.colorScheme.background.luminance() > 0.5f
+    val tint = MaterialTheme.semanticColors.surfaceGlass
+    val base = if (light) Color(0xFFF7FAFF) else Color(0xFF101824)
+    val baseAlpha = if (light) 0.62f else 0.58f
+    val gloss = if (light) 0.24f else 0.12f
+    val rim = if (light) Color.White.copy(alpha = 0.86f) else Color.White.copy(alpha = 0.30f)
+    return this.clip(shape).drawBehind {
+        drawRect(base.copy(alpha = baseAlpha))
+        drawRect(tint.copy(alpha = if (light) 0.10f else 0.12f))
+        drawRect(
+            Brush.linearGradient(
+                0f to Color.White.copy(alpha = gloss),
+                0.38f to Color.White.copy(alpha = gloss * 0.22f),
+                1f to Color.Transparent,
+                start = Offset.Zero,
+                end = Offset(size.width, size.height)
+            )
+        )
+        drawRect(
+            Brush.verticalGradient(
+                0.65f to Color.Transparent,
+                1f to Color.White.copy(alpha = if (light) 0.18f else 0.08f)
+            )
+        )
+        val outline = shape.createOutline(size, layoutDirection, this)
+        drawPath(
+            path = Path().apply { addOutline(outline) },
+            brush = Brush.linearGradient(
+                0f to rim,
+                0.55f to rim.copy(alpha = rim.alpha * 0.35f),
+                1f to rim.copy(alpha = rim.alpha * 0.8f),
                 start = Offset.Zero,
                 end = Offset(size.width, size.height)
             ),

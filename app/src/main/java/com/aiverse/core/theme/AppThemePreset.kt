@@ -44,7 +44,9 @@ data class AppThemePreset(
     val id: String,
     @param:StringRes val nameRes: Int,
     val light: AppThemeColors,
-    val dark: AppThemeColors
+    val dark: AppThemeColors,
+    /** 是否为玻璃档主题：开启半透明磨砂表面、顶栏/菜单背景模糊等液态玻璃表现。 */
+    val glass: Boolean = false
 ) {
     /** 选择器色块预览：主色与页面底色。 */
     fun previewColors(dark: Boolean): Pair<Color, Color> {
@@ -214,11 +216,42 @@ data class AppThemePreset(
             glass = true
         )
 
-        /** HyperOS 默认排第一（应用默认主题），其后 HyperOS 玻璃、咖啡、品牌蓝、石墨、森林。 */
+        /** 液态玻璃：冷白 + 通透冰蓝主色，配合玻璃档的模糊底图与镜面卡面使用。 */
+        val LIQUID_GLASS = fromSeeds(
+            id = "liquid_glass",
+            nameRes = R.string.theme_preset_liquid_glass,
+            lightSeed = AppThemeSeed(
+                primary = Color(0xFF0A84FF),
+                secondary = Color(0xFF5AC8FA),
+                tertiary = Color(0xFFFF9F0A),
+                background = Color(0xFFEEF4FB),
+                surface = Color(0xFFFFFFFF),
+                surfaceVariant = Color(0xFFE8EEF6),
+                onSurface = Color(0xFF0B1220),
+                onSurfaceVariant = Color(0xFF5C6B80),
+                outline = Color(0xFFB7C3D4),
+                outlineVariant = Color(0xFFDCE5F0)
+            ),
+            darkSeed = AppThemeSeed(
+                primary = Color(0xFF409CFF),
+                secondary = Color(0xFF64D2FF),
+                tertiary = Color(0xFFFFD60A),
+                background = Color(0xFF05080E),
+                surface = Color(0xFF16202E),
+                surfaceVariant = Color(0xFF1F2C3D),
+                onSurface = Color(0xFFF2F7FF),
+                onSurfaceVariant = Color(0xFF93A4BA),
+                outline = Color(0xFF3B4B60),
+                outlineVariant = Color(0xFF263447)
+            ),
+            glass = true
+        )
+
+        /** HyperOS 默认排第一（应用默认主题），其后 HyperOS 玻璃、液态玻璃、咖啡、品牌蓝、石墨、森林。 */
         /** 应用默认主题 id（用户从未选过主题时展示与回退都用它，和 findById 的回退一致）。 */
         val APP_DEFAULT_PRESET_ID: String = HYPEROS.id
 
-        val ALL_PRESETS = listOf(HYPEROS, HYPEROS_GLASS, COFFEE, DEFAULT, GRAPHITE, FOREST)
+        val ALL_PRESETS = listOf(HYPEROS, HYPEROS_GLASS, LIQUID_GLASS, COFFEE, DEFAULT, GRAPHITE, FOREST)
 
         fun findById(id: String?): AppThemePreset =
             ALL_PRESETS.firstOrNull { it.id == id } ?: HYPEROS
@@ -233,7 +266,8 @@ data class AppThemePreset(
             id = id,
             nameRes = nameRes,
             light = deriveThemeColors(lightSeed, dark = false, glass = glass),
-            dark = deriveThemeColors(darkSeed, dark = true, glass = glass)
+            dark = deriveThemeColors(darkSeed, dark = true, glass = glass),
+            glass = glass
         )
     }
 }

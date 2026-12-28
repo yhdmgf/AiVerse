@@ -33,10 +33,12 @@ Three choices: follow system, fixed dark, fixed light.
 
 ### Color Scheme
 
-Six presets, each with light and dark modes configured:
+Seven presets, each with light and dark modes configured:
 
 -   **HyperOS (default)**: the default color scheme, picking colors in the HyperOS style.
 -   **HyperOS Glass** (**since 1.0.3**): keeps the HyperOS colors but makes surfaces like cards and pop-up layers a semi-transparent frosted glass texture; on Android 12+, standalone pop-up layers add real background blur for a richer look. The settings top bar uses the same glass base: when a background image is set, the bar draws that image once more behind itself and blurs it, then lays a translucent tint, a top highlight and a hairline on top; with no background image it keeps only the translucent tint. The blur exists only in the glass preset on Android 12+ and costs nothing in other themes.
+-   **Liquid Glass** (**since 1.0.8**): a cool, translucent palette with an ice-blue primary color that turns on liquid glass throughout the app: settings groups, the sidebar footer card and similar surfaces become more translucent glass cards with a diagonal specular highlight and a bright rim; the chat top bar and settings top bar lay a blurred backdrop plus a glass tint above their content so scrolled messages never obscure the title or model name; the whole sidebar drawer uses a frosted glass base. When a background image is set, the settings page strongly blurs the full-page backdrop before applying the mask, so glass cards and bars float over soft color glows; without a background image the top bar uses a stronger tint to keep text legible. Backdrop blur works on Android 12+ and falls back to a translucent frosted tint on older versions.
+
 -   **Blue**: blue tones.
 -   **Coffee**: warm terracotta + an off-white paper-feel base.
 -   **Graphite**: neutral cool gray with the least color interference.

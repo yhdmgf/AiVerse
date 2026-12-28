@@ -26,6 +26,7 @@ import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
@@ -97,6 +98,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.aiverse.R
+import com.aiverse.core.theme.LocalSurfaceGlassStyle
 import com.aiverse.core.theme.pluginTopBarBackground
 import com.aiverse.core.theme.LocalUIDensityTokens
 import com.aiverse.core.theme.Spacing
@@ -266,6 +268,8 @@ fun AIChatPanel(
     settingsViewModel: SettingsViewModel? = null,
     workspaceViewModel: WorkspaceViewModel? = null,
     onOpenDrawer: () -> Unit,
+    /** 液态玻璃档下铺在聊天顶栏底部的背景模糊层（由宿主提供背景图/玻璃色罩）。 */
+    headerBackdrop: @Composable BoxScope.() -> Unit = {},
     /** 侧栏角色入口点击后递增；>0 时打开角色切换抽屉。 */
     openRoleSwitcherSignal: Int = 0,
     /** 侧栏角色入口信号已被消费，父层需复位，避免导航返回重组时把旧信号当成新请求自动弹层。 */
@@ -2562,6 +2566,11 @@ fun AIChatPanel(
                     }
                     .onSizeChanged { headerHeightPx = it.height.toFloat() }
             ) {
+            // 液态玻璃档：标题/模型名下方铺真实背景模糊 + 玻璃色罩，滚过的消息不会糊住顶栏文字。
+            // 插件显式声明 topBarColor 时让位给插件纯色，不叠两层背景。
+            if (LocalSurfaceGlassStyle.current && pluginTopBarBackground() == null) {
+                headerBackdrop()
+            }
             Column(modifier = Modifier.fillMaxWidth()) {
             ChatHeader(
                 sessionTitle = sessionTitle,

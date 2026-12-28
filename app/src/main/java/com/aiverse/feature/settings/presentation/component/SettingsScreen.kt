@@ -49,6 +49,7 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
@@ -79,6 +80,7 @@ import com.aiverse.core.ui.ListSelectionState
 import com.aiverse.core.ui.SelectionToggleAction
 import com.aiverse.core.ui.glassTopBarContainer
 import com.aiverse.core.ui.glassTopBarActive
+import com.aiverse.core.ui.GlassBackdropBlurRadius
 import com.aiverse.core.ui.glassTopBarSurface
 import com.aiverse.feature.agent.presentation.component.ChatBackground
 import com.aiverse.feature.agent.presentation.component.GlassBarBackdrop
@@ -889,14 +891,24 @@ fun SettingsScreen(
 
     Box(modifier = Modifier.fillMaxSize()) {
     if (backdropActive) {
-        ChatBackground(
-            backgroundPath = settingsBackdropPath,
-            mask = backgroundAlpha,
-            mode = backgroundMode,
-            portraitHeight = backgroundPortraitHeight,
-            isDarkTheme = darkTheme,
-            sharedBitmap = backdropBitmap
-        )
+        // 液态玻璃档：整页底图先强模糊再铺蒙版，底图只透出柔和色彩光晕，
+        // 卡片与顶栏都浮在磨砂底上，细节不会从半透明卡面里透出来影响可读性。
+        Box(
+            modifier = if (glassChrome) {
+                Modifier.fillMaxSize().blur(GlassBackdropBlurRadius)
+            } else {
+                Modifier.fillMaxSize()
+            }
+        ) {
+            ChatBackground(
+                backgroundPath = settingsBackdropPath,
+                mask = backgroundAlpha,
+                mode = backgroundMode,
+                portraitHeight = backgroundPortraitHeight,
+                isDarkTheme = darkTheme,
+                sharedBitmap = backdropBitmap
+            )
+        }
     }
     CompositionLocalProvider(LocalSettingsBackdropActive provides backdropActive) {
     Row(modifier = Modifier.fillMaxSize()) {
@@ -920,7 +932,8 @@ fun SettingsScreen(
                         )
                     }
                     // 玻璃色罩在模糊底图之上、标题之下，只做一层半透明着色和高光。
-                    Box(modifier = Modifier.matchParentSize().glassTopBarSurface())
+                    // 有底图时薄色罩让模糊底图透出；没有底图时用强色罩压住滚过的设置项，保证标题可读。
+                    Box(modifier = Modifier.matchParentSize().glassTopBarSurface(strong = !backdropActive))
                     TopAppBar(
                         title = { Text(stringResource(R.string.settings_title)) },
                         colors = TopAppBarDefaults.topAppBarColors(
@@ -1138,7 +1151,7 @@ fun SettingsScreen(
                         isDarkTheme = darkTheme
                     )
                 }
-                Box(modifier = Modifier.matchParentSize().glassTopBarSurface())
+                Box(modifier = Modifier.matchParentSize().glassTopBarSurface(strong = !backdropActive))
                 TopAppBar(
                 title = {
                     Text(

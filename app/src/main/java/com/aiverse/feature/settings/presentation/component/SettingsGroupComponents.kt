@@ -38,6 +38,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.unit.Dp
 import com.aiverse.core.ui.ChevronRotationStyle
 import com.aiverse.core.ui.ExpandableChevronIcon
+import com.aiverse.core.ui.liquidGlassCard
 import com.aiverse.core.ui.pressScale
 import com.aiverse.core.ui.rememberPressInteraction
 import androidx.compose.ui.graphics.Color
@@ -177,12 +178,16 @@ internal fun SettingsGroup(
     val t = LocalUIDensityTokens.current
     val semantic = MaterialTheme.semanticColors
     val dark = isSystemInDarkTheme()
+    val glass = LocalSurfaceGlassStyle.current
     Surface(
-        modifier = modifier.fillMaxWidth(),
+        // 玻璃档：卡面交给 liquidGlassCard（通透底 + 斜向高光 + 亮边），Surface 只负责圆角裁剪与内容排布。
+        modifier = modifier.fillMaxWidth().then(
+            if (glass) Modifier.liquidGlassCard(t.cardShape) else Modifier
+        ),
         shape = t.cardShape,
-        color = settingsCardColor(),
-        border = BorderStroke(1.dp, glassBorderOr(semantic.surfaceGlassBorder)),
-        shadowElevation = elevation ?: if (LocalSurfaceGlassStyle.current && !dark) {
+        color = if (glass) Color.Transparent else settingsCardColor(),
+        border = if (glass) null else BorderStroke(1.dp, glassBorderOr(semantic.surfaceGlassBorder)),
+        shadowElevation = if (glass) 0.dp else elevation ?: if (!dark) {
             0.dp
         } else {
             t.elevationSm
@@ -219,17 +224,23 @@ internal fun LazyGroupItem(
         MaterialTheme.semanticColors.subtleBorder
     }
     val borderWidth = t.scale(1)
+    val glass = LocalSurfaceGlassStyle.current && containerColor == null
     Column(
         modifier = modifier
             .fillMaxWidth()
             // 抬起时的阴影（拖拽排序）画在最外层，再依次描边、裁圆角、铺底色。
             // clip=false：shadow 默认会在 elevation>0 时裁掉后续内容，描边有一半在边界外侧会被切掉。
             .then(if (elevation > 0.dp) Modifier.shadow(elevation, shape, clip = false) else Modifier)
-            // 描边先画整圈，再 clip 出圆角背景；行圆角闭合，不再是首尾拼边框。
-            .border(borderWidth, borderColor, shape)
-            .clip(shape)
-            .background(
-                containerColor ?: settingsCardColor()
+            .then(
+                if (glass) {
+                    Modifier.liquidGlassCard(shape)
+                } else {
+                    // 描边先画整圈，再 clip 出圆角背景；行圆角闭合，不再是首尾拼边框。
+                    Modifier
+                        .border(borderWidth, borderColor, shape)
+                        .clip(shape)
+                        .background(containerColor ?: settingsCardColor())
+                }
             )
     ) {
         content()

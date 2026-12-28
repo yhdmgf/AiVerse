@@ -27,6 +27,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.material3.MaterialTheme
+import com.aiverse.core.ui.GlassBackdropBlurRadius
 import com.aiverse.core.ui.decodeSampledBitmap
 import com.aiverse.feature.settings.data.repository.BackgroundMode
 import kotlinx.coroutines.Dispatchers
@@ -63,7 +64,9 @@ internal fun BoxScope.GlassBarBackdrop(
     mode: BackgroundMode,
     portraitHeight: Float,
     isDarkTheme: Boolean,
-    radius: Dp = 28.dp
+    /** 图片自身不透明度（主题包背景按 0~0.2 淡铺）；普通背景图为 1f。 */
+    imageAlpha: Float = 1f,
+    radius: Dp = GlassBackdropBlurRadius
 ) {
     if (backgroundPath == null || bitmap == null) return
     // 首帧 View 还没测量时高是 0，退到配置里的屏幕高度，避免整块底板直接不画。
@@ -84,7 +87,8 @@ internal fun BoxScope.GlassBarBackdrop(
                 mode = mode,
                 portraitHeight = portraitHeight,
                 isDarkTheme = isDarkTheme,
-                sharedBitmap = bitmap
+                sharedBitmap = bitmap,
+                imageAlpha = imageAlpha
             )
         }
     }

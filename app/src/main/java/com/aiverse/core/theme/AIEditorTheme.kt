@@ -535,7 +535,7 @@ fun AIEditorTheme(
                 if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
             deriveDynamicThemeColors(dynamicScheme, darkTheme)
         } else if (packedSeed != null) {
-            deriveThemeColors(packedSeed, dark = darkTheme, glass = preset.id == "hyperos_glass")
+            deriveThemeColors(packedSeed, dark = darkTheme, glass = preset.glass)
         } else if (darkTheme) {
             preset.dark
         } else {
@@ -572,8 +572,9 @@ fun AIEditorTheme(
         }
     }
 
-    val isHyperOS = preset.id == "hyperos"
-    val isGlass = preset.id == "hyperos_glass"
+    val isGlass = preset.glass
+    // 液态玻璃沿用 HyperOS 的大圆角/胶囊造型，让玻璃表面呈现统一的大圆角卡片与胶囊控件。
+    val isHyperOS = preset.id == "hyperos" || preset.id == "liquid_glass"
     val baseTypography = if (isHyperOS) HyperOSAppTypography else AppTypography
     // 界面字体：空串=系统默认；导入字体文件失效时回落系统默认，避免整个 UI 崩掉。
     val appFontFamily = remember(uiFontPath) {

@@ -168,6 +168,8 @@ import com.aiverse.feature.settings.data.repository.KeepaliveSettingsRepository
 import com.aiverse.feature.settings.data.repository.AppearanceSettingsRepository
 import com.aiverse.feature.settings.data.repository.AppThemeMode
 import com.aiverse.feature.agent.presentation.component.ChatBackground
+import com.aiverse.feature.agent.presentation.component.GlassBarBackdrop
+import com.aiverse.feature.agent.presentation.component.rememberChatBackgroundBitmap
 import com.aiverse.feature.settings.data.repository.BackgroundMode
 import com.aiverse.feature.settings.data.repository.BackgroundSettingsRepository
 import com.aiverse.feature.settings.data.repository.ScreenOnSettingsRepository
@@ -180,6 +182,8 @@ import com.aiverse.feature.settings.presentation.component.SettingsScreen
 import com.aiverse.feature.settings.presentation.component.UpdateCheckDialog
 import com.aiverse.feature.settings.presentation.component.openUrl
 import com.aiverse.feature.settings.presentation.component.settingsPageBackground
+import com.aiverse.core.ui.glassTopBarSurface
+import com.aiverse.core.theme.LocalSurfaceGlassStyle
 import com.aiverse.feature.terminal.domain.TerminalKeepaliveService
 import com.aiverse.feature.terminal.presentation.TerminalViewModel
 import com.aiverse.feature.terminal.presentation.component.TerminalScreen
@@ -1420,15 +1424,24 @@ fun AppNavigation(
                                 AppThemeMode.DARK -> true
                                 AppThemeMode.LIGHT -> false
                             }
+                            val chatBackdropPath = pluginBgPath ?: chatBgPath
+                            val chatBackdropMode = if (pluginBgPath != null) com.aiverse.feature.settings.data.repository.BackgroundMode.COVER_CROP else chatBgMode
+                            val chatBackdropImageAlpha = if (pluginBgPath != null) (pluginBgOpacity ?: 0.15f) else 1f
                             ChatBackground(
-                                backgroundPath = pluginBgPath ?: chatBgPath,
+                                backgroundPath = chatBackdropPath,
                                 mask = chatBgMask,
-                                mode = if (pluginBgPath != null) com.aiverse.feature.settings.data.repository.BackgroundMode.COVER_CROP else chatBgMode,
+                                mode = chatBackdropMode,
                                 portraitHeight = chatBgPortraitHeight,
                                 isDarkTheme = chatBgDarkTheme,
                                 sharedBitmap = if (pluginBgPath != null) pluginBackgroundBitmap else null,
-                                imageAlpha = if (pluginBgPath != null) (pluginBgOpacity ?: 0.15f) else 1f
+                                imageAlpha = chatBackdropImageAlpha
                             )
+                            // 液态玻璃聊天顶栏的模糊底图：只在玻璃档解码一份，与页面底图同源。
+                            val headerBackdropBitmap = if (LocalSurfaceGlassStyle.current) {
+                                rememberChatBackgroundBitmap(chatBackdropPath)
+                            } else {
+                                null
+                            }
                             // 插件「待升级」提示条数据源：进程级单例，启动时已在 onCreate 触发 refresh()。
                             val pendingPluginUpdates by pluginUpdateNotifier.pending.collectAsStateWithLifecycle()
                             CompositionLocalProvider(
@@ -1441,6 +1454,21 @@ fun AppNavigation(
                                     workspaceViewModel = workspaceViewModel,
                                     openRoleSwitcherSignal = roleSwitcherSignal,
                                     onRoleSwitcherSignalConsumed = { roleSwitcherSignal = 0 },
+                                    headerBackdrop = {
+                                        if (LocalSurfaceGlassStyle.current) {
+                                            GlassBarBackdrop(
+                                                backgroundPath = chatBackdropPath,
+                                                bitmap = headerBackdropBitmap,
+                                                mask = chatBgMask,
+                                                mode = chatBackdropMode,
+                                                portraitHeight = chatBgPortraitHeight,
+                                                isDarkTheme = chatBgDarkTheme,
+                                                imageAlpha = chatBackdropImageAlpha
+                                            )
+                                            // 强色罩 + 发丝线：保证滚过的聊天气泡不会糊住标题与模型名。
+                                            Box(modifier = Modifier.matchParentSize().glassTopBarSurface(strong = true))
+                                        }
+                                    },
                                     // 窄窗拉开 modal 抽屉；大屏则始终是常驻侧栏的开关：展开时收起，收起时展开。
                                     onOpenDrawer = {
                                         if (expanded) sidebarCollapsed = !sidebarCollapsed
@@ -1924,7 +1952,9 @@ fun AppNavigation(
                     drawerShape = RectangleShape,
                     // 外层 sheet 优先跟随插件声明的 drawerColor：带透明度时半透明效果不会被外层不透明底色盖住；
                     // 无插件声明时回退页面背景。内层抽屉内容取色与这里保持一致。
-                    drawerContainerColor = pluginDrawerBackground(settingsPageBackground()),
+                    // 玻璃档交给抽屉内容自己画液态玻璃底板，外层保持透明才能透出底层底图。
+                    drawerContainerColor = if (LocalSurfaceGlassStyle.current) Color.Transparent
+                    else pluginDrawerBackground(settingsPageBackground()),
                     drawerTonalElevation = 0.dp,
                     // 底部导航栏留白已由抽屉内容的 imeInset 垫一次（ChatDrawer.kt），sheet 默认
                     // windowInsets（Vertical + Start）再垫一份会让侧栏底部空出两份导航栏高度；
