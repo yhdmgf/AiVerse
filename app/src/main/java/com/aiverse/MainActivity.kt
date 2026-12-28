@@ -221,6 +221,7 @@ import com.aiverse.feature.agent.presentation.deleteSession
 import com.aiverse.feature.agent.presentation.togglePinPluginSession
 import com.aiverse.feature.agent.presentation.renamePluginSession
 import com.aiverse.feature.agent.presentation.deletePluginSession
+import com.aiverse.feature.agent.presentation.selectSessionInWorkspace
 import com.aiverse.feature.agent.presentation.deleteSessions
 import com.aiverse.feature.agent.presentation.enqueueAgentRequest
 import com.aiverse.feature.agent.presentation.exportEntries
