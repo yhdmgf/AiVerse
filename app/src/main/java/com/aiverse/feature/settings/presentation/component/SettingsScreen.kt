@@ -915,9 +915,11 @@ fun SettingsScreen(
                 isDarkTheme = darkTheme,
                 sharedBitmap = backdropBitmap
             )
-        } else if (liquidGlass && isLiquidBackdropSupported) {
-            // 无背景图时铺一层主题色光斑，卡片的模糊/透镜折射与顶栏玻璃才有可采样的颜色起伏。
-            LiquidGlassWallpaper(modifier = Modifier.fillMaxSize())
+        }
+        if (liquidGlass && isLiquidBackdropSupported) {
+            // 液态玻璃档铺一层主题色光斑（有背景图时叠加、不盖掉原图）：即使背景图顶部是浅色空白，
+            // 顶栏与卡片背后的采样层也有颜色起伏，模糊/透镜折射才看得出来。
+            LiquidGlassWallpaper(modifier = Modifier.fillMaxSize(), drawBase = !backdropActive)
         }
     }
     CompositionLocalProvider(

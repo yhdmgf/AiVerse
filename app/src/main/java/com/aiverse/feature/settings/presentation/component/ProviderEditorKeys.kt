@@ -1,5 +1,8 @@
 package com.aiverse.feature.settings.presentation.component
 
+import com.aiverse.core.ui.LiquidGlassPageHost
+import com.aiverse.core.ui.liquidGlassTopBar
+import androidx.compose.foundation.layout.Box
 import com.aiverse.core.theme.LocalUIDensityTokens
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -94,13 +97,15 @@ internal fun ProviderProxyPage(
     onSetPassword: (String) -> Unit,
     onTestProxy: (String) -> Unit
 ) {
+    LiquidGlassPageHost { liquidGlass ->
     Scaffold(
-        containerColor = settingsPageBackground(),
+        containerColor = if (liquidGlass) Color.Transparent else settingsPageBackground(),
         topBar = {
+            Box(modifier = if (liquidGlass) Modifier.liquidGlassTopBar() else Modifier) {
             TopAppBar(
                 title = { Text(stringResource(R.string.proxy_title)) },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = settingsPageBackground(),
+                    containerColor = if (liquidGlass) Color.Transparent else settingsPageBackground(),
                     titleContentColor = MaterialTheme.colorScheme.onBackground
                 ),
                 navigationIcon = {
@@ -109,6 +114,7 @@ internal fun ProviderProxyPage(
                     }
                 }
             )
+            }
         }
     ) { padding ->
         ProxySection(
@@ -125,6 +131,7 @@ internal fun ProviderProxyPage(
             showNoProxy = false,
             modifier = Modifier.padding(padding)
         )
+    }
     }
 }
 
@@ -262,13 +269,15 @@ internal fun ProviderKeysPage(
         rowIds.add(toIndex, rowIds.removeAt(fromIndex))
     }
 
+    LiquidGlassPageHost { liquidGlass ->
     Scaffold(
-        containerColor = settingsPageBackground(),
+        containerColor = if (liquidGlass) Color.Transparent else settingsPageBackground(),
         topBar = {
+            Box(modifier = if (liquidGlass) Modifier.liquidGlassTopBar() else Modifier) {
             TopAppBar(
                 title = { Text(stringResource(R.string.provider_multi_key_manage)) },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = settingsPageBackground(),
+                    containerColor = if (liquidGlass) Color.Transparent else settingsPageBackground(),
                     titleContentColor = MaterialTheme.colorScheme.onBackground
                 ),
                 navigationIcon = {
@@ -288,6 +297,7 @@ internal fun ProviderKeysPage(
                     }
                 }
             )
+            }
         }
     ) { padding ->
         LazyColumn(
@@ -421,6 +431,7 @@ internal fun ProviderKeysPage(
                 }
             }
         }
+    }
     }
 
     if (showImportDialog) {

@@ -1,5 +1,8 @@
 package com.aiverse.feature.workspace.presentation.remote
 
+import com.aiverse.core.ui.LiquidGlassPageHost
+import com.aiverse.core.ui.liquidGlassTopBar
+import androidx.compose.ui.graphics.Color
 import com.aiverse.core.theme.LocalUIDensityTokens
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -131,12 +134,14 @@ fun RemoteServerScreen(
         }
     }
 
+    LiquidGlassPageHost { liquidGlass ->
     Scaffold(
-        containerColor = settingsPageBackground(),
+        containerColor = if (liquidGlass) Color.Transparent else settingsPageBackground(),
         topBar = {
+            Box(modifier = if (liquidGlass) Modifier.liquidGlassTopBar() else Modifier) {
             TopAppBar(
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = settingsPageBackground(),
+                    containerColor = if (liquidGlass) Color.Transparent else settingsPageBackground(),
                     titleContentColor = MaterialTheme.colorScheme.onBackground
                 ),
                 title = { Text(stringResource(R.string.remote_workspace_title)) },
@@ -172,6 +177,7 @@ fun RemoteServerScreen(
                     }
                 }
             )
+            }
         }
     ) { paddingValues ->
         Box(modifier = Modifier.padding(paddingValues).fillMaxSize()) {
@@ -325,6 +331,7 @@ fun RemoteServerScreen(
                 }
             }
         }
+    }
     }
 
     if (showHostKeysScreen) {

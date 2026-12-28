@@ -1,5 +1,9 @@
 package com.aiverse.feature.settings.presentation.component
 
+import com.aiverse.core.ui.LiquidGlassPageHost
+import com.aiverse.core.ui.liquidGlassTopBar
+import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.graphics.Color
 import com.aiverse.core.theme.LocalUIDensityTokens
 import android.net.Uri
 import android.provider.OpenableColumns
@@ -115,9 +119,11 @@ internal fun PromptEditorScreen(
 
     BackHandler { onNavigateBack() }
 
+    LiquidGlassPageHost { liquidGlass ->
     Scaffold(
-        containerColor = settingsPageBackground(),
+        containerColor = if (liquidGlass) Color.Transparent else settingsPageBackground(),
         topBar = {
+            Box(modifier = if (liquidGlass) Modifier.liquidGlassTopBar() else Modifier) {
             TopAppBar(
                 title = {
                     Text(
@@ -127,7 +133,7 @@ internal fun PromptEditorScreen(
                     )
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = settingsPageBackground(),
+                    containerColor = if (liquidGlass) Color.Transparent else settingsPageBackground(),
                     titleContentColor = MaterialTheme.colorScheme.onBackground
                 ),
                 navigationIcon = {
@@ -151,6 +157,7 @@ internal fun PromptEditorScreen(
                     }
                 }
             )
+            }
         }
     ) { padding ->
         Column(
@@ -255,5 +262,6 @@ internal fun PromptEditorScreen(
                 )
             }
         }
+    }
     }
 }

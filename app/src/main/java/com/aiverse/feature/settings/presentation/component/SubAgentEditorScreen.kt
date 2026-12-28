@@ -1,5 +1,7 @@
 package com.aiverse.feature.settings.presentation.component
 
+import com.aiverse.core.ui.LiquidGlassPageHost
+import com.aiverse.core.ui.liquidGlassTopBar
 import com.aiverse.core.theme.LocalUIDensityTokens
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
@@ -134,9 +136,11 @@ internal fun SubAgentEditorScreen(
         }
     }
 
+    LiquidGlassPageHost { liquidGlass ->
     Scaffold(
-        containerColor = settingsPageBackground(),
+        containerColor = if (liquidGlass) Color.Transparent else settingsPageBackground(),
         topBar = {
+            Box(modifier = if (liquidGlass) Modifier.liquidGlassTopBar() else Modifier) {
             TopAppBar(
                 title = {
                     Text(
@@ -146,7 +150,7 @@ internal fun SubAgentEditorScreen(
                     )
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = settingsPageBackground(),
+                    containerColor = if (liquidGlass) Color.Transparent else settingsPageBackground(),
                     titleContentColor = MaterialTheme.colorScheme.onBackground
                 ),
                 navigationIcon = {
@@ -183,6 +187,7 @@ internal fun SubAgentEditorScreen(
                     }
                 }
             )
+            }
         }
     ) { padding ->
         Column(
@@ -366,6 +371,7 @@ internal fun SubAgentEditorScreen(
                 )
             }
         }
+    }
     }
 
     if (showModelSheet) {

@@ -1,5 +1,9 @@
 package com.aiverse.feature.settings.presentation.component
 
+import com.aiverse.core.ui.LiquidGlassPageHost
+import com.aiverse.core.ui.liquidGlassTopBar
+import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.graphics.Color
 import com.aiverse.core.theme.LocalUIDensityTokens
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
@@ -81,9 +85,11 @@ internal fun SkillEditorScreen(
     val scope = if (scopeIsGlobal) SkillScope.GLOBAL else SkillScope.PROJECT
     val canSave = name.isNotBlank() && instructions.isNotBlank()
 
+    LiquidGlassPageHost { liquidGlass ->
     Scaffold(
-        containerColor = settingsPageBackground(),
+        containerColor = if (liquidGlass) Color.Transparent else settingsPageBackground(),
         topBar = {
+            Box(modifier = if (liquidGlass) Modifier.liquidGlassTopBar() else Modifier) {
             TopAppBar(
                 title = {
                     Text(
@@ -93,7 +99,7 @@ internal fun SkillEditorScreen(
                     )
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = settingsPageBackground(),
+                    containerColor = if (liquidGlass) Color.Transparent else settingsPageBackground(),
                     titleContentColor = MaterialTheme.colorScheme.onBackground
                 ),
                 navigationIcon = {
@@ -125,6 +131,7 @@ internal fun SkillEditorScreen(
                     }
                 }
             )
+            }
         }
     ) { padding ->
         Column(
@@ -209,6 +216,7 @@ internal fun SkillEditorScreen(
                 )
             }
         }
+    }
     }
 }
 

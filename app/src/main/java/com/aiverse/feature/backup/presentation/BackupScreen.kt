@@ -1,5 +1,8 @@
 package com.aiverse.feature.backup.presentation
 
+import com.aiverse.core.ui.LiquidGlassPageHost
+import com.aiverse.core.ui.liquidGlassTopBar
+import androidx.compose.ui.graphics.Color
 import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -175,12 +178,14 @@ internal fun BackupScreen(
         pendingImportUri = uri
     }
 
+    LiquidGlassPageHost { liquidGlass ->
     Scaffold(
-        containerColor = settingsPageBackground(),
+        containerColor = if (liquidGlass) Color.Transparent else settingsPageBackground(),
         topBar = {
+            Box(modifier = if (liquidGlass) Modifier.liquidGlassTopBar() else Modifier) {
             TopAppBar(
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = settingsPageBackground(),
+                    containerColor = if (liquidGlass) Color.Transparent else settingsPageBackground(),
                     titleContentColor = MaterialTheme.colorScheme.onBackground
                 ),
                 title = { Text(stringResource(R.string.settings_backup)) },
@@ -200,6 +205,7 @@ internal fun BackupScreen(
                     }
                 }
             )
+            }
         }
     ) { padding ->
         Box(modifier = Modifier.fillMaxSize().padding(padding)) {
@@ -257,6 +263,7 @@ internal fun BackupScreen(
                 modifier = Modifier.align(Alignment.BottomCenter)
             )
         }
+    }
     }
 
     // 导出：输口令（可留空）

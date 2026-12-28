@@ -1,5 +1,9 @@
 package com.aiverse.feature.workspace.presentation.remote
 
+import com.aiverse.core.ui.LiquidGlassPageHost
+import com.aiverse.core.ui.liquidGlassTopBar
+import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.graphics.Color
 import com.aiverse.core.theme.LocalUIDensityTokens
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
@@ -89,12 +93,14 @@ fun LoginKeyEditorScreen(
         if (!isCreate) onLoadPem { pem = it }
     }
 
+    LiquidGlassPageHost { liquidGlass ->
     Scaffold(
-        containerColor = settingsPageBackground(),
+        containerColor = if (liquidGlass) Color.Transparent else settingsPageBackground(),
         topBar = {
+            Box(modifier = if (liquidGlass) Modifier.liquidGlassTopBar() else Modifier) {
             TopAppBar(
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = settingsPageBackground(),
+                    containerColor = if (liquidGlass) Color.Transparent else settingsPageBackground(),
                     titleContentColor = MaterialTheme.colorScheme.onBackground
                 ),
                 title = {
@@ -111,6 +117,7 @@ fun LoginKeyEditorScreen(
                     }
                 }
             )
+            }
         }
     ) { paddingValues ->
         Column(
@@ -219,5 +226,6 @@ fun LoginKeyEditorScreen(
                 )
             }
         }
+    }
     }
 }

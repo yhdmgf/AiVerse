@@ -1,5 +1,9 @@
 package com.aiverse.feature.settings.presentation.component
 
+import com.aiverse.core.ui.LiquidGlassPageHost
+import com.aiverse.core.ui.liquidGlassTopBar
+import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.graphics.Color
 import android.net.Uri
 import android.provider.OpenableColumns
 import android.widget.Toast
@@ -180,9 +184,11 @@ internal fun RoleEditorScreen(
 
     BackHandler { onNavigateBack() }
 
+    LiquidGlassPageHost { liquidGlass ->
     Scaffold(
-        containerColor = settingsPageBackground(),
+        containerColor = if (liquidGlass) Color.Transparent else settingsPageBackground(),
         topBar = {
+            Box(modifier = if (liquidGlass) Modifier.liquidGlassTopBar() else Modifier) {
             TopAppBar(
                 title = {
                     Text(
@@ -192,7 +198,7 @@ internal fun RoleEditorScreen(
                     )
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = settingsPageBackground(),
+                    containerColor = if (liquidGlass) Color.Transparent else settingsPageBackground(),
                     titleContentColor = MaterialTheme.colorScheme.onBackground
                 ),
                 navigationIcon = {
@@ -221,6 +227,7 @@ internal fun RoleEditorScreen(
                     }
                 }
             )
+            }
         }
     ) { padding ->
         val t = LocalUIDensityTokens.current
@@ -408,6 +415,7 @@ internal fun RoleEditorScreen(
                 )
             }
         }
+    }
     }
 
     // 角色编辑语境下，面板内点选工作区仅绑定到当前角色，不切换全局工作区（#440）。

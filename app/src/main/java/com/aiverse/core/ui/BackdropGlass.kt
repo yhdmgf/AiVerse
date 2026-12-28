@@ -2,9 +2,13 @@ package com.aiverse.core.ui
 
 import android.os.Build
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -15,6 +19,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.dp
 import com.aiverse.core.theme.LocalLiquidGlassStyle
+import com.aiverse.core.theme.semanticColors
 import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.backdrops.LayerBackdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
@@ -40,7 +45,7 @@ private val LiquidCardRefractionHeight = 16.dp
 private val LiquidCardRefractionAmount = 32.dp
 
 /** 顶栏/抽屉：只做模糊 + 色调增强 + 玻璃色罩，保持文字清晰可读。 */
-private val LiquidTopBarBlur = 12.dp
+private val LiquidTopBarBlur = 18.dp
 
 /** 当前设备是否支持 Backdrop 的真实渲染（RenderEffect 需要 Android 12+）。 */
 val isLiquidBackdropSupported: Boolean
@@ -108,9 +113,9 @@ fun Modifier.liquidGlassTopBar(
     if (backdrop == null || !isLiquidBackdropSupported) return this.glassTopBarSurface(strong = true)
     val light = MaterialTheme.colorScheme.background.luminance() > 0.5f
     val surface = if (light) {
-        Color.White.copy(alpha = 0.44f)
+        Color.White.copy(alpha = 0.32f)
     } else {
-        Color(0xFF0A1220).copy(alpha = 0.48f)
+        Color(0xFF0A1220).copy(alpha = 0.38f)
     }
     return this.drawBackdrop(
         backdrop = backdrop,
@@ -131,7 +136,7 @@ fun Modifier.liquidGlassTopBar(
  * 模糊 / 透镜折射才看得出来（纯色底怎么折射都是纯色）。
  */
 @Composable
-fun LiquidGlassWallpaper(modifier: Modifier = Modifier) {
+fun LiquidGlassWallpaper(modifier: Modifier = Modifier, drawBase: Boolean = true) {
     val scheme = MaterialTheme.colorScheme
     val dark = scheme.background.luminance() <= 0.5f
     val base = scheme.background
@@ -139,7 +144,7 @@ fun LiquidGlassWallpaper(modifier: Modifier = Modifier) {
     val secondary = scheme.secondary
     val tertiary = scheme.tertiary
     Canvas(modifier = modifier) {
-        drawRect(base)
+        if (drawBase) drawRect(base)
         fun orb(color: Color, cx: Float, cy: Float, radiusFraction: Float, alpha: Float) {
             val center = Offset(size.width * cx, size.height * cy)
             val radius = maxOf(size.width, size.height) * radiusFraction
@@ -157,9 +162,41 @@ fun LiquidGlassWallpaper(modifier: Modifier = Modifier) {
                 center = center
             )
         }
-        orb(primary, 0.88f, 0.04f, 0.60f, if (dark) 0.55f else 0.42f)
-        orb(secondary, 0.04f, 0.32f, 0.55f, if (dark) 0.42f else 0.36f)
-        orb(Color(0xFF7C5CFF), 0.90f, 0.62f, 0.55f, if (dark) 0.42f else 0.28f)
-        orb(tertiary, 0.14f, 0.92f, 0.50f, if (dark) 0.32f else 0.26f)
+        // 叠在用户背景图上时略收一点强度，保留原图观感又能让顶栏、卡片采到颜色起伏。
+        val k = if (drawBase) 1f else 0.78f
+        orb(primary, 0.88f, 0.04f, 0.60f, (if (dark) 0.55f else 0.42f) * k)
+        orb(secondary, 0.04f, 0.32f, 0.55f, (if (dark) 0.42f else 0.36f) * k)
+        orb(Color(0xFF7C5CFF), 0.90f, 0.62f, 0.55f, (if (dark) 0.42f else 0.28f) * k)
+        orb(tertiary, 0.14f, 0.92f, 0.50f, (if (dark) 0.32f else 0.26f) * k)
+    }
+}
+
+
+/**
+ * 设置类子页（子代理 / 提示词 / 技能 / 角色 / 供应商 / 备份 / 远程服务器等）的液态玻璃外壳：
+ * 液态档铺「页面底色 + 主题光斑」采样层并供 [liquidGlassTopBar] 与 [liquidGlassCard] 采样；
+ * 非液态档不额外绘制任何东西，content 仍用自己的不透明底色，保持原观感。
+ */
+@Composable
+fun LiquidGlassPageHost(
+    modifier: Modifier = Modifier,
+    content: @Composable (liquidGlass: Boolean) -> Unit
+) {
+    val liquidGlass = liquidGlassActive()
+    val backdrop = rememberLiquidBackdrop()
+    Box(modifier = modifier.fillMaxSize()) {
+        if (liquidGlass) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .layerBackdropIf(backdrop, true)
+                    .background(MaterialTheme.semanticColors.pageBackground)
+            ) {
+                LiquidGlassWallpaper(modifier = Modifier.fillMaxSize(), drawBase = false)
+            }
+        }
+        CompositionLocalProvider(LocalLiquidBackdrop provides if (liquidGlass) backdrop else null) {
+            content(liquidGlass)
+        }
     }
 }

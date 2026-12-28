@@ -1,5 +1,8 @@
 package com.aiverse.feature.settings.presentation.component
 
+import com.aiverse.core.ui.LiquidGlassPageHost
+import com.aiverse.core.ui.liquidGlassTopBar
+import androidx.compose.ui.graphics.Color
 import com.aiverse.core.theme.LocalUIDensityTokens
 import com.aiverse.feature.onboarding.domain.OnboardingStep
 import com.aiverse.feature.onboarding.presentation.onboardingTarget
@@ -433,13 +436,15 @@ fun ProviderEditorScreen(
         BackHandler { saveAndNavigateBack() }
     }
 
+    LiquidGlassPageHost { liquidGlass ->
     Scaffold(
-        containerColor = settingsPageBackground(),
+        containerColor = if (liquidGlass) Color.Transparent else settingsPageBackground(),
         topBar = {
+            Box(modifier = if (liquidGlass) Modifier.liquidGlassTopBar() else Modifier) {
             TopAppBar(
                 title = { Text(if (initialProvider == null) stringResource(R.string.provider_add) else stringResource(R.string.provider_edit)) },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = settingsPageBackground(),
+                    containerColor = if (liquidGlass) Color.Transparent else settingsPageBackground(),
                     titleContentColor = MaterialTheme.colorScheme.onBackground
                 ),
                 navigationIcon = {
@@ -475,6 +480,7 @@ fun ProviderEditorScreen(
                     }
                 }
             )
+            }
         },
     ) { padding ->
         Box(
@@ -1233,6 +1239,7 @@ fun ProviderEditorScreen(
                 modifier = Modifier.align(Alignment.BottomCenter)
             )
         }
+    }
     }
 
     if (showTypeSheet) {
