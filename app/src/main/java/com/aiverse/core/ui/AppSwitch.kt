@@ -28,6 +28,7 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.aiverse.core.theme.LocalHyperOSStyle
+import com.aiverse.core.theme.LocalLiquidGlassStyle
 import com.aiverse.core.theme.LocalUIDensityTokens
 
 /**
@@ -46,10 +47,14 @@ fun AppSwitch(
 ) {
     val isLight = MaterialTheme.colorScheme.background.luminance() > 0.5f
     val hyperOS = LocalHyperOSStyle.current
+    val liquid = LocalLiquidGlassStyle.current
     val t = LocalUIDensityTokens.current
 
-    // 轨道颜色
+    // 轨道颜色：液态玻璃档用半透明主色 / 玻璃灰，让底下的模糊与折射透出来
     val targetTrackColor = when {
+        liquid && checked -> MaterialTheme.colorScheme.primary.copy(alpha = 0.88f)
+        liquid && isLight -> Color(0xFF6E7B8E).copy(alpha = 0.26f)
+        liquid -> Color(0xFFB9C8DE).copy(alpha = 0.30f)
         checked -> MaterialTheme.colorScheme.primary
         isLight -> if (hyperOS) Color(0xFFE6E6E9) else Color(0xFFE2E8F0)
         else -> if (hyperOS) Color(0xFF3A3A3E) else Color(0xFF334155)
@@ -63,9 +68,21 @@ fun AppSwitch(
     // 滑块颜色
     val thumbColor = if (isLight) Color.White else Color(0xFFF8FAFC)
 
-    // 滑块位移
+    // 滑块位移：液态玻璃档滑钮做成更宽的胶囊玻璃片，位移按胶囊宽度算
+    val trackWidth = if (liquid || hyperOS) t.scale(50) else t.scale(42)
+    val trackHeight = if (liquid || hyperOS) t.scale(30) else t.scale(24)
+    val thumbWidth = if (liquid) t.scale(30) else trackHeight - t.scale(4)
+    val thumbHeight = if (liquid) t.scale(24) else trackHeight - t.scale(4)
+    val thumbInset = t.scale(3)
+    val liquidShape = RoundedCornerShape(percent = 50)
     val thumbOffset by animateDpAsState(
-        targetValue = if (checked) (if (hyperOS) t.scale(22) else t.scale(20)) else t.scale(2),
+        targetValue = if (liquid) {
+            if (checked) trackWidth - thumbWidth - thumbInset else thumbInset
+        } else if (checked) {
+            if (hyperOS) t.scale(22) else t.scale(20)
+        } else {
+            t.scale(2)
+        },
         animationSpec = spring(
             dampingRatio = 0.8f,
             stiffness = Spring.StiffnessMediumLow
@@ -90,17 +107,27 @@ fun AppSwitch(
         modifier = modifier
             .alpha(if (enabled) 1f else 0.4f)
             .then(toggleModifier)
-            .size(width = if (hyperOS) t.scale(50) else t.scale(42), height = if (hyperOS) t.scale(30) else t.scale(24))
-            .clip(RoundedCornerShape(if (hyperOS) t.buttonCorner * 1.5f else t.rMdLarge))
+            .size(width = trackWidth, height = trackHeight)
+            .clip(if (liquid) liquidShape else RoundedCornerShape(if (hyperOS) t.buttonCorner * 1.5f else t.rMdLarge))
             .background(animatedTrackColor),
         contentAlignment = Alignment.CenterStart
     ) {
-        Box(
-            modifier = Modifier
-                .offset(x = thumbOffset)
-                .size(if (hyperOS) t.scale(26) else t.scale(20))
-                .shadow(elevation = if (hyperOS) t.scale(1) else t.scale(2), shape = CircleShape)
-                .background(thumbColor, CircleShape)
-        )
+        if (liquid) {
+            // 液态玻璃开关：玻璃胶囊滑钮（真实模糊 + 透镜折射 + 色散 + 高光）
+            Box(
+                modifier = Modifier
+                    .offset(x = thumbOffset)
+                    .size(width = thumbWidth, height = thumbHeight)
+                    .then(Modifier.liquidGlassThumb(liquidShape))
+            )
+        } else {
+            Box(
+                modifier = Modifier
+                    .offset(x = thumbOffset)
+                    .size(if (hyperOS) t.scale(26) else t.scale(20))
+                    .shadow(elevation = if (hyperOS) t.scale(1) else t.scale(2), shape = CircleShape)
+                    .background(thumbColor, CircleShape)
+            )
+        }
     }
 }

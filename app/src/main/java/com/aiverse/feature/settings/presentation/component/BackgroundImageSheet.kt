@@ -21,10 +21,10 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import com.aiverse.core.ui.AdaptiveModalBottomSheet
+import com.aiverse.core.ui.AppSwitch
 import com.aiverse.core.ui.SegmentedTabs
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Slider
-import androidx.compose.material3.Switch
+import com.aiverse.core.ui.AppSlider as Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -259,7 +259,7 @@ internal fun BackgroundImageSheet(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-                Switch(
+                AppSwitch(
                     checked = settingsEnabled,
                     onCheckedChange = onToggleSettingsEnabled,
                     enabled = imagePath != null || settingsImagePath != null

@@ -24,7 +24,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -160,7 +159,7 @@ internal fun AudioPlayerContent(file: File, title: String) {
                         color = MaterialTheme.colorScheme.error
                     )
                 } else {
-                    Slider(
+                    AppSlider(
                         // Material3 Slider 的 value 是 0..1 归一化比例，不是毫秒绝对值；
                         // 直接传 positionMs（毫秒）会超出默认 valueRange=0f..1f 被 clamp 到 1.0，滑块瞬间跳最右。
                         value = if (durationMs > 0L) {

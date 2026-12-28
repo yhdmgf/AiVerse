@@ -4,11 +4,15 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -27,8 +31,12 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.aiverse.core.theme.LocalLiquidGlassStyle
+import com.aiverse.core.theme.LocalUIDensityTokens
+import com.aiverse.core.ui.liquidGlassThumb
 
 /**
  * 思考强度离散分段滑块（discrete segmented slider）。
@@ -57,6 +65,9 @@ internal fun ReasoningSlider(
     val unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
     val trackColor = MaterialTheme.colorScheme.surfaceContainerHighest
     val dotUnselected = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f)
+    val liquid = LocalLiquidGlassStyle.current
+    val t = LocalUIDensityTokens.current
+    val liquidTrackColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.24f)
 
     Column(
         modifier = modifier
@@ -91,40 +102,57 @@ internal fun ReasoningSlider(
                 }
             }
     ) {
-        // 轨道 + 刻度圆点区
-        Canvas(Modifier.fillMaxWidth().height(22.dp)) {
-            val w = size.width
-            val cy = size.height / 2f
-            val trackH = 4.dp.toPx()
-            val radius = trackH / 2f
-            // 轨道左右端对齐首尾刻度（段中心）
-            val left = w / (2f * n)
-            val right = w * (n - 0.5f) / n
-            val trackW = right - left
-            // 轨道背景
-            drawRoundRect(
-                color = trackColor,
-                topLeft = Offset(left, cy - trackH / 2f),
-                size = Size(trackW, trackH),
-                cornerRadius = CornerRadius(radius)
-            )
-            // 选中档之前的轨道填充主色
-            val selX = w * (selectedIndex + 0.5f) / n
-            if (selX > left) {
+        // 轨道区：液态玻璃档为粗胶囊轨道 + 玻璃胶囊滑钮（模糊 + 透镜折射 + 色散），其余档保持细轨道 + 刻度圆点
+        BoxWithConstraints(Modifier.fillMaxWidth().height(22.dp)) {
+            Canvas(Modifier.fillMaxSize()) {
+                val w = size.width
+                val cy = size.height / 2f
+                val trackH = if (liquid) t.scale(12).toPx() else 4.dp.toPx()
+                val radius = trackH / 2f
+                // 轨道左右端对齐首尾刻度（段中心）
+                val left = w / (2f * n)
+                val right = w * (n - 0.5f) / n
+                val trackW = right - left
+                // 轨道背景
                 drawRoundRect(
-                    color = primary,
+                    color = if (liquid) liquidTrackColor else trackColor,
                     topLeft = Offset(left, cy - trackH / 2f),
-                    size = Size(selX - left, trackH),
+                    size = Size(trackW, trackH),
                     cornerRadius = CornerRadius(radius)
                 )
+                // 选中档之前的轨道填充主色
+                val selX = w * (selectedIndex + 0.5f) / n
+                if (selX > left) {
+                    drawRoundRect(
+                        color = primary,
+                        topLeft = Offset(left, cy - trackH / 2f),
+                        size = Size(selX - left, trackH),
+                        cornerRadius = CornerRadius(radius)
+                    )
+                }
+                if (!liquid) {
+                    // 档位刻度圆点：选中档放大主色，其余灰色小点
+                    for (i in 0 until n) {
+                        val cx = w * (i + 0.5f) / n
+                        drawCircle(
+                            color = if (i == selectedIndex) primary else dotUnselected,
+                            radius = if (i == selectedIndex) 7.dp.toPx() else 3.dp.toPx(),
+                            center = Offset(cx, cy)
+                        )
+                    }
+                }
             }
-            // 档位刻度圆点：选中档放大主色，其余灰色小点
-            for (i in 0 until n) {
-                val cx = w * (i + 0.5f) / n
-                drawCircle(
-                    color = if (i == selectedIndex) primary else dotUnselected,
-                    radius = if (i == selectedIndex) 7.dp.toPx() else 3.dp.toPx(),
-                    center = Offset(cx, cy)
+            if (liquid) {
+                val thumbW = t.scale(36)
+                val thumbH = t.scale(20)
+                val thumbX: Dp = (maxWidth * ((selectedIndex + 0.5f) / n) - thumbW / 2)
+                    .coerceIn(Dp(0f), (maxWidth - thumbW).coerceAtLeast(Dp(0f)))
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.CenterStart)
+                        .offset(x = thumbX)
+                        .size(width = thumbW, height = thumbH)
+                        .then(Modifier.liquidGlassThumb(RoundedCornerShape(percent = 50)))
                 )
             }
         }

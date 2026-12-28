@@ -28,7 +28,7 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material3.AlertDialog
+import com.aiverse.core.ui.AppAlertDialog as AlertDialog
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalDrawerSheet
@@ -1449,7 +1449,9 @@ fun AppNavigation(
                             val pendingPluginUpdates by pluginUpdateNotifier.pending.collectAsStateWithLifecycle()
                             CompositionLocalProvider(
                                 androidx.compose.ui.platform.LocalUriHandler provides fileUriHandler,
-                                LocalChatPanelOpacity provides (chatPanelOpacity / 100f).coerceIn(0.1f, 1f)
+                                LocalChatPanelOpacity provides (chatPanelOpacity / 100f).coerceIn(0.1f, 1f),
+                                // 聊天页里的弹窗（删除确认、会话操作等）在液态玻璃档采样消息内容层做模糊玻璃。
+                                LocalLiquidBackdrop provides chatContentBackdrop
                             ) {
                                 AIChatPanel(
                                     viewModel = agentViewModel,
