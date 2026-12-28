@@ -760,6 +760,19 @@ import com.aiverse.feature.agent.presentation.run.updateQueuedRequest
         planApprovalManager.resolve(id, PlanApprovalChoice.APPROVE)
     }
 
+    /**
+     * 从侧边栏切换会话：目标会话在其他工作区时先切工作区，待工作区落点逻辑选会话时直接选中它；
+     * 在当前工作区时走原有 selectSession，不触发切区重建。
+     */
+    internal fun AIAgentViewModel.selectSessionInWorkspace(workspacePath: String, sessionId: String) {
+        if (workspacePath.isBlank() || workspacePath == _currentWorkspace.value) {
+            selectSession(sessionId)
+            return
+        }
+        pendingSessionOnWorkspaceSwitch = workspacePath to sessionId
+        setWorkspace(workspacePath)
+    }
+
     internal fun AIAgentViewModel.selectSession(id: String) {
         val pluginSession = _activePluginSession.value
         if (pluginSession != null) {

@@ -815,6 +815,7 @@ fun AppNavigation(
 
     // 侧边栏需要的数据。
     val currentWorkspace by workspaceViewModel.current.collectAsStateWithLifecycle()
+    val workspaceList by workspaceViewModel.workspaces.collectAsStateWithLifecycle()
     androidx.compose.runtime.LaunchedEffect(currentWorkspace) {
         // 远程模式连接未就绪时 currentWorkspace 为 null，不触发 setWorkspace，避免空路径点燃 session 加载
         val path = currentWorkspace?.path ?: return@LaunchedEffect
@@ -822,6 +823,7 @@ fun AppNavigation(
     }
 
     val sessions by agentViewModel.sessions.collectAsStateWithLifecycle()
+    val workspaceSessionGroups by agentViewModel.workspaceSessionGroups.collectAsStateWithLifecycle()
     val currentSessionId by agentViewModel.currentSessionId.collectAsStateWithLifecycle()
     val agentStates by agentViewModel.agentStates.collectAsStateWithLifecycle()
     val awaitingPermissionSessionIds by agentViewModel.awaitingPermissionSessionIds.collectAsStateWithLifecycle()
@@ -1135,6 +1137,8 @@ fun AppNavigation(
         CompositionLocalProvider(LocalChatAnimationsEnabled provides animationsEnabled) {
         ChatDrawerContent(
             sessions = sessions,
+            workspaceSessionGroups = workspaceSessionGroups,
+            currentWorkspacePath = currentWorkspace?.path,
             currentSessionId = currentSessionId,
             pluginSessionGroups = pluginSessionGroups,
             currentPluginSessionId = activePluginSession?.id,
@@ -1275,12 +1279,22 @@ fun AppNavigation(
             onClearBatchCut = { agentViewModel.clearBatchCut() },
             onPasteOverwrite = { agentViewModel.pasteBrowseEntryOverwrite() },
             onCancelPasteOverwrite = { agentViewModel.clearPasteConflict() },
-            onSelect = {
-                val targetSessionId = it.id
+            onSelect = { selectedSession ->
+                val targetSessionId = selectedSession.id
                 // 先收完抽屉再切会话：会话切换会重建整页消息，和收起动画抢主线程时
                 // 抽屉会关到一半卡住、再突然补完（issue #413 回归）。
                 closeDrawerThen {
-                    agentViewModel.selectSession(targetSessionId)
+                    val targetWorkspace = workspaceList.firstOrNull { ws ->
+                        ws.available && ws.path == selectedSession.workspacePath
+                    }
+                    if (targetWorkspace != null && targetWorkspace.path != currentWorkspace?.path) {
+                        // 跨工作区直接切会话：立即切焦点并记住目标会话，避免工作区落点逻辑改选最近/新建会话；
+                        // 同时持久化工作区选择，让后续进入/重建也停留在该工作区。
+                        agentViewModel.selectSessionInWorkspace(targetWorkspace.path, targetSessionId)
+                        workspaceViewModel.selectWorkspace(targetWorkspace.name)
+                    } else {
+                        agentViewModel.selectSession(targetSessionId)
+                    }
                     // 从设置/其它页选会话时跳回聊天页，否则会留在原页（如设置页）
                     if (currentRoute != "chat") {
                         navController.navigate("chat") { popUpTo("chat") { inclusive = false } }

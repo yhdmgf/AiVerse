@@ -556,6 +556,9 @@ class AIAgentViewModel @Inject constructor(
 
     internal val _currentWorkspace = MutableStateFlow<String>("")
 
+    /** 从侧边栏点击其他工作区的会话时，切区落地后优先选中的会话（工作区路径 to 会话 id）。 */
+    internal var pendingSessionOnWorkspaceSwitch: Pair<String, String>? = null
+
     val sessions: StateFlow<List<ChatSession>> = _currentWorkspace
         .flatMapLatest { path ->
             if (path.isBlank()) flowOf(emptyList())
@@ -564,19 +567,38 @@ class AIAgentViewModel @Inject constructor(
         }
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
+    private val allSessionsFlow = chatSessionDao.getAllSessionsFlow()
+
+    /**
+     * 侧边栏按可见工作区分组：每个工作区带自己的根会话，置顶会话排前、其余按更新时间降序。
+     * 只列当前执行后端返回且可用的工作区；会话按 workspacePath 归属，切区时仍立即可见。
+     */
+    val workspaceSessionGroups: StateFlow<List<WorkspaceSessionGroup>> =
+        combine(workspaceRepository.workspaces, allSessionsFlow) { workspaces, entities ->
+            val sessionsByPath = entities.asSequence()
+                .filter { it.parentId == null }
+                .map { it.toDomain() }
+                .groupBy { it.workspacePath }
+            workspaces.filter { it.available }.map { ws ->
+                WorkspaceSessionGroup(
+                    workspace = ws,
+                    sessions = sessionsByPath[ws.path].orEmpty().sortedWith(
+                        compareByDescending<ChatSession> { it.isPinned }.thenByDescending { it.updatedAt }
+                    )
+                )
+            }
+        }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
     /**
      * 所有根会话的子代理，按父会话 id 分组，供侧边栏会话行就地展开。
      * 用全量查询而非逐行惰加载：同一张表一次读完，避开每展开一行开一个 Flow 的订阅风暴。
      */
-    val subSessionsByParent: StateFlow<Map<String, List<ChatSession>>> = _currentWorkspace
-        .flatMapLatest { path ->
-            if (path.isBlank()) flowOf(emptyMap())
-            else chatSessionDao.getAllSessionsByWorkspace(path).map { list ->
-                list.filter { it.parentId != null }
-                    .groupBy({ it.parentId!! }, { it.toDomain() })
-            }
-        }
-        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap())
+    val subSessionsByParent: StateFlow<Map<String, List<ChatSession>>> =
+        combine(workspaceRepository.workspaces, allSessionsFlow) { workspaces, list ->
+            val paths = workspaces.filter { it.available }.map { it.path }.toSet()
+            list.filter { it.parentId != null && it.workspacePath in paths }
+                .groupBy({ it.parentId!! }, { it.toDomain() })
+        }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap())
 
     // ── 聊天记录全局搜索（限当前工作区）──
     internal val _chatSearchQuery = MutableStateFlow("")

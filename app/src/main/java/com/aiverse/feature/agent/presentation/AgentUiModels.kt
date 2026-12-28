@@ -3,9 +3,11 @@ package com.aiverse.feature.agent.presentation
 import androidx.compose.runtime.Immutable
 import com.aiverse.feature.agent.domain.command.TaskResultSummary
 import com.aiverse.feature.agent.domain.model.AgentImage
+import com.aiverse.feature.agent.domain.model.ChatSession
 import com.aiverse.feature.agent.domain.model.GoalStatus
 import com.aiverse.feature.agent.domain.provider.RetryErrorInfo
 import com.aiverse.feature.workspace.domain.FileEntry
+import com.aiverse.feature.workspace.domain.model.Workspace
 import kotlinx.serialization.Serializable
 
 /**
@@ -114,6 +116,13 @@ sealed interface FileBrowseState {
     data class Success(val nodes: List<FileTreeNode>) : FileBrowseState
     data class Error(val detail: String?) : FileBrowseState
 }
+
+/** 侧边栏会话列表中的一个工作区分组：该工作区及其根会话（置顶优先，其余按更新时间降序）。 */
+@Immutable
+data class WorkspaceSessionGroup(
+    val workspace: Workspace,
+    val sessions: List<ChatSession> = emptyList()
+)
 
 /** 一条聊天记录搜索命中：会话标题 + 消息片段，供侧边栏结果行展示。 */
 @Immutable

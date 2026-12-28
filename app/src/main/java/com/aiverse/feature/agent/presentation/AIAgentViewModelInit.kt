@@ -349,6 +349,12 @@ import com.aiverse.feature.agent.presentation.run.updateQueuedRequest
                 if (_activePluginSession.value != null) clearPluginSessionState(restoreLocalSessionId = false)
 
                 val recent = sessionUseCase.getMostRecentSessionOfWorkspace(path)
+                // 侧边栏跨工作区直接点会话：切区落地后优先回到用户点的会话，不用最近的或新建的。
+                val pendingTarget = pendingSessionOnWorkspaceSwitch
+                    ?.takeIf { it.first == path }
+                    ?.second
+                    ?.takeIf { sessionUseCase.getSessionById(it) != null }
+                if (pendingSessionOnWorkspaceSwitch?.first == path) pendingSessionOnWorkspaceSwitch = null
                 // Activity 被回收重建时，若原会话仍在运行，优先回到它，而不是跳去新会话。
                 val saved = sessionSelectionStore.load()
                 val savedId = saved.first?.takeIf { saved.second == path }?.takeIf {
@@ -364,6 +370,7 @@ import com.aiverse.feature.agent.presentation.run.updateQueuedRequest
                         startupMode == StartupSessionMode.NEW_SESSION && sessionUseCase.isSessionEmpty(it)
                 }
                 val targetId = when {
+                    pendingTarget != null -> pendingTarget
                     runningSaved != null -> runningSaved
                     recent == null -> createAndUpsertSession(path)
                     startupMode == StartupSessionMode.RECENT_SESSION -> savedId ?: recent.id

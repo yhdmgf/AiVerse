@@ -99,6 +99,7 @@ import com.aiverse.feature.agent.presentation.BrowseClipboard
 import com.aiverse.feature.agent.presentation.BrowseSortMode
 import com.aiverse.feature.agent.presentation.FileBrowseState
 import com.aiverse.feature.agent.presentation.FileTreeNode
+import com.aiverse.feature.agent.presentation.WorkspaceSessionGroup
 import com.aiverse.feature.plugins.domain.session.PluginSessionGroup
 import com.aiverse.feature.plugins.domain.session.PluginSessionSummary
 import com.aiverse.feature.plugins.domain.PluginUiSlots
@@ -159,6 +160,8 @@ private val DrawerPluginListMaxHeight = 240.dp
 @Composable
 fun ChatDrawerContent(
     sessions: List<ChatSession>,
+    workspaceSessionGroups: List<WorkspaceSessionGroup> = emptyList(),
+    currentWorkspacePath: String? = null,
     currentSessionId: String?,
     pluginSessionGroups: List<PluginSessionGroup> = emptyList(),
     currentPluginSessionId: String? = null,
@@ -308,7 +311,10 @@ fun ChatDrawerContent(
 
     // 点击会话/重开侧边栏保持原滚动位置；仅当同一会话的最后回复时间变化（发消息/收到回复）时滚回顶部。
     var lastTouched by remember { mutableStateOf<Pair<String?, Long?>?>(null) }
-    val currentUpdatedAt = sessions.firstOrNull { it.id == currentSessionId }?.updatedAt
+    val currentUpdatedAt = workspaceSessionGroups.asSequence()
+        .flatMap { it.sessions.asSequence() }
+        .firstOrNull { it.id == currentSessionId }?.updatedAt
+        ?: sessions.firstOrNull { it.id == currentSessionId }?.updatedAt
     LaunchedEffect(currentSessionId, currentUpdatedAt) {
         val cur = currentSessionId to currentUpdatedAt
         val prev = lastTouched
@@ -381,9 +387,14 @@ fun ChatDrawerContent(
                             color = MaterialTheme.colorScheme.onSurface,
                             modifier = Modifier.weight(1f)
                         )
-                        val allSessionIds: List<String> = remember(sessions, subSessionsByParent) {
+                        val allSessionIds: List<String> = remember(workspaceSessionGroups, sessions, subSessionsByParent) {
                             val ids = mutableListOf<String>()
-                            sessions.forEach { s ->
+                            val visible = if (workspaceSessionGroups.isNotEmpty()) {
+                                workspaceSessionGroups.flatMap { it.sessions }
+                            } else {
+                                sessions
+                            }
+                            visible.forEach { s ->
                                 ids.add(s.id)
                                 subSessionsByParent[s.id]?.forEach { sub -> ids.add(sub.id) }
                             }
@@ -466,6 +477,8 @@ fun ChatDrawerContent(
             when (selectedTab) {
                 0 -> SessionListTab(
                     sessions = sessions,
+                    workspaceSessionGroups = workspaceSessionGroups,
+                    currentWorkspacePath = currentWorkspacePath,
                     currentSessionId = currentSessionId,
                     pluginSessionGroups = pluginSessionGroups,
                     currentPluginSessionId = currentPluginSessionId,
@@ -854,6 +867,8 @@ fun ChatDrawerContent(
 @Composable
 private fun SessionListTab(
     sessions: List<ChatSession>,
+    workspaceSessionGroups: List<WorkspaceSessionGroup>,
+    currentWorkspacePath: String?,
     currentSessionId: String?,
     pluginSessionGroups: List<PluginSessionGroup>,
     currentPluginSessionId: String?,
@@ -876,6 +891,8 @@ private fun SessionListTab(
     if (searchQuery.isBlank()) {
         SessionListContent(
             sessions = sessions,
+            workspaceSessionGroups = workspaceSessionGroups,
+            currentWorkspacePath = currentWorkspacePath,
             currentSessionId = currentSessionId,
             pluginSessionGroups = pluginSessionGroups,
             currentPluginSessionId = currentPluginSessionId,
@@ -897,10 +914,16 @@ private fun SessionListTab(
     }
 }
 
-/** Tab0 的会话列表本体（按最后回复时间分组）。带子代理的会话行尾有展开箭头，展开后在其下方缩进列出子代理。 */
+/**
+ * Tab0 的会话列表本体：按工作区分组（当前执行后端可见且可用的工作区都会列出），
+ * 工作区组可折叠；组内再按「置顶 / 今天 / 昨天 / ...」分组，置顶分组也各工作区独立、可单独折叠。
+ * 带子代理的会话行尾有展开箭头，展开后在其下方缩进列出子代理。
+ */
 @Composable
 private fun SessionListContent(
     sessions: List<ChatSession>,
+    workspaceSessionGroups: List<WorkspaceSessionGroup>,
+    currentWorkspacePath: String?,
     currentSessionId: String?,
     pluginSessionGroups: List<PluginSessionGroup>,
     currentPluginSessionId: String?,
@@ -918,7 +941,7 @@ private fun SessionListContent(
     onLongClick: (ChatSession) -> Unit
 ) {
     val t = LocalUIDensityTokens.current
-    if (sessions.isEmpty() && pluginSessionGroups.isEmpty()) {
+    if (workspaceSessionGroups.isEmpty() && sessions.isEmpty() && pluginSessionGroups.isEmpty()) {
         Box(
             modifier = Modifier.fillMaxSize(),
             contentAlignment = Alignment.Center
@@ -938,27 +961,36 @@ private fun SessionListContent(
             restore = { it.toSet() }
         )
     ) { mutableStateOf(emptySet<String>()) }
-    // 分组折叠状态：按分组 key 记忆；默认全部展开。
+    // 工作区折叠状态：按工作区路径记忆；默认全部展开。
+    var collapsedWorkspaces by rememberSaveable(
+        stateSaver = listSaver<Set<String>, String>(
+            save = { it.toList() },
+            restore = { it.toSet() }
+        )
+    ) { mutableStateOf(emptySet<String>()) }
+    // 工作区内分组（置顶 / 时间）折叠状态：key 为「工作区路径|分组 key」，各工作区互不影响；默认全部展开。
     var collapsedGroupKeys by rememberSaveable(
         stateSaver = listSaver<Set<String>, String>(
             save = { it.toList() },
             restore = { it.toSet() }
         )
     ) { mutableStateOf(emptySet<String>()) }
-    val groups = remember(sessions) {
+    val groupsByWorkspace = remember(workspaceSessionGroups) {
         val now = System.currentTimeMillis()
-        val pinned = sessions.filter { it.isPinned }
-        val unpinned = sessions.filterNot { it.isPinned }
-        buildList {
-            if (pinned.isNotEmpty()) add(SessionGroup("pinned", pinned))
-            addAll(buildSessionGroups(unpinned, now))
+        workspaceSessionGroups.associate { group ->
+            group.workspace.path to buildList {
+                val pinned = group.sessions.filter { it.isPinned }
+                val unpinned = group.sessions.filterNot { it.isPinned }
+                if (pinned.isNotEmpty()) add(SessionGroup("pinned", pinned))
+                addAll(buildSessionGroups(unpinned, now))
+            }
         }
     }
     LazyColumn(
         state = listState,
         modifier = Modifier.fillMaxSize()
     ) {
-        // 插件会话：不混入时间分组，固定放在本机会话之上；组内顺序保持插件返回顺序。
+        // 插件会话：不混入工作区分组，固定放在本机会话之上；组内顺序保持插件返回顺序。
         pluginSessionGroups.forEach { pluginGroup ->
             item(key = "plugin-group-${pluginGroup.pluginId}", contentType = "group-header") {
                 SettingsGroupHeader(text = pluginGroup.pluginName)
@@ -988,147 +1020,200 @@ private fun SessionListContent(
         }
 
         // 每个分组占一个 item、组内 forEach 全量渲染会让 LazyColumn 失去惰性：
-        // 「最近 30 天」这种分组有上百个会话时，一个 item 就要组合上百行。分组头与会话各自成 item。
-        groups.forEach { group ->
-            val collapsed = group.groupKey in collapsedGroupKeys
-            val selectedInGroup = if (selectionMode) {
-                group.sessions.count { it.id in selectedSessionIds }
-            } else 0
-            item(key = "group-${group.groupKey}", contentType = "group-header") {
-                val label = group.sessions.firstOrNull()?.let { sessionGroupLabel(group.groupKey, it) } ?: ""
+        // 会话较多时，一个 item 就要组合上百行。工作区头、子分组头与会话各自成 item。
+        workspaceSessionGroups.forEach { group ->
+            val wsPath = group.workspace.path
+            val wsCollapsed = wsPath in collapsedWorkspaces
+            val isCurrentWorkspace = wsPath == currentWorkspacePath
+            item(key = "workspace-$wsPath", contentType = "workspace-header") {
                 CollapsibleGroupHeader(
-                    text = label,
-                    expanded = !collapsed,
+                    text = group.workspace.displayLabel,
+                    expanded = !wsCollapsed,
                     onToggle = {
-                        collapsedGroupKeys = if (collapsed) {
-                            collapsedGroupKeys - group.groupKey
+                        collapsedWorkspaces = if (wsCollapsed) {
+                            collapsedWorkspaces - wsPath
                         } else {
-                            collapsedGroupKeys + group.groupKey
+                            collapsedWorkspaces + wsPath
                         }
                     },
                     trailing = {
-                        Text(
-                            text = if (selectionMode && selectedInGroup > 0) {
-                                stringResource(
-                                    R.string.session_group_selected,
-                                    selectedInGroup,
-                                    group.sessions.size
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            if (isCurrentWorkspace) {
+                                Text(
+                                    text = stringResource(R.string.workspace_session_group_current),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.primary
                                 )
-                            } else {
-                                stringResource(R.string.session_group_count, group.sessions.size)
-                            },
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                                Spacer(Modifier.width(t.xs))
+                            }
+                            Text(
+                                text = stringResource(R.string.session_group_count, group.sessions.size),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                     }
                 )
             }
-            if (!collapsed) {
-            itemsIndexed(
-                items = group.sessions,
-                key = { _, session -> session.id },
-                contentType = { _, _ -> "session" }
-            ) { index, session ->
-                Column(
-                    modifier = Modifier.animateItem(
-                        fadeInSpec = motionTween<Float>(Motion.Base),
-                        fadeOutSpec = motionTween<Float>(Motion.Fast),
-                        placementSpec = motionTween<IntOffset>(Motion.Base)
-                    )
-                ) {
-                    if (index > 0) {
-                        if (group.groupKey == "pinned") Spacer(Modifier.height(t.sm)) else SettingsDivider()
+            if (!wsCollapsed) {
+                val subGroups = groupsByWorkspace[wsPath].orEmpty()
+                if (subGroups.isEmpty()) {
+                    item(key = "workspace-empty-$wsPath", contentType = "group-empty") {
+                        Text(
+                            text = stringResource(R.string.workspace_session_group_empty),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                            modifier = Modifier.padding(start = t.xl, end = t.lg, bottom = t.sm)
+                        )
                     }
-                    val state = agentStates[session.id]
-                    val isExecuting = state is AgentUIState.Loading || state is AgentUIState.Streaming
-                    val subSessions = subSessionsByParent[session.id].orEmpty()
-                    val expanded = session.id in expandedIds
-                    val subSelectedCount = subSessions.count { it.id in selectedSessionIds }
-                    ChatSessionRow(
-                        session = session,
-                        selected = if (selectionMode) false else session.id == currentSessionId,
-                        isExecuting = isExecuting,
-                        awaitingPermission = session.id in awaitingPermissionSessionIds,
-                        awaitingQuestion = session.id in awaitingQuestionSessionIds,
-                        selectionMode = selectionMode,
-                        checked = session.id in selectedSessionIds,
-                        triState = if (subSessions.isEmpty()) null else {
-                            when {
-                                subSelectedCount == subSessions.size -> ToggleableState.On
-                                subSelectedCount > 0 -> ToggleableState.Indeterminate
-                                else -> ToggleableState.Off
+                }
+                subGroups.forEach { subGroup ->
+                    val scopedGroupKey = "$wsPath|${subGroup.groupKey}"
+                    val collapsed = scopedGroupKey in collapsedGroupKeys
+                    val selectedInGroup = if (selectionMode) {
+                        subGroup.sessions.count { it.id in selectedSessionIds }
+                    } else 0
+                    item(key = "workspace-group-$scopedGroupKey", contentType = "group-header") {
+                        val label = subGroup.sessions.firstOrNull()
+                            ?.let { sessionGroupLabel(subGroup.groupKey, it) } ?: ""
+                        CollapsibleGroupHeader(
+                            text = label,
+                            expanded = !collapsed,
+                            onToggle = {
+                                collapsedGroupKeys = if (collapsed) {
+                                    collapsedGroupKeys - scopedGroupKey
+                                } else {
+                                    collapsedGroupKeys + scopedGroupKey
+                                }
+                            },
+                            modifier = Modifier.padding(start = t.sm),
+                            trailing = {
+                                Text(
+                                    text = if (selectionMode && selectedInGroup > 0) {
+                                        stringResource(
+                                            R.string.session_group_selected,
+                                            selectedInGroup,
+                                            subGroup.sessions.size
+                                        )
+                                    } else {
+                                        stringResource(R.string.session_group_count, subGroup.sessions.size)
+                                    },
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
                             }
-                        },
-                        onCheckedChange = { onToggleSelectSession(session) },
-                        onClick = {
-                            if (selectionMode) {
-                                onToggleSelectSession(session)
-                            } else {
-                                onSelect(session)
-                            }
-                        },
-                        onLongClick = {
-                            if (selectionMode) {
-                                onToggleSelectSession(session)
-                            } else {
-                                onLongClick(session)
-                            }
-                        },
-                        trailing = if (subSessions.isEmpty()) null else {
-                            {
-                                SubAgentExpandToggle(
-                                    expanded = expanded,
-                                    count = subSessions.size,
-                                    onToggle = {
-                                        expandedIds = if (expanded) {
-                                            expandedIds - session.id
+                        )
+                    }
+                    if (!collapsed) {
+                        itemsIndexed(
+                            items = subGroup.sessions,
+                            key = { _, session -> "workspace-session-${session.id}" },
+                            contentType = { _, _ -> "session" }
+                        ) { index, session ->
+                            Column(
+                                modifier = Modifier
+                                    .padding(start = t.sm)
+                                    .animateItem(
+                                        fadeInSpec = motionTween<Float>(Motion.Base),
+                                        fadeOutSpec = motionTween<Float>(Motion.Fast),
+                                        placementSpec = motionTween<IntOffset>(Motion.Base)
+                                    )
+                            ) {
+                                if (index > 0) {
+                                    if (subGroup.groupKey == "pinned") Spacer(Modifier.height(t.sm)) else SettingsDivider()
+                                }
+                                val state = agentStates[session.id]
+                                val isExecuting = state is AgentUIState.Loading || state is AgentUIState.Streaming
+                                val subSessions = subSessionsByParent[session.id].orEmpty()
+                                val expanded = session.id in expandedIds
+                                val subSelectedCount = subSessions.count { it.id in selectedSessionIds }
+                                ChatSessionRow(
+                                    session = session,
+                                    selected = if (selectionMode) false else session.id == currentSessionId,
+                                    isExecuting = isExecuting,
+                                    awaitingPermission = session.id in awaitingPermissionSessionIds,
+                                    awaitingQuestion = session.id in awaitingQuestionSessionIds,
+                                    selectionMode = selectionMode,
+                                    checked = session.id in selectedSessionIds,
+                                    triState = if (subSessions.isEmpty()) null else {
+                                        when {
+                                            subSelectedCount == subSessions.size -> ToggleableState.On
+                                            subSelectedCount > 0 -> ToggleableState.Indeterminate
+                                            else -> ToggleableState.Off
+                                        }
+                                    },
+                                    onCheckedChange = { onToggleSelectSession(session) },
+                                    onClick = {
+                                        if (selectionMode) {
+                                            onToggleSelectSession(session)
                                         } else {
-                                            expandedIds + session.id
+                                            onSelect(session)
+                                        }
+                                    },
+                                    onLongClick = {
+                                        if (selectionMode) {
+                                            onToggleSelectSession(session)
+                                        } else {
+                                            onLongClick(session)
+                                        }
+                                    },
+                                    trailing = if (subSessions.isEmpty()) null else {
+                                        {
+                                            SubAgentExpandToggle(
+                                                expanded = expanded,
+                                                count = subSessions.size,
+                                                onToggle = {
+                                                    expandedIds = if (expanded) {
+                                                        expandedIds - session.id
+                                                    } else {
+                                                        expandedIds + session.id
+                                                    }
+                                                }
+                                            )
                                         }
                                     }
                                 )
-                            }
-                        }
-                    )
-                    AnimatedVisibility(
-                        visible = expanded,
-                        enter = expandEnter(from = Alignment.Top),
-                        exit = expandExit(towards = Alignment.Top)
-                    ) {
-                        Column {
-                            subSessions.forEach { sub ->
-                                val subState = agentStates[sub.id]
-                                Row(modifier = Modifier.padding(start = t.lg)) {
-                                    ChatSessionRow(
-                                        session = sub,
-                                        selected = if (selectionMode) false else sub.id == currentSessionId,
-                                        isExecuting = subState is AgentUIState.Loading ||
-                                            subState is AgentUIState.Streaming,
-                                        awaitingPermission = sub.id in awaitingPermissionSessionIds,
-                                        selectionMode = selectionMode,
-                                        checked = sub.id in selectedSessionIds,
-                                        onCheckedChange = { onToggleSelectSession(sub) },
-                                        onClick = {
-                                            if (selectionMode) {
-                                                onToggleSelectSession(sub)
-                                            } else {
-                                                onSelect(sub)
-                                            }
-                                        },
-                                        onLongClick = {
-                                            if (selectionMode) {
-                                                onToggleSelectSession(sub)
-                                            } else {
-                                                onLongClick(sub)
+                                AnimatedVisibility(
+                                    visible = expanded,
+                                    enter = expandEnter(from = Alignment.Top),
+                                    exit = expandExit(towards = Alignment.Top)
+                                ) {
+                                    Column {
+                                        subSessions.forEach { sub ->
+                                            val subState = agentStates[sub.id]
+                                            Row(modifier = Modifier.padding(start = t.lg)) {
+                                                ChatSessionRow(
+                                                    session = sub,
+                                                    selected = if (selectionMode) false else sub.id == currentSessionId,
+                                                    isExecuting = subState is AgentUIState.Loading ||
+                                                        subState is AgentUIState.Streaming,
+                                                    awaitingPermission = sub.id in awaitingPermissionSessionIds,
+                                                    selectionMode = selectionMode,
+                                                    checked = sub.id in selectedSessionIds,
+                                                    onCheckedChange = { onToggleSelectSession(sub) },
+                                                    onClick = {
+                                                        if (selectionMode) {
+                                                            onToggleSelectSession(sub)
+                                                        } else {
+                                                            onSelect(sub)
+                                                        }
+                                                    },
+                                                    onLongClick = {
+                                                        if (selectionMode) {
+                                                            onToggleSelectSession(sub)
+                                                        } else {
+                                                            onLongClick(sub)
+                                                        }
+                                                    }
+                                                )
                                             }
                                         }
-                                    )
+                                    }
                                 }
                             }
                         }
                     }
                 }
-            }
             }
         }
     }

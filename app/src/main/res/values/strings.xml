@@ -1585,6 +1585,8 @@
     <string name="session_group_pinned">置顶</string>
     <string name="session_group_month_format">yyyy年M月</string>
     <string name="session_group_count">%1$d</string>
+    <string name="workspace_session_group_current">当前</string>
+    <string name="workspace_session_group_empty">暂无会话</string>
     <string name="session_group_selected">已选 %1$d/%2$d</string>
     <string name="chat_settings">设置</string>
     <string name="chat_pin_session">置顶</string>
