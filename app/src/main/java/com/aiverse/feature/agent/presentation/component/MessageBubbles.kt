@@ -461,7 +461,10 @@ internal fun AgentMessageItem(
                                                     color = userBubbleTextColor,
                                                     modifier = Modifier
                                                         .clip(RoundedCornerShape(t.rXs))
-                                                        .clickable { promptOpen = !promptOpen }
+                                                        .clickable {
+                                                            promptOpen = !promptOpen
+                                                            onToolToggle?.invoke()
+                                                        }
                                                         .padding(vertical = 2.dp)
                                                 )
                                             }
