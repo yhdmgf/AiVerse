@@ -77,7 +77,7 @@
       <aicode-row title="打开文字确认弹窗" subtitle="说明文字与确认操作" @click="dialogOpen = true"></aicode-row>
     </aicode-group>
 
-    <p class="demo-hint">页面里所有组件都来自宿主注入的 AicodeUI，插件不需要打包 Vue 或组件代码。</p>
+    <p class="demo-hint">页面里所有组件都来自随插件打包的 @jieapi/plugin-sdk/ui，Vue、Vue Router 与组件库均不依赖宿主内置资源。</p>
   </div>
 
   <aicode-dialog v-model="inputDialogOpen" title="修改名称"

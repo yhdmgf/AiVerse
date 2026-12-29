@@ -39,16 +39,12 @@ window.aicode.events.on((event) => console.log(event.name, event.payload));
 | --- | --- |
 | `aicode.js` | 页面桥脚本 |
 | `theme.css` | 虚拟路径 `/__aicode/theme.css`，由 App 按当前主题实时生成的 CSS 变量（见下节） |
-| `vue.global.prod.js` | 全局 Vue 构建（仅存量页面兼容） |
-| `vue-router.global.prod.js` | Vue Router 全局构建（仅存量页面兼容） |
-| `aicode-ui-vue.js` | 宿主 UI 组件库（仅存量页面兼容，先加载 Vue） |
-| `ui.css` | 宿主 UI 样式（仅存量页面兼容） |
 | `eruda.min.js` | 页面内调试控制台 |
 | `markdown/` | Markdown 渲染资源 |
 
 ### 页面样式与主题变量
 
-页面引入 `@jieapi/plugin-sdk/ui.css` 后，用下面这套类名就能得到与 App 设置页一致的观感（尺寸对齐 Compose 组件，无需自己写缩进和方框大小）：
+在页面入口引入 `@jieapi/plugin-sdk/ui.css` 后，用下面这套类名就能得到与 App 设置页一致的观感（尺寸对齐 Compose 组件，无需自己写缩进和方框大小）：
 
 | 层级 | 类名 | 宿主给定的样式 |
 | --- | --- | --- |

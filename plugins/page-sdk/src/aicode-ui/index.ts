@@ -2,7 +2,7 @@
  * AiCode Vue 页面组件库（`@jieapi/plugin-sdk/ui`）。
  *
  * 页面入口 `app.use(AicodeUI)` 后即可在模板中使用 `aicode-*` 组件，也可按需导入单个组件。
- * `vue` 由宿主提供（`/__aicode/vue.global.prod.js`），构建时映射到 window.Vue；
+ * `vue` 由插件页面自行打包（`import ... from 'vue'`）；
  * 样式在同目录 ui.css（`@jieapi/plugin-sdk/ui.css`），颜色取自 theme.css 注入的 CSS 变量，
  * 与设置页 Compose 组件同一套尺寸和排版。
  */

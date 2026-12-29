@@ -39,16 +39,12 @@ window.aicode.events.on((event) => console.log(event.name, event.payload));
 | --- | --- |
 | `aicode.js` | page bridge script |
 | `theme.css` | Virtual path `/__aicode/theme.css`: CSS variables generated live from the current theme (see the next section) |
-| `vue.global.prod.js` | global Vue build (kept for legacy pages only) |
-| `vue-router.global.prod.js` | global Vue Router build (kept for legacy pages only) |
-| `aicode-ui-vue.js` | host UI component library (kept for legacy pages only; load Vue first) |
-| `ui.css` | host UI styles (kept for legacy pages only) |
 | `eruda.min.js` | in-page debug console |
 | `markdown/` | Markdown rendering assets |
 
 ### Page Styling and Theme Variables
 
-After importing `@jieapi/plugin-sdk/ui.css`, the class set below gives pages the same look as the app's settings screens (sizes match the Compose components, so you do not have to invent indentation or box sizes):
+After importing `@jieapi/plugin-sdk/ui.css` in the page entry, the class set below gives pages the same look as the app's settings screens (sizes match the Compose components, so you do not have to invent indentation or box sizes):
 
 | Layer | Class | Styles provided by the host |
 | --- | --- | --- |

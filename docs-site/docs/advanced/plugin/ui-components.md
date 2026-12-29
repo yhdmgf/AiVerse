@@ -1,10 +1,10 @@
 ---
-description: "AiVerse 文档「页面样式、组件与事件」：插件页面可使用宿主主题、Vue 组件库和文件订阅，使界面与 App 保持一致，并在数据变化时刷新。"
+description: "AiVerse 文档「页面样式、组件与事件」：插件页面可使用宿主主题、随插件打包的 Vue 组件库和文件订阅，使界面与 App 保持一致，并在数据变化时刷新。"
 ---
 
 # 页面样式、组件与事件
 
-插件页面可使用宿主主题、Vue 组件库和文件订阅，使界面与 App 保持一致，并在数据变化时刷新。
+插件页面可使用宿主主题、随插件打包的 Vue 组件库和文件订阅，使界面与 App 保持一致，并在数据变化时刷新。
 
 ## 主题
 
@@ -90,7 +90,7 @@ const description = ref('');
 
 ### 内置组件清单
 
-`@jieapi/plugin-sdk/ui` 已移植全套组件，面板、配置页、overlay 页面通用。从 `@jieapi/plugin-sdk/ui` 引入 `AicodeUI` 并引入 `@jieapi/plugin-sdk/ui.css` 后即可直接使用，不需要安装任何第三方组件库（宿主内置的 `aicode-ui-vue.js` 与 `/__aicode/ui.css` 仅为存量页面保留）：
+`@jieapi/plugin-sdk/ui` 已移植全套组件，面板、配置页、overlay 页面通用。从 `@jieapi/plugin-sdk/ui` 引入 `AicodeUI` 并引入 `@jieapi/plugin-sdk/ui.css` 后即可直接使用，不需要安装任何第三方组件库；组件库与 Vue 运行时均随插件产物打包：
 
 | 组件 | 用途 |
 | --- | --- |

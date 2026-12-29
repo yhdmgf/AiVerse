@@ -139,6 +139,8 @@ const router = createRouter({
 createApp(App).use(AicodeUI).use(router).mount('#app');
 ```
 
+Vue and the component library are resolved from the plugin project's dependencies and bundled into the page output; the host does not provide a built-in Vue runtime.
+
 Several entries (configuration page, settings section, top-bar menu) can point at one HTML and switch the initial route in the root component according to `aicode.context().pageId`.
 
 ### Single-file component

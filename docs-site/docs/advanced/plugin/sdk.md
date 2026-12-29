@@ -70,7 +70,7 @@ SDK 只做进程侧；页面侧类型通过 `@jieapi/plugin-sdk/page` 与 `@jiea
 | --- | --- | --- |
 | `community.demo-kit` | skills, agents, hooks, tools, workspaceTools | 最小声明式套件 + 项目快照页 |
 | `capability-demo` | tools, uiEntries, shizuku, configPage | 工具 schema、设置页、Shizuku |
-| `ui-gallery` | uiEntries, configPage | 宿主 UI 组件库用法 |
+| `ui-gallery` | uiEntries, configPage | 随插件打包的 UI 组件库用法 |
 | `dev-tools` | workspaceTools | 项目工具抽屉：构建 APK、清缓存 |
 | `memory-manager` | uiEntries | 设置页里的记忆管理面板 |
 | `chat-bridge` | uiEntries, hooks | 页面与进程互发事件 |

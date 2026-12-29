@@ -1,15 +1,14 @@
 ---
-description: "AiVerse Docs — Page Styles, Components and Events: Plugin pages can use the host theme, the Vue component library and file subscriptions, so the interface…"
+description: "AiVerse Docs — Page Styles, Components and Events: Plugin pages can use the host theme, the bundled Vue component library and file subscriptions, so the interface…"
 ---
 
 # Page Styles, Components and Events
 
-Plugin pages can use the host theme, the Vue component library and file subscriptions, so the interface matches the app and refreshes when data changes.
+Plugin pages can use the host theme, the bundled Vue component library and file subscriptions, so the interface matches the app and refreshes when data changes.
 
 ## Theme
 
-Theme variables are provided by the host through `/__aicode/theme.css`; component library styles are imported in the page entry via `@jieapi/plugin-sdk/ui.css`:
-
+Reference the host theme stylesheet in the page HTML shell, and import the bundled component stylesheet from the page entry; see [page build](/en/advanced/plugin/source-build#html-shell):
 ```html
 <link rel="stylesheet" href="/__aicode/theme.css">
 ```
@@ -90,8 +89,7 @@ Component names and prop type hints are in [page type hints](/en/advanced/plugin
 
 ### Built-in component list
 
-`@jieapi/plugin-sdk/ui` ports the complete component set and works across panels, config pages and overlay pages. Import `AicodeUI` from `@jieapi/plugin-sdk/ui` and `@jieapi/plugin-sdk/ui.css`, then use them directly; no third-party component library is needed (the host-bundled `aicode-ui-vue.js` and `/__aicode/ui.css` are kept only for legacy pages):
-
+`@jieapi/plugin-sdk/ui` ships the full component set. Import `AicodeUI` from `@jieapi/plugin-sdk/ui` and `@jieapi/plugin-sdk/ui.css`; the component code and styles are bundled with the plugin and need no third-party component library:
 | Component | Purpose |
 | --- | --- |
 | `aicode-page` | Page root container: background and vertical layout |
