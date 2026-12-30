@@ -26,6 +26,7 @@ class RepoDataFetcher(
     private val repo: String = DEFAULT_REPO,
     private val branch: String = DEFAULT_BRANCH,
     private val defaultMaxAgeMs: Long = DEFAULT_CACHE_MAX_AGE_MS,
+    private val preferRaw: Boolean = false,
     private val client: OkHttpClient = DEFAULT_CLIENT
 ) {
 
@@ -134,20 +135,21 @@ class RepoDataFetcher(
 
     /**
      * 生成候选节点 URL 列表：
-     * 1. jsDelivr (Fastly CDN 加速)
-     * 2. jsDelivr (通用 CDN)
-     * 3. raw.githubusercontent.com (GitHub 官方直连兜底)
+     * 默认 jsDelivr 镜像优先，GitHub raw 源站兜底；[preferRaw] 打开时先走 GitHub raw，
+     * 失败后再依次回退三个 jsDelivr 镜像，避免 CDN 旧缓存挡住最新快照。
      */
-    fun buildCandidateUrls(path: String): List<String> = listOf(
-        // Fastly 加速的 jsDelivr 节点
-        "https://fastly.jsdelivr.net/gh/$owner/$repo@$branch/$path",
-        // 通用 CDN 镜像
-        "https://cdn.jsdelivr.net/gh/$owner/$repo@$branch/$path",
-        // jsDelivr GCore 节点
-        "https://gcore.jsdelivr.net/gh/$owner/$repo@$branch/$path",
-        // GitHub 源站兜底
-        "https://raw.githubusercontent.com/$owner/$repo/$branch/$path"
-    )
+    fun buildCandidateUrls(path: String): List<String> {
+        val mirrors = listOf(
+            // Fastly 加速的 jsDelivr 节点
+            "https://fastly.jsdelivr.net/gh/$owner/$repo@$branch/$path",
+            // 通用 CDN 镜像
+            "https://cdn.jsdelivr.net/gh/$owner/$repo@$branch/$path",
+            // jsDelivr GCore 节点
+            "https://gcore.jsdelivr.net/gh/$owner/$repo@$branch/$path"
+        )
+        val raw = "https://raw.githubusercontent.com/$owner/$repo/$branch/$path"
+        return if (preferRaw) listOf(raw) + mirrors else mirrors + raw
+    }
 
     /**
      * 同步读取磁盘缓存（不发网络）：存在则返回文本，否则 null。

@@ -21,7 +21,11 @@ import kotlinx.coroutines.withContext
 class ContributorWallService @Inject constructor(
     @param:ApplicationContext private val context: Context
 ) {
-    private val repoFetcher = RepoDataFetcher(context, branch = CONTRIBUTORS_BRANCH)
+    private val repoFetcher = RepoDataFetcher(
+        context,
+        branch = CONTRIBUTORS_BRANCH,
+        preferRaw = true
+    )
 
     /**
      * 立即返回本地已有的快照（磁盘缓存优先，其次 APK 内置），不发网络请求。
