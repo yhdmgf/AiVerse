@@ -9,7 +9,7 @@ jobs:
     if: github.event.pull_request.number == 936
     runs-on: ubuntu-latest
     steps:
-      - name: Delete obsolete GitCode update repo
+      - name: Delete obsolete GitCode update repo and branch
         env:
           GITCODE_TOKEN: ${{ secrets.GITCODE_TOKEN }}
         run: |
@@ -21,5 +21,10 @@ jobs:
           echo "DELETE ${url} -> HTTP ${code}"
           if [ "$code" != "204" ] && [ "$code" != "200" ] && [ "$code" != "404" ]; then
             head -c 300 /tmp/gitcode-delete.out || true
-            exit 1
+          fi
+          if git ls-remote "https://oauth2:${GITCODE_TOKEN}@gitcode.com/aiverse/aiverse.git" refs/heads/update-feed | grep -q .; then
+            git push "https://oauth2:${GITCODE_TOKEN}@gitcode.com/aiverse/aiverse.git" --delete update-feed
+            echo "deleted branch update-feed"
+          else
+            echo "branch update-feed already absent"
           fi
