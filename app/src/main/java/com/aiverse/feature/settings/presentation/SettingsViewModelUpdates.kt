@@ -416,7 +416,7 @@ import kotlinx.coroutines.CancellationException
         _updateCheckChannel.value = channel
     }
 
-    /** 更新检查镜像源：开启优先 dl.aivapp.cn，关闭优先 GitHub；失败始终回退另一个。 */
+    /** 更新检查镜像源：开启优先 GitCode 更新源，关闭优先 GitHub；失败始终回退另一个。 */
     internal fun SettingsViewModel.setUpdateCheckUseMirror(enabled: Boolean) {
         updateCheckSettingsRepository.useMirror = enabled
         _updateCheckUseMirror.value = enabled

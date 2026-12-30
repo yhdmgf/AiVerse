@@ -62,7 +62,7 @@ sealed interface UpdateCheckResult {
  * 正式版通道优先请求自有正式版清单 `stable.json`（仅最新正式版），预览版通道优先请求自有预览清单
  * `rc.json`（仅最新 1 个发布：最新是正式版则返回该正式版，否则返回最新 RC）；
  * 两个源的单次总超时均为 15 秒，按更新设置的镜像源开关决定先查哪个：
- * 开启优先 dl.aivapp.cn、关闭优先 GitHub；任一源超时、网络/HTTP/解析失败都会立即切换另一个源，
+ * 开启优先 GitCode 更新源、关闭优先 GitHub；任一源超时、网络/HTTP/解析失败都会立即切换另一个源，
  * 两个源都失败才报错。两者返回同一套 GitHub Release 结构，解析逻辑共用。任一源返回合法数组
  * （包括仅 1 条）即视为成功，不再尝试另一个源。资产下载依次尝试：JSON 的
  * `mirror_download_url`（若有）→ 按 GitHub 资产地址推导的内置 GitCode 镜像 →
@@ -235,15 +235,17 @@ class UpdateCheckService @Inject constructor(
 }
 
 /** 正式版通道只读仅含最新正式版的 stable.json；预览版通道读 rc.json（仅最新 1 个发布）。 */
-internal const val STABLE_UPDATE_FEED_URL = "https://dl.aivapp.cn/stable.json"
-internal const val RC_UPDATE_FEED_URL = "https://dl.aivapp.cn/rc.json"
+internal const val STABLE_UPDATE_FEED_URL =
+    "https://gitcode.com/api/v5/repos/aiverse/aiverse/raw/stable.json?ref=update-feed"
+internal const val RC_UPDATE_FEED_URL =
+    "https://gitcode.com/api/v5/repos/aiverse/aiverse/raw/rc.json?ref=update-feed"
 internal const val GITHUB_RELEASES_API_URL = "https://api.github.com/repos/yhdmgf/AiVerse/releases?per_page=50"
 internal const val UPDATE_FEED_TIMEOUT_SECONDS = 15L
 
 /**
  * 按通道与镜像源开关生成查询顺序：开关只决定哪个源先查，另一个源始终保留为失败回退。
- * - 镜像源开启：先 dl.aivapp.cn，失败再 GitHub；
- * - 镜像源关闭：先 GitHub，失败再 dl.aivapp.cn。
+ * - 镜像源开启：先 GitCode 更新源，失败再 GitHub；
+ * - 镜像源关闭：先 GitHub，失败再 GitCode 更新源。
  */
 internal fun updateFeedUrls(channel: UpdateChannel, useMirror: Boolean = false): List<String> {
     val mirrorUrl = if (channel == UpdateChannel.STABLE) STABLE_UPDATE_FEED_URL else RC_UPDATE_FEED_URL

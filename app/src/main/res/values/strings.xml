@@ -1381,8 +1381,8 @@
     <string name="about_auto_check_update_desc">打开 App 时自动检测新版本</string>
     <string name="about_update_channel">更新通道</string>
     <string name="about_update_mirror">镜像源</string>
-    <string name="about_update_mirror_on_desc">优先使用 dl.aivapp.cn，失败自动切换 GitHub</string>
-    <string name="about_update_mirror_off_desc">优先直连 GitHub，失败自动切换 dl.aivapp.cn</string>
+    <string name="about_update_mirror_on_desc">优先使用 GitCode 更新源，失败自动切换 GitHub</string>
+    <string name="about_update_mirror_off_desc">优先直连 GitHub，失败自动切换 GitCode 更新源</string>
     <string name="about_update_mirror_value_mirror">镜像源优先</string>
     <string name="about_update_mirror_value_github">GitHub 优先</string>
     <string name="about_update_mirror_use_mirror">优先使用镜像源</string>

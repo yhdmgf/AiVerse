@@ -13,7 +13,7 @@ class UpdateFeedSelectionTest {
         assertEquals(
             listOf(
                 "https://api.github.com/repos/yhdmgf/AiVerse/releases?per_page=50",
-                "https://dl.aivapp.cn/stable.json"
+                "https://gitcode.com/api/v5/repos/aiverse/aiverse/raw/stable.json?ref=update-feed"
             ),
             updateFeedUrls(UpdateChannel.STABLE)
         )
@@ -24,7 +24,7 @@ class UpdateFeedSelectionTest {
         assertEquals(
             listOf(
                 "https://api.github.com/repos/yhdmgf/AiVerse/releases?per_page=50",
-                "https://dl.aivapp.cn/rc.json"
+                "https://gitcode.com/api/v5/repos/aiverse/aiverse/raw/rc.json?ref=update-feed"
             ),
             updateFeedUrls(UpdateChannel.LATEST)
         )
@@ -34,14 +34,14 @@ class UpdateFeedSelectionTest {
     fun mirrorOnLoadsMirrorFirstThenGithub() {
         assertEquals(
             listOf(
-                "https://dl.aivapp.cn/stable.json",
+                "https://gitcode.com/api/v5/repos/aiverse/aiverse/raw/stable.json?ref=update-feed",
                 "https://api.github.com/repos/yhdmgf/AiVerse/releases?per_page=50"
             ),
             updateFeedUrls(UpdateChannel.STABLE, useMirror = true)
         )
         assertEquals(
             listOf(
-                "https://dl.aivapp.cn/rc.json",
+                "https://gitcode.com/api/v5/repos/aiverse/aiverse/raw/rc.json?ref=update-feed",
                 "https://api.github.com/repos/yhdmgf/AiVerse/releases?per_page=50"
             ),
             updateFeedUrls(UpdateChannel.LATEST, useMirror = true)
