@@ -4,6 +4,7 @@ import android.content.Context
 import android.os.Build
 import com.aiverse.R
 import com.aiverse.core.markdown.GithubFlavoredMarkdown
+import com.aiverse.core.util.FileLogger
 import com.aiverse.feature.settings.data.repository.UpdateChannel
 import com.aiverse.feature.settings.presentation.component.compareVersions
 import com.aiverse.feature.settings.presentation.component.parseVersionTag
@@ -132,7 +133,10 @@ class UpdateCheckService @Inject constructor(
      */
     private fun fetchReleases(channel: UpdateChannel, useMirror: Boolean): Pair<JsonArray?, String?> {
         var lastError: String? = null
+        val totalStart = System.nanoTime()
         for (feedUrl in updateFeedUrls(channel, useMirror)) {
+            val source = updateSourceLabel(feedUrl)
+            val start = System.nanoTime()
             val req = okhttp3.Request.Builder()
                 .url(feedUrl)
                 .header("Accept", "application/vnd.github+json")
@@ -154,10 +158,36 @@ class UpdateCheckService @Inject constructor(
                 lastError = it.message
                 null
             }
-            if (array != null) return array to null
+            val elapsedMs = (System.nanoTime() - start) / 1_000_000
+            if (array != null) {
+                FileLogger.i(
+                    TAG,
+                    "检查更新成功 source=$source channel=${channelLabel(channel)} elapsedMs=$elapsedMs"
+                )
+                return array to null
+            }
+            FileLogger.i(
+                TAG,
+                "检查更新失败 source=$source channel=${channelLabel(channel)} elapsedMs=$elapsedMs error=${lastError.orEmpty()}"
+            )
         }
+        val totalMs = (System.nanoTime() - totalStart) / 1_000_000
+        FileLogger.i(
+            TAG,
+            "检查更新失败 所有源均不可用 channel=${channelLabel(channel)} elapsedMs=$totalMs error=${lastError.orEmpty()}"
+        )
         return null to lastError
     }
+
+    private fun updateSourceLabel(url: String): String = when {
+        url.startsWith("https://api.github.com/") -> "GitHub API"
+        url.contains("/raw/stable.json") -> "GitCode更新源(stable.json)"
+        url.contains("/raw/rc.json") -> "GitCode更新源(rc.json)"
+        else -> "未知来源"
+    }
+
+    private fun channelLabel(channel: UpdateChannel): String =
+        if (channel == UpdateChannel.STABLE) "正式版" else "预览版"
 
     private fun toVersionUpdate(release: ReleaseInfo): VersionUpdate {
         // App 更新弹窗只展示正文公告：GitHub Release 末尾的 APK 下载说明不进入 App。
@@ -211,6 +241,7 @@ class UpdateCheckService @Inject constructor(
         } ?: emptyList()
 
     private companion object {
+        const val TAG = "UpdateCheckService"
         const val GITHUB_DOWNLOAD_PREFIX = "https://github.com/yhdmgf/AiVerse/releases/download/"
         const val GITCODE_DOWNLOAD_PREFIX = "https://gitcode.com/aiverse/aiverse/releases/download/"
 
