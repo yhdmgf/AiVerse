@@ -235,8 +235,8 @@ def resolve_account(email: str, remote: str) -> tuple[str | None, str | None]:
         return None, None
 
 
-def resolve_profile(login: str) -> tuple[bool, str | None]:
-    """The display name a GitHub account goes by now, distinct from its immutable login.
+def resolve_profile(login: str) -> tuple[bool, str | None, str | None]:
+    """The display name and avatar URL a GitHub account has now.
 
     People rename themselves to something they would rather be called; the commit author name is
     frozen whenever that happened, so it lags behind. Read fresh off the account each run so the
@@ -244,7 +244,7 @@ def resolve_profile(login: str) -> tuple[bool, str | None]:
     failed request, so callers can keep a previously known name when the API is unavailable.
     """
     if shutil.which("gh") is None:
-        return False, None
+        return False, None, None
     result = subprocess.run(
         ["gh", "api", f"users/{urllib.parse.quote(login, safe='')}"],
         capture_output=True, text=True, encoding="utf-8", errors="replace",
@@ -252,11 +252,16 @@ def resolve_profile(login: str) -> tuple[bool, str | None]:
     try:
         payload = json.loads(result.stdout)
         if not isinstance(payload, dict) or payload.get("login") is None:
-            return False, None
+            return False, None, None
         name = payload.get("name")
-        return True, name.strip() if isinstance(name, str) and name.strip() else None
+        avatar = payload.get("avatar_url")
+        return (
+            True,
+            name.strip() if isinstance(name, str) and name.strip() else None,
+            avatar.strip() if isinstance(avatar, str) and avatar.strip() else None,
+        )
     except (json.JSONDecodeError, AttributeError, TypeError):
-        return False, None
+        return False, None, None
 
 
 def remote_slug() -> str:
@@ -324,20 +329,21 @@ def build(network: bool, remote: str, known_path: str = "") -> dict:
                         break
 
         cached = known.get(login, (None, None, None)) if login else (None, None, None)
+        fresh_avatar = None
         if login and network:
-            resolved, fresh_name = resolve_profile(login)
+            resolved, fresh_name, fresh_avatar = resolve_profile(login)
             display_name = fresh_name if resolved else cached[2]
         else:
             display_name = cached[2]
         person["name"] = display_name or person["name"]
         person["login"] = login
-        # Keep every GitHub account's picture on the same canonical URL shape. GitHub redirects
-        # this form to the account's current avatar image, so the snapshot never depends on the
-        # opaque avatar host returned by the API.
+        # Prefer GitHub's own avatar URL (the numeric avatars.githubusercontent.com/u/<id>?v=4
+        # form) so every account in the snapshot uses the same URL shape.
         person["avatarUrl"] = (
-            f"https://github.com/{login}.png?size=256"
-            if login
-            else (avatar_url or cached[1])
+            fresh_avatar
+            or avatar_url
+            or cached[1]
+            or (f"https://github.com/{login}.png?size=256" if login else None)
         )
         # A note is only ever hand-entered (see --extra); a counted contributor has none to show.
         person["note"] = None
