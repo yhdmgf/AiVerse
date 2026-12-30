@@ -69,7 +69,7 @@ class PluginStoreDedupeAndConfirmTest {
         assertTrue(tracker.canSkip("demo.a", 49_999L))
         assertTrue(tracker.canSkip("demo.b", 39_999L))
         assertFalse(tracker.canSkip("demo.b", 40_000L))
-        assertTrue(tracker.canSkip("demo.a", 50_000L))
+        assertFalse(tracker.canSkip("demo.a", 50_000L))
     }
 
     private fun item(source: String, id: String, version: String?) = PluginStoreItem(
