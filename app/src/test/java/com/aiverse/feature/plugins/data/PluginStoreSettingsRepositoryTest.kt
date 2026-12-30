@@ -4,7 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class PluginStoreSettingsRepositoryTest {
-    private val defaultMirror = "https://v6.gh-proxy.org/"
+    private val defaultMirror = "https://gh.aivapp.cn/"
 
     @Test
     fun resolveMirror_usesDefaultWhenUnsetOrBlank() {
@@ -23,5 +23,7 @@ class PluginStoreSettingsRepositoryTest {
     fun resolveMirror_fallsBackToDefaultForRetiredHost() {
         assertEquals(defaultMirror, PluginStoreSettingsRepository.resolveMirror("https://gh-proxy.xyz/"))
         assertEquals(defaultMirror, PluginStoreSettingsRepository.resolveMirror("https://cdn.gh-proxy.xyz/http://github.com"))
+        assertEquals(defaultMirror, PluginStoreSettingsRepository.resolveMirror("https://v6.gh-proxy.org/"))
+        assertEquals(defaultMirror, PluginStoreSettingsRepository.resolveMirror("https://v6.gh-proxy.org/https://github.com/"))
     }
 }

@@ -547,7 +547,7 @@
     <string name="plugins_store_version_label">Version</string>
     <string name="plugins_store_mirror_label">Download mirror</string>
     <string name="plugins_store_mirror_placeholder">https://mirror.example.com/</string>
-    <string name="plugins_store_mirror_hint">Uses https://v6.gh-proxy.org/ by default; leave blank to restore it, or enter another mirror prefix to try it first, falling back to direct on failure</string>
+    <string name="plugins_store_mirror_hint">Uses https://gh.aivapp.cn/ by default; leave blank to restore it, or enter another mirror prefix to try it first, falling back to direct on failure</string>
     <string name="plugins_store_mirror_invalid">Enter a URL starting with http:// or https://</string>
     <string name="plugins_chat_display_section">Chat display transform</string>
     <string name="plugins_chat_display_desc">Allow this plugin to transform how chat messages are displayed; off by default</string>

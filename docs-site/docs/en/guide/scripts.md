@@ -110,7 +110,7 @@ Tap "**＋**" (top right) and choose "**Import from repository or link**":
 - Each entry shows the plugin's own icon on the left: an image URL from the index if present, otherwise the icon matching its built-in icon name, and a generic package icon when neither exists; if the image cannot be fetched, it falls back to the built-in icon.
 - "Incompatible" means the entry's minimum app version is higher than the current one; it cannot be installed.
 - The store index refreshes when you open the store, pull to refresh, or on the startup check; offline it shows the last cache, so freshly published plugins may take a moment.
-- The plugin index, repository API / RAW queries, and plugin packages are all hosted on GitHub: uses the `https://v6.gh-proxy.org/` mirror by default and falls back to direct on failure; a custom mirror URL in Plugin settings is tried first, also falling back to direct on failure. A 2xx mirror response whose content fails to parse also counts as a miss and falls back.
+- The plugin index, repository API / RAW queries, and plugin packages are all hosted on GitHub: uses the `https://gh.aivapp.cn/` mirror by default and falls back to direct on failure; a custom mirror URL in Plugin settings is tried first, also falling back to direct on failure. A 2xx mirror response whose content fails to parse also counts as a miss and falls back.
 - When multiple plugin indexes are enabled, each plugin ID appears only once in the store list, keeping the highest version; equal versions keep the first one seen. Deduplication only affects the displayed list and never modifies any index file.
 - When an installed version is outdated, store entries and the detail page show a `v old → v new` version transition; a failed download keeps the current version.
 
@@ -141,7 +141,7 @@ The header shows the plugin name, author and a "Developer" tag on the left, and 
 | Item | Notes |
 | --- | --- |
 | Third-party plugin sources | Open it to add or remove third-party index URLs (multiple allowed); removal asks for confirmation; the official index is always kept first and cannot be removed |
-| Mirror URL | Speeds up GitHub plugin index, repository queries, and package downloads; uses `https://v6.gh-proxy.org/` by default and leaving it blank restores the default; a custom prefix is tried first and falls back to direct on failure; must start with `http://` or `https://` or it is ignored |
+| Mirror URL | Speeds up GitHub plugin index, repository queries, and package downloads; uses `https://gh.aivapp.cn/` by default and leaving it blank restores the default; a custom prefix is tried first and falls back to direct on failure; must start with `http://` or `https://` or it is ignored |
 | Plugin update reminders | On by default: silently checks installed plugins for newer versions at startup and shows pending updates; turning it off clears the pending list immediately and stops checking |
 | Plugin dependency package manager | `npm` by default, switchable to `pnpm`; takes effect the next time dependencies are prepared; pnpm dependencies are hard-linked from the container's global store |
 | Developer sideloading | See option 4 |

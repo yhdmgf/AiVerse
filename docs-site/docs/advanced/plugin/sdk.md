@@ -102,7 +102,7 @@ SDK 只做进程侧；页面侧类型通过 `@jieapi/plugin-sdk/page` 与 `@jiea
 
 ```bash
 # 1. 取索引，挑一个和目标功能接近的插件
-curl -L https://cdn.gh-proxy.org/https://raw.githubusercontent.com/yhdmgf/aiverserules/main/index.json
+curl -L https://gh.aivapp.cn/https://raw.githubusercontent.com/yhdmgf/aiverserules/main/index.json
 
 # 2. 下载并解压到开发目录（以 dev-tools 为例），目录名随意
 mkdir -p ~/.aiverse/plugin-dev/my-plugin && cd ~/.aiverse/plugin-dev/my-plugin

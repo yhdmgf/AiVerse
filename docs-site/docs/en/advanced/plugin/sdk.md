@@ -102,7 +102,7 @@ A package is exactly what gets installed on the phone (`plugin.json` at the root
 
 ```bash
 # 1. Fetch the index and pick the plugin closest to what you want
-curl -L https://cdn.gh-proxy.org/https://raw.githubusercontent.com/yhdmgf/aiverserules/main/index.json
+curl -L https://gh.aivapp.cn/https://raw.githubusercontent.com/yhdmgf/aiverserules/main/index.json
 
 # 2. Download and unzip into the dev directory (dev-tools here); the folder name is up to you
 mkdir -p ~/.aiverse/plugin-dev/my-plugin && cd ~/.aiverse/plugin-dev/my-plugin

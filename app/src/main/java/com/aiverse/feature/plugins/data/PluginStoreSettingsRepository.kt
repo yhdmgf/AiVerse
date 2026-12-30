@@ -21,13 +21,13 @@ private val Context.pluginStoreSettingsDataStore by preferencesDataStore(
 /**
  * 插件商店的通用设置。
  * 镜像加速地址是 URL 前缀，只作用于 GitHub 托管的索引与插件包；
- * 默认使用内置加速前缀，用户填了自己的镜像则保留用户值。
+ * 默认使用内置 gh.aivapp.cn 加速前缀，用户填了自己的镜像则保留用户值。
  */
 @Singleton
 class PluginStoreSettingsRepository @Inject constructor(
     @param:ApplicationContext private val context: Context
 ) {
-    /** 没有自定义值时使用默认镜像；旧版内置的 gh-proxy.xyz 地址按未设置处理。 */
+    /** 没有自定义值时使用默认镜像；旧版内置默认地址按未设置处理，自动切换到新默认。 */
     val downloadMirror: Flow<String> = context.pluginStoreSettingsDataStore.data.map {
         resolveMirror(it[KEY])
     }
@@ -65,17 +65,17 @@ class PluginStoreSettingsRepository @Inject constructor(
 
     companion object {
         /** 默认镜像前缀；未设置或仍为已下线旧内置地址时使用。 */
-        const val DEFAULT_DOWNLOAD_MIRROR = "https://v6.gh-proxy.org/"
+        const val DEFAULT_DOWNLOAD_MIRROR = "https://gh.aivapp.cn/"
 
-        /** 旧版内置镜像主机，已下线；历史设置里若仍残留该地址则按未设置处理。 */
-        private const val RETIRED_MIRROR_HOST = "gh-proxy.xyz"
+        /** 旧版内置默认镜像主机；历史设置里若仍残留这些地址则按未设置处理，自动切到新默认。 */
+        private val RETIRED_MIRROR_HOSTS = listOf("gh-proxy.xyz", "v6.gh-proxy.org")
 
-        /** 已填写的自定义镜像原样保留；未设置、空白或已下线旧域名回落到默认镜像。 */
+        /** 已填写的自定义镜像原样保留；未设置、空白或旧版默认域名回落到新默认镜像。 */
         internal fun resolveMirror(value: String?): String {
             val text = value?.trim().orEmpty()
             if (text.isEmpty()) return DEFAULT_DOWNLOAD_MIRROR
             val host = runCatching { URI(text).host }.getOrNull()?.lowercase().orEmpty()
-            if (host == RETIRED_MIRROR_HOST || host.endsWith(".$RETIRED_MIRROR_HOST")) {
+            if (RETIRED_MIRROR_HOSTS.any { host == it || host.endsWith(".$it") }) {
                 return DEFAULT_DOWNLOAD_MIRROR
             }
             return text
