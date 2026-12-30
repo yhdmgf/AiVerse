@@ -236,9 +236,9 @@ class UpdateCheckService @Inject constructor(
 
 /** 正式版通道只读仅含最新正式版的 stable.json；预览版通道读 rc.json（仅最新 1 个发布）。 */
 internal const val STABLE_UPDATE_FEED_URL =
-    "https://gitcode.com/api/v5/repos/aiverse/aiverse/raw/stable.json?ref=update-feed"
+    "https://raw.atomgit.com/aiverse/aiverse/raw/update-feed/stable.json"
 internal const val RC_UPDATE_FEED_URL =
-    "https://gitcode.com/api/v5/repos/aiverse/aiverse/raw/rc.json?ref=update-feed"
+    "https://raw.atomgit.com/aiverse/aiverse/raw/update-feed/rc.json"
 internal const val GITHUB_RELEASES_API_URL = "https://api.github.com/repos/yhdmgf/AiVerse/releases?per_page=50"
 internal const val UPDATE_FEED_TIMEOUT_SECONDS = 15L
 
