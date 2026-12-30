@@ -75,7 +75,7 @@ The zip root must be the plugin contents (with `plugin.json`), not an outer fold
 | Source changed | A replacement install revokes the plugin's existing Shizuku and overlay grants and closes open overlays; grant them again |
 | Confirm plugin source | Only for store plugins from a **non-official index**: you must type the plugin's repository URL by hand, every time you install or update; a mismatch cannot continue |
 
-Store plugins from a **non-official index** also go through two confirmation steps before the install preview: first an information page, then a risk notice explaining that third-party code may access files, the network, and session data. On the risk page you must stay for at least **2 seconds** and tick "I have read and understood the risks" before continuing; only then do you type the repository URL. Official plugins skip both steps.
+Store plugins from a **non-official index** also go through two confirmation steps before the install preview: first an information page, then a risk notice explaining that third-party code may access files, the network, and session data. On the risk page you must stay for at least **2 seconds**; once the countdown ends you can confirm and continue, and only then do you type the repository URL. Official plugins skip both steps. After confirming the same plugin ID, if the download fails or the flow is interrupted, retrying that plugin within **30 seconds** skips both steps and retries directly; after 30 seconds the confirmation is required again.
 
 ::: warning Package naming (required for the store)
 Zip files submitted to the store must be named:
@@ -111,6 +111,7 @@ Tap "**＋**" (top right) and choose "**Import from repository or link**":
 - "Incompatible" means the entry's minimum app version is higher than the current one; it cannot be installed.
 - The store index refreshes when you open the store, pull to refresh, or on the startup check; offline it shows the last cache, so freshly published plugins may take a moment.
 - The plugin index, repository API / RAW queries, and plugin packages are all hosted on GitHub: uses the `https://v6.gh-proxy.org/` mirror by default and falls back to direct on failure; a custom mirror URL in Plugin settings is tried first, also falling back to direct on failure. A 2xx mirror response whose content fails to parse also counts as a miss and falls back.
+- When multiple plugin indexes are enabled, each plugin ID appears only once in the store list, keeping the highest version; equal versions keep the first one seen. Deduplication only affects the displayed list and never modifies any index file.
 - When an installed version is outdated, store entries and the detail page show a `v old → v new` version transition; a failed download keeps the current version.
 
 #### Store trending
