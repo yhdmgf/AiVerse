@@ -1,0 +1,25 @@
+name: Cleanup GitCode update feed repo (temporary)
+on:
+  pull_request:
+    types: [opened, synchronize]
+permissions:
+  contents: read
+jobs:
+  cleanup:
+    if: github.event.pull_request.number == 936
+    runs-on: ubuntu-latest
+    steps:
+      - name: Delete obsolete GitCode update repo
+        env:
+          GITCODE_TOKEN: ${{ secrets.GITCODE_TOKEN }}
+        run: |
+          set -euo pipefail
+          url="https://api.gitcode.com/api/v5/repos/aiverse/aiverse-update"
+          code=$(curl -sS -o /tmp/gitcode-delete.out -w '%{http_code}' -X DELETE \
+            -H "Authorization: Bearer ${GITCODE_TOKEN}" \
+            -H "User-Agent: aiverse-cleanup" "$url")
+          echo "DELETE ${url} -> HTTP ${code}"
+          if [ "$code" != "204" ] && [ "$code" != "200" ] && [ "$code" != "404" ]; then
+            head -c 300 /tmp/gitcode-delete.out || true
+            exit 1
+          fi
