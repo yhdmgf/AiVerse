@@ -136,19 +136,23 @@ class RepoDataFetcher(
     /**
      * 生成候选节点 URL 列表：
      * 默认 jsDelivr 镜像优先，GitHub raw 源站兜底；[preferRaw] 打开时先走 GitHub raw，
-     * 失败后再依次回退三个 jsDelivr 镜像，避免 CDN 旧缓存挡住最新快照。
+     * 失败后回退 gh-proxy，避免 CDN 旧缓存挡住最新快照。
      */
     fun buildCandidateUrls(path: String): List<String> {
-        val mirrors = listOf(
+        val raw = "https://raw.githubusercontent.com/$owner/$repo/$branch/$path"
+        if (preferRaw) {
+            return listOf(raw, "https://v6.gh-proxy.org/$raw")
+        }
+        return listOf(
             // Fastly 加速的 jsDelivr 节点
             "https://fastly.jsdelivr.net/gh/$owner/$repo@$branch/$path",
             // 通用 CDN 镜像
             "https://cdn.jsdelivr.net/gh/$owner/$repo@$branch/$path",
             // jsDelivr GCore 节点
-            "https://gcore.jsdelivr.net/gh/$owner/$repo@$branch/$path"
+            "https://gcore.jsdelivr.net/gh/$owner/$repo@$branch/$path",
+            // GitHub 源站兜底
+            raw
         )
-        val raw = "https://raw.githubusercontent.com/$owner/$repo/$branch/$path"
-        return if (preferRaw) listOf(raw) + mirrors else mirrors + raw
     }
 
     /**
