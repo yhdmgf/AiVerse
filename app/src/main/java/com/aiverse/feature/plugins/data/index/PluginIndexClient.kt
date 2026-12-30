@@ -99,7 +99,11 @@ data class PluginReleaseAsset(
     val url: String,
     val size: Long,
     /** 仓库导入时由 `{id}_{version}.zip` 解析出的插件 ID；索引安装保持空串。 */
-    val pluginId: String = ""
+    val pluginId: String = "",
+    /** 主地址全部失败后按顺序尝试的备用地址（例如从 GitHub 包回退到 Gitee 镜像包）。 */
+    val fallbackUrls: List<String> = emptyList(),
+    /** 主地址为 Gitee 包时，失败后用于解析 GitHub 包并回退的空索引插件。 */
+    val fallbackPlugin: PluginIndexPlugin? = null
 )
 
 /** 一条 Release 更新日志；[body] 是 Release 正文的 Markdown。 */
@@ -205,9 +209,9 @@ class PluginIndexClient @Inject constructor(
                     return@withContext PluginIndexSnapshot(index, stale = true, fetchedAt = source.lastFetchedAt)
                 }
             }
-            // 镜像与直连按顺序尝试：返回 2xx 但内容是错误页时，解析失败也算这一路没命中。
+            // 按当前镜像设置与 Gitee 优先顺序尝试；返回 2xx 但内容是错误页时，解析失败也算这一路没命中。
             var lastError: IOException? = null
-            for (url in mirrorCandidates(source.indexUrl)) {
+            for (url in orderedCandidates(source.indexUrl)) {
                 try {
                     val bytes = getBytes(url, MAX_INDEX_BYTES, noCache = forceRefresh)
                     val index = PluginIndexParser.parse(bytes)
@@ -251,7 +255,7 @@ class PluginIndexClient @Inject constructor(
             if (!forceRefresh && (checkedRecently || cachedRecently)) return@withLock cached
 
             val bytes = try {
-                getBytes(mirrorCandidates(url), MAX_INDEX_BYTES, noCache = forceRefresh)
+                getBytes(orderedCandidates(url), MAX_INDEX_BYTES, noCache = forceRefresh)
             } catch (e: HttpStatusException) {
                 if (e.statusCode == 404 || e.statusCode == 410) {
                     file.delete()
@@ -292,13 +296,13 @@ class PluginIndexClient @Inject constructor(
      * 商店图标：缓存未过期直接返回；过期或缺失才回源，下载失败仍返回旧图。
      * 图标 URL 里没有内容指纹，只能靠这条时间戳兜底，否则换了图客户端永远看不到。
      */
-    suspend fun refreshPluginLogo(url: String): PluginLogoCacheEntry? = withContext(Dispatchers.IO) {
+    suspend fun refreshPluginLogo(url: String, pluginId: String? = null): PluginLogoCacheEntry? = withContext(Dispatchers.IO) {
         val file = logoCacheFile(url) ?: return@withContext null
         val lock = logoLocks.computeIfAbsent(url) { Mutex() }
         lock.withLock {
             logoCacheEntry(file)?.takeIf { it.isFresh } ?: run {
                 try {
-                    downloadLogo(url, file)
+                    downloadLogo(url, pluginId, file)
                 } catch (e: IOException) {
                     return@withLock logoCacheEntry(file)
                 }
@@ -321,25 +325,31 @@ class PluginIndexClient @Inject constructor(
     }
 
     /**
-     * GitHub API 的候选地址：直连优先、用户镜像兜底。
-     *
-     * 官方 API 一直直连 `api.github.com`。镜像转发对 API 只是多一跳，
-     * 还可能把大 JSON 截断/返回 HTML 错误页，表现就是「星标 0 能出、下载量却空」。
+     * GitHub API 的候选地址：跟随统一的镜像优先顺序；未填写镜像时直连。
+     * API 没有 Gitee 镜像，因此 Gitee 不参与 API 候选。
      */
-    private suspend fun apiCandidates(url: String): List<String> =
-        listOf(url) + mirrorCandidates(url).filter { it != url }
+    private suspend fun apiCandidates(url: String): List<String> = orderedCandidates(url)
 
-    private suspend fun mirrorCandidates(url: String): List<String> {
-        // 默认使用内置镜像前缀；用户填了自定义镜像就先走用户镜像、失败再直连。
-        // 镜像只代理 GitHub 托管的地址：自建来源（任意域名）原样直连，避免无意义的一次 403。
-        if (!isGitHubHosted(url)) return listOf(url)
+    /**
+     * 插件商店统一候选顺序：
+     * - 填写了自定义镜像：用户镜像 → GitHub 直连 → Gitee 对应地址；
+     * - 未填写镜像：Gitee 对应地址 → GitHub 直连；
+     * - 非 GitHub 域名（含已经是 Gitee 的地址）：原样直连。
+     *
+     * [giteeUrl] 用于无法从 URL 直接推导的 Gitee 资源（例如插件图标放在 icons/<id>/ 下）。
+     */
+    private suspend fun orderedCandidates(url: String, giteeUrl: String? = null): List<String> {
+        if (!isGitHubHosted(url)) return listOfNotNull(url, giteeUrl).distinct()
+        val gitee = giteeUrl ?: PluginGiteeMirror.alternateUrl(url)
         val mirror = storeSettingsRepository.downloadMirror.first()
-        val prefix = PluginStoreSettingsRepository.mirrorPrefix(mirror) ?: run {
-            FileLogger.i(TAG, "通道=直连（未配置镜像）: $url")
-            return listOf(url)
+        val prefix = PluginStoreSettingsRepository.mirrorPrefix(mirror)
+        val candidates = if (prefix != null) {
+            listOfNotNull("$prefix/$url", url, gitee).distinct()
+        } else {
+            listOfNotNull(gitee, url).distinct()
         }
-        FileLogger.i(TAG, "通道=镜像优先（失败再直连）: $prefix/$url")
-        return listOf("$prefix/$url", url)
+        FileLogger.i(TAG, "通道=${if (prefix != null) "镜像→直连→Gitee" else "Gitee→直连"}: ${candidates.joinToString(" -> ")}")
+        return candidates
     }
 
     /** 索引 / RAW / API / Release 资产 / 头像这些 GitHub 域；自定义来源不在其列。 */
@@ -379,31 +389,88 @@ class PluginIndexClient @Inject constructor(
     private val repoReleasesCache = java.util.concurrent.ConcurrentHashMap<String, CachedRepoReleases>()
     private val repoReleasesLocks = java.util.concurrent.ConcurrentHashMap<String, Mutex>()
 
-    private fun releaseCacheKey(plugin: PluginIndexPlugin): String =
+    private fun releaseCacheKey(
+        plugin: PluginIndexPlugin,
+        officialSource: Boolean,
+        hasCustomMirror: Boolean
+    ): String =
         listOf(
             plugin.repository,
             plugin.id,
             plugin.version.orEmpty(),
-            plugin.packageUrl.orEmpty()
+            plugin.packageUrl.orEmpty(),
+            if (officialSource) "official:${hasCustomMirror}" else "other"
         ).joinToString("|")
 
     /**
      * 详情页打开时先跑一遍解析，把结果放进缓存；用户点安装时通常直接命中，
      * 「解析中」一闪而过。失败不抛出，等真正安装时再报错。
      */
-    suspend fun prefetchRelease(plugin: PluginIndexPlugin) {
-        runCatching { resolveRelease(plugin) }
+    suspend fun prefetchRelease(plugin: PluginIndexPlugin, source: PluginIndexSource? = null) {
+        runCatching { resolveRelease(plugin, source) }
     }
 
-    suspend fun resolveRelease(plugin: PluginIndexPlugin): PluginReleaseAsset = withContext(Dispatchers.IO) {
-        val key = releaseCacheKey(plugin)
+    /**
+     * 解析插件安装包。官方索引的插件在 Gitee 有同名包：
+     * - 未填写自定义镜像：先直接返回 Gitee 包，下载失败再回退解析 GitHub 包；
+     * - 填写了自定义镜像：先按原逻辑解析 GitHub 包（镜像 → 直连），再把 Gitee 包作为最后回退；
+     * - 非官方来源：保持原有 GitHub 解析逻辑。
+     */
+    suspend fun resolveRelease(
+        plugin: PluginIndexPlugin,
+        source: PluginIndexSource? = null
+    ): PluginReleaseAsset = withContext(Dispatchers.IO) {
+        val officialSource = source?.id == PluginIndexDefaults.OFFICIAL_ID
+        val hasCustomMirror = PluginStoreSettingsRepository.mirrorPrefix(
+            storeSettingsRepository.downloadMirror.first()
+        ) != null
+        val key = releaseCacheKey(plugin, officialSource, hasCustomMirror)
         releaseCache[key]?.takeIf { it.expiresAt > System.currentTimeMillis() }?.let { return@withContext it.asset }
-        val asset = resolveReleaseUncached(plugin)
+        val asset = resolveReleaseUncached(plugin, officialSource, hasCustomMirror)
         releaseCache[key] = CachedRelease(asset, System.currentTimeMillis() + RELEASE_CACHE_TTL_MS)
         asset
     }
 
-    private suspend fun resolveReleaseUncached(plugin: PluginIndexPlugin): PluginReleaseAsset = withContext(Dispatchers.IO) {
+    private suspend fun resolveReleaseUncached(
+        plugin: PluginIndexPlugin,
+        officialSource: Boolean,
+        hasCustomMirror: Boolean
+    ): PluginReleaseAsset {
+        val version = plugin.version?.takeIf { it.isNotBlank() }
+        val giteeUrl = if (officialSource && version != null) {
+            PluginGiteeMirror.packageUrl(plugin.id, version)
+        } else {
+            null
+        }
+        if (giteeUrl != null && !hasCustomMirror) {
+            return PluginReleaseAsset(
+                version = version!!,
+                name = assetName(plugin.id, version),
+                url = giteeUrl,
+                size = 0L,
+                fallbackPlugin = plugin
+            )
+        }
+        val githubAsset = try {
+            resolveGithubRelease(plugin)
+        } catch (e: Exception) {
+            if (giteeUrl == null) throw e
+            FileLogger.w(TAG, "GitHub 插件包解析失败，回退 Gitee 镜像包: ${plugin.id}", e)
+            return PluginReleaseAsset(
+                version = version!!,
+                name = assetName(plugin.id, version),
+                url = giteeUrl,
+                size = 0L
+            )
+        }
+        return if (giteeUrl != null) {
+            githubAsset.copy(fallbackUrls = (githubAsset.fallbackUrls + giteeUrl).distinct())
+        } else {
+            githubAsset
+        }
+    }
+
+    private suspend fun resolveGithubRelease(plugin: PluginIndexPlugin): PluginReleaseAsset = withContext(Dispatchers.IO) {
         // ① 商店直接托管包时按直链下载，不依赖作者仓库/改名跳转。
         plugin.packageUrl?.takeIf { it.isNotBlank() }?.let { direct ->
             return@withContext PluginReleaseAsset(
@@ -697,14 +764,38 @@ class PluginIndexClient @Inject constructor(
                 }
                 // 直链包（package_url）不带大小，size=0 时按上限约束；常规包按声明大小精确校验。
                 val maxBytes = if (asset.size > 0) asset.size else MAX_ARCHIVE_BYTES
-                val bytes = getBytes(
-                    mirrorCandidates(asset.url),
-                    maxBytes,
-                    noCache = true,
-                    expectedSize = asset.size.takeIf { it > 0 },
-                    expectZip = true,
-                    onProgress = onProgress
-                )
+                val primaryUrls = buildList {
+                    addAll(orderedCandidates(asset.url))
+                    asset.fallbackUrls.forEach { addAll(orderedCandidates(it)) }
+                }.distinct()
+                val bytes = try {
+                    getBytes(
+                        primaryUrls,
+                        maxBytes,
+                        noCache = true,
+                        expectedSize = asset.size.takeIf { it > 0 },
+                        expectZip = true,
+                        onProgress = onProgress
+                    )
+                } catch (e: PluginDownloadCancelledException) {
+                    throw e
+                } catch (e: IOException) {
+                    val fallbackPlugin = asset.fallbackPlugin ?: throw e
+                    FileLogger.w(TAG, "Gitee 插件包下载失败，回退 GitHub: ${fallbackPlugin.id}", e)
+                    val fallbackAsset = resolveGithubRelease(fallbackPlugin)
+                    val fallbackUrls = buildList {
+                        addAll(orderedCandidates(fallbackAsset.url))
+                        fallbackAsset.fallbackUrls.forEach { addAll(orderedCandidates(it)) }
+                    }.distinct()
+                    getBytes(
+                        fallbackUrls,
+                        maxBytes,
+                        noCache = true,
+                        expectedSize = fallbackAsset.size.takeIf { it > 0 },
+                        expectZip = true,
+                        onProgress = onProgress
+                    )
+                }
                 val file = File.createTempFile("plugin-${sha256(bytes).take(16)}-", ".zip", context.cacheDir)
                 downloadedFile = file
                 java.io.FileOutputStream(file).use { output ->
@@ -1004,9 +1095,10 @@ class PluginIndexClient @Inject constructor(
         return PluginLogoCacheEntry(file = file, isFresh = fresh)
     }
 
-    private suspend fun downloadLogo(url: String, file: File) {
-        // 图标同样镜像优先，镜像失败直接回源，避免一张图被镜像的偶发 5xx 卡死。
-        val bytes = getBytes(mirrorCandidates(url), MAX_LOGO_BYTES, noCache = true)
+    private suspend fun downloadLogo(url: String, pluginId: String?, file: File) {
+        // 图标遵循统一顺序：填写镜像时镜像 → GitHub 直连 → Gitee；未填写时 Gitee → GitHub 直连。
+        val giteeUrl = pluginId?.let { PluginGiteeMirror.logoUrl(it, url) }
+        val bytes = getBytes(orderedCandidates(url, giteeUrl), MAX_LOGO_BYTES, noCache = true)
         val options = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
         runCatching { android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options) }
         if (options.outWidth <= 0 || options.outHeight <= 0) throw IOException("插件图标格式无效")

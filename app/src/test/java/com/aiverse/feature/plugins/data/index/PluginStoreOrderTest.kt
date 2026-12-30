@@ -65,6 +65,18 @@ class PluginStoreOrderTest {
     }
 
     @Test
+    fun noMirrorFetchesGiteeRankingFirst() = runBlocking {
+        val requests = CopyOnWriteArrayList<Request>()
+        val client = client(mirror = "", onRequest = { requests += it })
+
+        assertEquals(setOf("demo.second", "demo.first"), client.fetchStoreRanking(official, forceRefresh = true)?.scores?.keys)
+        assertEquals(
+            "https://raw.giteeusercontent.com/yhdmgf/aiverserules/raw/main/data/stats.json",
+            requests.single().url.toString()
+        )
+    }
+
+    @Test
     fun failedRefreshFallsBackWithoutReplacingValidCache() = runBlocking {
         var status = 503
         var body = ""

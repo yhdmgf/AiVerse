@@ -119,6 +119,7 @@ internal interface PluginStoreEntryPoint {
 internal fun PluginStoreIconContent(
     logo: String?,
     iconName: String?,
+    pluginId: String? = null,
     tint: Color,
     iconSize: Dp,
     shape: Shape
@@ -146,7 +147,7 @@ internal fun PluginStoreIconContent(
         val entry = withContext(Dispatchers.IO) { client.readPluginLogoCache(logoUrl) }
         if (entry != null) cachedFile = entry.file
         if (entry == null || !entry.isFresh) {
-            val refreshed = withContext(Dispatchers.IO) { client.refreshPluginLogo(logoUrl) }
+            val refreshed = withContext(Dispatchers.IO) { client.refreshPluginLogo(logoUrl, pluginId) }
             if (refreshed != null) cachedFile = refreshed.file
         }
     }
@@ -163,10 +164,10 @@ internal fun PluginStoreIconContent(
                 modifier = Modifier.size(iconSize)
             )
         }
-        // 失败后不再渲染，避免列表滚动时反复重试拉图。
-        if (state != StoreLogoState.FAILED) {
+        // 只渲染已经按镜像/Gitee 顺序下载好的本地缓存，不绕过候选顺序直接请求原始 GitHub 地址。
+        if (state != StoreLogoState.FAILED && cachedFile != null) {
             AsyncImage(
-                model = cachedFile ?: logoUrl,
+                model = cachedFile,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 onSuccess = { state = StoreLogoState.LOADED },

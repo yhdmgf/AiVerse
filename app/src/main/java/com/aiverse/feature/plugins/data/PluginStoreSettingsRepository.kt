@@ -20,14 +20,14 @@ private val Context.pluginStoreSettingsDataStore by preferencesDataStore(
 
 /**
  * 插件商店的通用设置。
- * 镜像加速地址是 URL 前缀，只作用于 GitHub 托管的索引与插件包；
- * 默认使用内置加速前缀，用户填了自己的镜像则保留用户值。
+ * 镜像加速地址是 URL 前缀，只作用于 GitHub 托管的索引、图标与插件包；
+ * 默认不填写镜像（此时插件商店优先使用 Gitee 源），用户填了自己的镜像则保留用户值。
  */
 @Singleton
 class PluginStoreSettingsRepository @Inject constructor(
     @param:ApplicationContext private val context: Context
 ) {
-    /** 没有自定义值时使用默认镜像；旧版内置的 gh-proxy.xyz 地址按未设置处理。 */
+    /** 没有自定义时为空串，由插件商店按 Gitee → GitHub 的顺序访问；旧版内置默认地址按未设置处理。 */
     val downloadMirror: Flow<String> = context.pluginStoreSettingsDataStore.data.map {
         resolveMirror(it[KEY])
     }
@@ -50,7 +50,7 @@ class PluginStoreSettingsRepository @Inject constructor(
         context.pluginStoreSettingsDataStore.edit { it[UPDATE_NOTIFY_KEY] = enabled }
     }
 
-    /** 只接受 http(s) 前缀；空白恢复默认镜像，非法输入直接忽略。 */
+    /** 只接受 http(s) 前缀；空白恢复为不填写镜像，非法输入直接忽略。 */
     suspend fun setDownloadMirror(url: String) {
         val text = url.trim()
         if (text.isNotEmpty() && !isValidMirror(text)) return
@@ -64,19 +64,16 @@ class PluginStoreSettingsRepository @Inject constructor(
     }
 
     companion object {
-        /** 默认镜像前缀；未设置或仍为已下线旧内置地址时使用。 */
-        const val DEFAULT_DOWNLOAD_MIRROR = "https://v6.gh-proxy.org/"
+        /** 旧版内置镜像主机；历史设置里若仍残留这些默认地址则按未填写处理，不再自动启用镜像。 */
+        private val RETIRED_MIRROR_HOSTS = listOf("gh-proxy.xyz", "v6.gh-proxy.org")
 
-        /** 旧版内置镜像主机，已下线；历史设置里若仍残留该地址则按未设置处理。 */
-        private const val RETIRED_MIRROR_HOST = "gh-proxy.xyz"
-
-        /** 已填写的自定义镜像原样保留；未设置、空白或已下线旧域名回落到默认镜像。 */
+        /** 已填写的自定义镜像原样保留；未设置、空白或旧版内置默认地址返回空串。 */
         internal fun resolveMirror(value: String?): String {
             val text = value?.trim().orEmpty()
-            if (text.isEmpty()) return DEFAULT_DOWNLOAD_MIRROR
+            if (text.isEmpty()) return ""
             val host = runCatching { URI(text).host }.getOrNull()?.lowercase().orEmpty()
-            if (host == RETIRED_MIRROR_HOST || host.endsWith(".$RETIRED_MIRROR_HOST")) {
-                return DEFAULT_DOWNLOAD_MIRROR
+            if (RETIRED_MIRROR_HOSTS.any { host == it || host.endsWith(".$it") }) {
+                return ""
             }
             return text
         }

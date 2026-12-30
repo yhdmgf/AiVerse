@@ -290,7 +290,7 @@ class ManagePluginTool @Inject constructor(
             )
         }
 
-        val asset = indexClient.resolveRelease(plugin)
+        val asset = indexClient.resolveRelease(plugin, target.first)
         val packageFile = indexClient.download(asset)
         val preview = when (val result = packageFile.file.inputStream().use { manager.preview(it) }) {
             is PluginPreviewResult.Ready -> result.preview

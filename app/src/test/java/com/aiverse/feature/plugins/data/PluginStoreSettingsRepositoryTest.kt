@@ -4,13 +4,11 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class PluginStoreSettingsRepositoryTest {
-    private val defaultMirror = "https://v6.gh-proxy.org/"
-
     @Test
-    fun resolveMirror_usesDefaultWhenUnsetOrBlank() {
-        assertEquals(defaultMirror, PluginStoreSettingsRepository.resolveMirror(null))
-        assertEquals(defaultMirror, PluginStoreSettingsRepository.resolveMirror(""))
-        assertEquals(defaultMirror, PluginStoreSettingsRepository.resolveMirror("   "))
+    fun resolveMirror_isEmptyWhenUnsetOrBlank() {
+        assertEquals("", PluginStoreSettingsRepository.resolveMirror(null))
+        assertEquals("", PluginStoreSettingsRepository.resolveMirror(""))
+        assertEquals("", PluginStoreSettingsRepository.resolveMirror("   "))
     }
 
     @Test
@@ -20,8 +18,10 @@ class PluginStoreSettingsRepositoryTest {
     }
 
     @Test
-    fun resolveMirror_fallsBackToDefaultForRetiredHost() {
-        assertEquals(defaultMirror, PluginStoreSettingsRepository.resolveMirror("https://gh-proxy.xyz/"))
-        assertEquals(defaultMirror, PluginStoreSettingsRepository.resolveMirror("https://cdn.gh-proxy.xyz/http://github.com"))
+    fun resolveMirror_retiresOldBuiltInDefaults() {
+        assertEquals("", PluginStoreSettingsRepository.resolveMirror("https://gh-proxy.xyz/"))
+        assertEquals("", PluginStoreSettingsRepository.resolveMirror("https://cdn.gh-proxy.xyz/http://github.com"))
+        assertEquals("", PluginStoreSettingsRepository.resolveMirror("https://v6.gh-proxy.org/"))
+        assertEquals("", PluginStoreSettingsRepository.resolveMirror("https://v6.gh-proxy.org/https://github.com/"))
     }
 }

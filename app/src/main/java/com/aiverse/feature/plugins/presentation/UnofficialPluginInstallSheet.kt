@@ -222,6 +222,7 @@ private fun UnofficialInstallInfoStep(
             PluginStoreIconContent(
                 logo = item.plugin.logo,
                 iconName = item.plugin.icon,
+                pluginId = item.plugin.id,
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 iconSize = logoBoxSize / 2,
                 shape = RoundedCornerShape(Radius.mdLarge)

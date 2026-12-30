@@ -705,7 +705,7 @@ class PluginStoreViewModel @Inject constructor(
     fun prefetch(item: PluginStoreItem) {
         if (!item.compatible) return
         viewModelScope.launch(Dispatchers.IO) {
-            runCatching { client.prefetchRelease(item.plugin) }
+            runCatching { client.prefetchRelease(item.plugin, item.source) }
                 .onFailure { FileLogger.w(TAG, "预解析插件失败: ${item.plugin.id}", it) }
         }
     }
@@ -747,7 +747,7 @@ class PluginStoreViewModel @Inject constructor(
         var packageFile: DownloadedPluginPackage? = null
         var stagedPreviewToken: String? = null
         try {
-            val asset = client.resolveRelease(item.plugin)
+            val asset = client.resolveRelease(item.plugin, item.source)
             val downloadedPackage = client.download(asset) { downloaded, total ->
                 val p = if (total > 0) ((downloaded * 100) / total).toInt().coerceIn(0, 100) else 0
                 updateInstallState(identity) { current -> current.copy(installProgress = p) }
@@ -922,7 +922,7 @@ class PluginStoreViewModel @Inject constructor(
         _state.update { it.copy(sharingPluginId = pluginId) }
         viewModelScope.launch(Dispatchers.IO) {
             val result = runCatching {
-                val downloaded = client.download(client.resolveRelease(item.plugin))
+                val downloaded = client.download(client.resolveRelease(item.plugin, item.source))
                 // 下载缓存名是哈希（plugin-{sha}.zip），分享要保留商店包原名，所以拷一份到 share 目录。
                 val shareDir = File(context.cacheDir, "share")
                 shareDir.mkdirs()
@@ -1026,7 +1026,7 @@ class PluginStoreViewModel @Inject constructor(
     private suspend fun resolveAndUpdate(item: PluginStoreItem): Boolean {
         if (!item.compatible) return false
         try {
-            val asset = client.resolveRelease(item.plugin)
+            val asset = client.resolveRelease(item.plugin, item.source)
             val packageFile = client.download(asset)
             val result = packageFile.file.inputStream().use { manager.preview(it) }
             val preview = when (result) {

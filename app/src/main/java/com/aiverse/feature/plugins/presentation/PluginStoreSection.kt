@@ -556,6 +556,7 @@ private fun StorePluginRow(
             PluginStoreIconContent(
                 logo = item.plugin.logo,
                 iconName = item.plugin.icon,
+                pluginId = item.plugin.id,
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 iconSize = t.scale(24),
                 shape = RoundedCornerShape(Radius.mdLarge)
@@ -1168,6 +1169,7 @@ private fun StoreHeaderCard(item: PluginStoreItem, languageTag: String) {
                     PluginStoreIconContent(
                         logo = item.plugin.logo,
                         iconName = item.plugin.icon,
+                        pluginId = item.plugin.id,
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         iconSize = t.scale(26),
                         shape = RoundedCornerShape(Radius.mdLarge)
