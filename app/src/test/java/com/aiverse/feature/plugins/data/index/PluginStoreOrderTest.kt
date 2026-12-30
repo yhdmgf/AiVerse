@@ -242,8 +242,11 @@ class PluginStoreOrderTest {
         assertNull(client.readCachedStoreRanking(official))
         assertNull(client.fetchStoreRanking(official))
         assertEquals(
-            "https://raw.githubusercontent.com/yhdmgf/aiverserules/data/stats.json",
-            requests.single().url.toString()
+            listOf(
+                "https://raw.giteeusercontent.com/yhdmgf/aiverserules/raw/main/data/stats.json",
+                "https://raw.githubusercontent.com/yhdmgf/aiverserules/data/stats.json"
+            ),
+            requests.map { it.url.toString() }
         )
     }
 
@@ -253,9 +256,9 @@ class PluginStoreOrderTest {
         val client = client(status = { 404 }, onRequest = { requests += it })
         assertNull(client.fetchStoreRanking(official))
         assertNull(client.fetchStoreRanking(official))
-        assertEquals(1, requests.size)
-        assertNull(client.fetchStoreRanking(official, forceRefresh = true))
         assertEquals(2, requests.size)
+        assertNull(client.fetchStoreRanking(official, forceRefresh = true))
+        assertEquals(4, requests.size)
     }
 
     @Test
