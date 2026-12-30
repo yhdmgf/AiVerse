@@ -14,7 +14,7 @@
     <a href="https://github.com/yhdmgf/AiVerse/issues">问题反馈</a>
   </p>
   <p align="center">
-    <a href="LICENSE"><img src="assets/badges/license.svg" alt="License GPL-3.0" height="20" /></a>&nbsp;<img src="assets/badges/platform-android.svg" alt="Android Platform" height="20" />&nbsp;<a href="https://github.com/yhdmgf/AiVerse/releases"><img src="https://img.shields.io/github/v/release/yhdmgf/AiVerse?display_name=tag&include_prereleases" alt="Latest Release" height="20" /></a>&nbsp;<img src="assets/badges/kotlin.svg" alt="Kotlin" height="20" />
+    <a href="LICENSE"><img src="docs/badges/license.svg" alt="License GPL-3.0" height="20" /></a>&nbsp;<img src="docs/badges/platform-android.svg" alt="Android Platform" height="20" />&nbsp;<a href="https://github.com/yhdmgf/AiVerse/releases"><img src="https://img.shields.io/github/v/release/yhdmgf/AiVerse?display_name=tag&include_prereleases" alt="Latest Release" height="20" /></a>&nbsp;<img src="docs/badges/kotlin.svg" alt="Kotlin" height="20" />
   </p>
 </p>
 
