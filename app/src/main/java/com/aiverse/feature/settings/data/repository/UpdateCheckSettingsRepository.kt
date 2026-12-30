@@ -40,7 +40,7 @@ class UpdateCheckSettingsRepository @Inject constructor(
         }
 
     /**
-     * 更新检查是否优先使用 GitCode 更新源。
+     * 更新检查是否优先使用 Gitee 更新源。
      * 默认关闭，优先直连 GitHub；开启时优先镜像源，失败仍会切换另一个源。
      */
     var useMirror: Boolean

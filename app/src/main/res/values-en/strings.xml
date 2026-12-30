@@ -1382,8 +1382,8 @@
     <string name="about_auto_check_update_desc">Check for new versions when the app opens</string>
     <string name="about_update_channel">Update Channel</string>
     <string name="about_update_mirror">Mirror source</string>
-    <string name="about_update_mirror_on_desc">Prefer GitCode update feed; fall back to GitHub on failure</string>
-    <string name="about_update_mirror_off_desc">Prefer GitHub; fall back to GitCode update feed on failure</string>
+    <string name="about_update_mirror_on_desc">Prefer Gitee update feed; fall back to GitHub on failure</string>
+    <string name="about_update_mirror_off_desc">Prefer GitHub; fall back to Gitee update feed on failure</string>
     <string name="about_update_mirror_value_mirror">Mirror first</string>
     <string name="about_update_mirror_value_github">GitHub first</string>
     <string name="about_update_mirror_use_mirror">Prefer mirror source</string>

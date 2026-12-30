@@ -341,10 +341,10 @@ jobs:
           name: "v${{ needs.prepare.outputs.full }}"
           tag_name: "v${{ needs.prepare.outputs.full }}"
 
-      - name: 更新 GitCode 更新清单（stable.json / rc.json）
+      - name: 更新 Gitee 更新清单（stable.json / rc.json）
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GITCODE_TOKEN: ${{ secrets.GITCODE_TOKEN }}
+          GITEE_TOKEN: ${{ secrets.GITEE_TOKEN }}
           RELEASE_TAG: v${{ needs.prepare.outputs.full }}
         run: python3 scripts/update_update_feed.py
 

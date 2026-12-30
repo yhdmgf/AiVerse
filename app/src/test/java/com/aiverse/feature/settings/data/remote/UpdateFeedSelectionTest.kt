@@ -13,7 +13,7 @@ class UpdateFeedSelectionTest {
         assertEquals(
             listOf(
                 "https://api.github.com/repos/yhdmgf/AiVerse/releases?per_page=50",
-                "https://raw.atomgit.com/aiverse/aiverse/raw/update-feed/stable.json"
+                "https://raw.giteeusercontent.com/yhdmgf/aiverse-update/raw/main/stable.json"
             ),
             updateFeedUrls(UpdateChannel.STABLE)
         )
@@ -24,7 +24,7 @@ class UpdateFeedSelectionTest {
         assertEquals(
             listOf(
                 "https://api.github.com/repos/yhdmgf/AiVerse/releases?per_page=50",
-                "https://raw.atomgit.com/aiverse/aiverse/raw/update-feed/rc.json"
+                "https://raw.giteeusercontent.com/yhdmgf/aiverse-update/raw/main/rc.json"
             ),
             updateFeedUrls(UpdateChannel.LATEST)
         )
@@ -34,14 +34,14 @@ class UpdateFeedSelectionTest {
     fun mirrorOnLoadsMirrorFirstThenGithub() {
         assertEquals(
             listOf(
-                "https://raw.atomgit.com/aiverse/aiverse/raw/update-feed/stable.json",
+                "https://raw.giteeusercontent.com/yhdmgf/aiverse-update/raw/main/stable.json",
                 "https://api.github.com/repos/yhdmgf/AiVerse/releases?per_page=50"
             ),
             updateFeedUrls(UpdateChannel.STABLE, useMirror = true)
         )
         assertEquals(
             listOf(
-                "https://raw.atomgit.com/aiverse/aiverse/raw/update-feed/rc.json",
+                "https://raw.giteeusercontent.com/yhdmgf/aiverse-update/raw/main/rc.json",
                 "https://api.github.com/repos/yhdmgf/AiVerse/releases?per_page=50"
             ),
             updateFeedUrls(UpdateChannel.LATEST, useMirror = true)

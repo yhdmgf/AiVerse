@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""在 GitHub Release 发布成功后更新 GitCode 更新源里的 stable.json / rc.json。
+"""在 GitHub Release 发布成功后更新 Gitee 更新源（yhdmgf/aiverse-update）里的 stable.json / rc.json。
 
 环境变量：
   RELEASE_TAG         GitHub Release tag，例如 v1.0.8-rc1
   GITHUB_TOKEN        可选，读取 GitHub Release API
-  GITCODE_TOKEN       GitCode 访问令牌（推送 update-feed 分支）
+  GITEE_TOKEN         Gitee 访问令牌（推送 main 分支）
   GH_REPO             默认 yhdmgf/AiVerse
-  UPDATE_FEED_BRANCH  默认 update-feed
+  UPDATE_FEED_BRANCH  默认 main
   FEED_REPO_GIT_URL   可选覆盖仓库地址（本地测试用，可包含 {token}）
   RELEASE_JSON_FILE   可选本地 Release JSON（本地测试用）
 """
@@ -21,14 +21,14 @@ import urllib.request
 from pathlib import Path
 
 GH_REPO = os.environ.get("GH_REPO", "yhdmgf/AiVerse")
-GITCODE_TOKEN = os.environ.get("GITCODE_TOKEN", "")
-BRANCH = os.environ.get("UPDATE_FEED_BRANCH", "update-feed")
+GITEE_TOKEN = os.environ.get("GITEE_TOKEN", "")
+BRANCH = os.environ.get("UPDATE_FEED_BRANCH", "main")
 MIRROR_REPO = os.environ.get("GITCODE_REPO", "aiverse/aiverse")
 
 
 def fail_sanitized(message: str) -> None:
-    if GITCODE_TOKEN:
-        message = message.replace(GITCODE_TOKEN, "***")
+    if GITEE_TOKEN:
+        message = message.replace(GITEE_TOKEN, "***")
     raise SystemExit(message)
 
 
@@ -106,8 +106,8 @@ def write_feed(path: Path, entry: dict) -> None:
 
 
 def main() -> None:
-    if not GITCODE_TOKEN and not os.environ.get("FEED_REPO_GIT_URL"):
-        fail_sanitized("缺少 GITCODE_TOKEN")
+    if not GITEE_TOKEN and not os.environ.get("FEED_REPO_GIT_URL"):
+        fail_sanitized("缺少 GITEE_TOKEN")
 
     release = load_release()
     tag = release["tag_name"]
@@ -116,8 +116,8 @@ def main() -> None:
 
     remote = os.environ.get(
         "FEED_REPO_GIT_URL",
-        "https://oauth2:{token}@gitcode.com/aiverse/aiverse.git",
-    ).replace("{token}", urllib.parse.quote(GITCODE_TOKEN, safe=""))
+        "https://oauth2:{token}@gitee.com/yhdmgf/aiverse-update.git",
+    ).replace("{token}", urllib.parse.quote(GITEE_TOKEN, safe=""))
 
     tmpdir = tempfile.mkdtemp(prefix="aiverse-feed-")
     try:
