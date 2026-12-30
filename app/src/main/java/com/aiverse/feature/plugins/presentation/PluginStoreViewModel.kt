@@ -106,6 +106,27 @@ private fun PluginStoreItem.matchesStoreRanking(ranking: PluginStoreRanking): Bo
     return repository.equals(normalizeRepositoryKey(plugin.repository), ignoreCase = true)
 }
 
+/**
+ * 多索引聚合时按插件 ID 去重：同一 ID 只保留版本最高的一条，版本相同保留先出现的一条。
+ *
+ * 只作用于内存里的商店列表，不改各索引缓存或远端文件；用 LinkedHashMap 一次遍历完成，
+ * 保留首次出现的位置，避免列表随来源到达顺序跳动。版本无法解析时按 0.0.0 兜底比较。
+ */
+internal fun dedupeStoreItemsById(items: List<PluginStoreItem>): List<PluginStoreItem> {
+    if (items.size < 2) return items
+    val bestById = LinkedHashMap<String, PluginStoreItem>(items.size)
+    items.forEach { item ->
+        val existing = bestById[item.plugin.id]
+        if (existing == null ||
+            PluginUpdateLogic.versionOrZero(item.plugin.version) >
+            PluginUpdateLogic.versionOrZero(existing.plugin.version)
+        ) {
+            bestById[item.plugin.id] = item
+        }
+    }
+    return bestById.values.toList()
+}
+
 internal fun rankedStoreCatalog(
     items: List<PluginStoreItem>,
     rankings: Map<String, PluginStoreRanking>
@@ -297,6 +318,8 @@ class PluginStoreViewModel @Inject constructor(
     private var activeInstallIdentity: PluginStoreInstallJobIdentity? = null
     /** 正在进行的安装/下载协程；取消时连同下载 Call 一起断掉。 */
     private var installJob: Job? = null
+    /** 非官方插件确认后的 30 秒免重复确认记录（仅内存，无常驻任务）。 */
+    private val unofficialConfirmTracker = UnofficialInstallConfirmTracker()
 
     init {
         viewModelScope.launch {
@@ -442,10 +465,11 @@ class PluginStoreViewModel @Inject constructor(
             }
             currentCoroutineContext().ensureActive()
             rankingsBySource = cachedRankings
+            val dedupedCachedItems = dedupeStoreItemsById(cachedItems)
             val cachedTrending =
-                computeTrendingEntries(cachedItems, cachedRankings, System.currentTimeMillis())
-            publishStoreItems(cachedItems) {
-                it.copy(refreshing = cachedItems.isNotEmpty(), trendingEntries = cachedTrending)
+                computeTrendingEntries(dedupedCachedItems, cachedRankings, System.currentTimeMillis())
+            publishStoreItems(dedupedCachedItems) {
+                it.copy(refreshing = dedupedCachedItems.isNotEmpty(), trendingEntries = cachedTrending)
             }
             val cachedBySource = cachedItems.groupBy { it.source.id }
             val rankingsRequest = async { fetchStoreRankings(sources, force) }
@@ -495,9 +519,9 @@ class PluginStoreViewModel @Inject constructor(
                     }
                 }
                 // 每回来一个来源就合并发布一次：首屏不再等最慢的那个索引。
-                val merged = sources.flatMap { s ->
+                val merged = dedupeStoreItemsById(sources.flatMap { s ->
                     loadedBySource[s.id] ?: cachedBySource[s.id].orEmpty()
-                }
+                })
                 val trending =
                     computeTrendingEntries(merged, rankingsBySource, System.currentTimeMillis())
                 publishStoreItems(merged) {
@@ -510,7 +534,9 @@ class PluginStoreViewModel @Inject constructor(
                 }
             }
             arrivals.close()
-            val items = sources.flatMap { s -> loadedBySource[s.id] ?: cachedBySource[s.id].orEmpty() }
+            val items = dedupeStoreItemsById(
+                sources.flatMap { s -> loadedBySource[s.id] ?: cachedBySource[s.id].orEmpty() }
+            )
             // 榜单通常比索引快；没等到就先显示缓存榜，稍后补齐。
             val rankingsReady = rankingsRequest.isCompleted
             val firstRankings = if (rankingsReady) rankingsRequest.await() else cachedRankings
@@ -682,6 +708,15 @@ class PluginStoreViewModel @Inject constructor(
             runCatching { client.prefetchRelease(item.plugin) }
                 .onFailure { FileLogger.w(TAG, "预解析插件失败: ${item.plugin.id}", it) }
         }
+    }
+
+    /** 同一非官方插件 ID 在确认后 30 秒内重试时，跳过两步阅读确认。 */
+    fun canSkipUnofficialInstallConfirm(pluginId: String): Boolean =
+        unofficialConfirmTracker.canSkip(pluginId, System.currentTimeMillis())
+
+    /** 记录本次两步确认已完成；只在用户真正点确认后调用。 */
+    fun markUnofficialInstallConfirmed(pluginId: String) {
+        unofficialConfirmTracker.markConfirmed(pluginId, System.currentTimeMillis())
     }
 
     fun install(item: PluginStoreItem) {

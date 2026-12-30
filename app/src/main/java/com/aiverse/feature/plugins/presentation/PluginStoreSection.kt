@@ -685,6 +685,7 @@ internal fun PluginStoreDetailSection(
             },
             onConfirm = {
                 showUnofficialGate = false
+                viewModel.markUnofficialInstallConfirmed(latest.plugin.id)
                 viewModel.install(latest)
             },
             onDismiss = { showUnofficialGate = false }
@@ -733,7 +734,13 @@ internal fun PluginStoreDetailSection(
             progress = state.installProgress,
             error = installError,
             onInstall = {
-                if (latest.official) viewModel.install(latest) else showUnofficialGate = true
+                if (latest.official ||
+                    viewModel.canSkipUnofficialInstallConfirm(latest.plugin.id)
+                ) {
+                    viewModel.install(latest)
+                } else {
+                    showUnofficialGate = true
+                }
             },
             onCancel = viewModel::cancelInstall,
             modifier = Modifier.align(Alignment.BottomCenter)
