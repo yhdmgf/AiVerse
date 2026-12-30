@@ -34,7 +34,6 @@ class MessagePersistenceUseCaseHistoryCacheTest {
             ApplicationProvider.getApplicationContext(),
             AgentDatabase::class.java
         ).allowMainThreadQueries().build()
-        useCase = MessagePersistenceUseCase(db.agentMessageDao(), db, com.aiverse.feature.agent.domain.session.NoOpChatObservationEvents)
     }
 
     @After
@@ -53,8 +52,13 @@ class MessagePersistenceUseCaseHistoryCacheTest {
                 )
             )
         }
-        // 把插入触发的失效通知同步消化掉，之后的缓存命中不受版本号抖动影响。
+        // 把插入触发的失效通知同步消化掉后再注册缓存观察者，避免异步回调在断言期间递增版本号。
         db.invalidationTracker.refreshVersionsSync()
+        useCase = MessagePersistenceUseCase(
+            db.agentMessageDao(),
+            db,
+            com.aiverse.feature.agent.domain.session.NoOpChatObservationEvents
+        )
 
         val first = useCase.buildHistory("s1", "pending")
         assertSame("同版本同 marker 必须复用缓存", first, useCase.buildHistory("s1", "pending"))
