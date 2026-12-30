@@ -19,9 +19,9 @@ What is derived, and from where:
                another branch is not credited for something this app does not contain, and
                counting every ref would double-count what a fork shares with its upstream.
   areas        the paths each person's commits touched, so a badge is a fact and not a guess.
-  account      the GitHub account behind one of the person's commit emails, asked of the API.
-               Where no email is tied to an account there is no photo and the wall draws the
-               person's initial.
+  account      the GitHub account behind one of the person's commit emails, asked of the API,
+               including its current display name for the wall. Where no email is tied to an
+               account there is no photo and the wall draws the person's initial.
 
 Unlike the project this was ported from there is no language dimension: AiVerse ships in two
 languages maintained directly in the tree rather than through a translation platform, so there is
@@ -235,6 +235,30 @@ def resolve_account(email: str, remote: str) -> tuple[str | None, str | None]:
         return None, None
 
 
+def resolve_profile(login: str) -> tuple[bool, str | None]:
+    """The display name a GitHub account goes by now, distinct from its immutable login.
+
+    People rename themselves to something they would rather be called; the commit author name is
+    frozen whenever that happened, so it lags behind. Read fresh off the account each run so the
+    wall follows along. The boolean distinguishes a successful lookup with no display name from a
+    failed request, so callers can keep a previously known name when the API is unavailable.
+    """
+    if shutil.which("gh") is None:
+        return False, None
+    result = subprocess.run(
+        ["gh", "api", f"users/{urllib.parse.quote(login, safe='')}"],
+        capture_output=True, text=True, encoding="utf-8", errors="replace",
+    )
+    try:
+        payload = json.loads(result.stdout)
+        if not isinstance(payload, dict) or payload.get("login") is None:
+            return False, None
+        name = payload.get("name")
+        return True, name.strip() if isinstance(name, str) and name.strip() else None
+    except (json.JSONDecodeError, AttributeError, TypeError):
+        return False, None
+
+
 def remote_slug() -> str:
     url = subprocess.run(
         ["git", "-C", REPO_ROOT, "remote", "get-url", "origin"],
@@ -244,12 +268,13 @@ def remote_slug() -> str:
     return match.group(1) if match else "yhdmgf/AiVerse"
 
 
-def known_accounts() -> dict[str, tuple[str | None, str | None, str | None]]:
+def known_accounts(path: str = "") -> dict[str, tuple[str | None, str | None, str | None]]:
     """Accounts already recorded in the snapshot, so a run without the network changes nothing."""
-    if not os.path.isfile(OUTPUT):
+    snapshot = path or OUTPUT
+    if not os.path.isfile(snapshot):
         return {}
     try:
-        with open(OUTPUT, encoding="utf-8") as handle:
+        with open(snapshot, encoding="utf-8") as handle:
             payload = json.load(handle)
     except (OSError, ValueError):
         return {}
@@ -265,9 +290,9 @@ def known_accounts() -> dict[str, tuple[str | None, str | None, str | None]]:
     return found
 
 
-def build(network: bool, remote: str) -> dict:
+def build(network: bool, remote: str, known_path: str = "") -> dict:
     commits, emails, areas = git_history()
-    known = known_accounts()
+    known = known_accounts(known_path)
 
     people = []
     for name, total in commits.items():
@@ -286,8 +311,9 @@ def build(network: bool, remote: str) -> dict:
     people.sort(key=lambda p: (-p["commits"], p["name"]))
 
     for person in people:
-        # Resolve the GitHub account for the avatar and profile link, but keep the commit author
-        # name as the person's identity on the wall.
+        # Resolve the GitHub account for the avatar and profile link, then read the display name
+        # from that account. Commit author names are frozen when someone renames their profile, so
+        # they stay the identity key but are not necessarily how the person wants to be shown.
         login = LOGIN_OVERRIDES.get(person["name"])
         avatar_url = None
         if login is None:
@@ -298,6 +324,12 @@ def build(network: bool, remote: str) -> dict:
                         break
 
         cached = known.get(login, (None, None, None)) if login else (None, None, None)
+        if login and network:
+            resolved, fresh_name = resolve_profile(login)
+            display_name = fresh_name if resolved else cached[2]
+        else:
+            display_name = cached[2]
+        person["name"] = display_name or person["name"]
         person["login"] = login
         person["avatarUrl"] = avatar_url or cached[1] or (
             f"https://github.com/{login}.png?size=256" if login else None
@@ -473,7 +505,11 @@ def main() -> int:
         if isinstance(parsed, list):
             extra = parsed
 
-    payload = build(network=not (args.no_network or args.check), remote=remote_slug())
+    payload = build(
+        network=not (args.no_network or args.check),
+        remote=remote_slug(),
+        known_path=args.prev,
+    )
     payload["contributors"] = merge_extra(payload["contributors"], extra)
     # Never drop anyone: fold the previous published snapshot back in, so a person whose
     # contribution left no commit (or who simply has not committed lately) stays on the wall.
