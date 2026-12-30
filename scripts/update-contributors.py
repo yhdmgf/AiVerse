@@ -331,8 +331,13 @@ def build(network: bool, remote: str, known_path: str = "") -> dict:
             display_name = cached[2]
         person["name"] = display_name or person["name"]
         person["login"] = login
-        person["avatarUrl"] = avatar_url or cached[1] or (
-            f"https://github.com/{login}.png?size=256" if login else None
+        # Keep every GitHub account's picture on the same canonical URL shape. GitHub redirects
+        # this form to the account's current avatar image, so the snapshot never depends on the
+        # opaque avatar host returned by the API.
+        person["avatarUrl"] = (
+            f"https://github.com/{login}.png?size=256"
+            if login
+            else (avatar_url or cached[1])
         )
         # A note is only ever hand-entered (see --extra); a counted contributor has none to show.
         person["note"] = None
