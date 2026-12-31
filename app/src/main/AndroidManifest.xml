@@ -92,7 +92,13 @@
                 <data android:mimeType="application/x-zip-compressed" />
                 <data android:mimeType="application/x-zip" />
             </intent-filter>
-            <!-- 浏览器 / 其它应用「打开方式」打开插件包 http(s) 直链：只匹配 .zip 路径，避免抢占普通网页。 -->
+            <!-- 其它应用分享链接文本给 AiVerse：从 EXTRA_TEXT / ClipData 提取插件链接。 -->
+            <intent-filter android:label="@string/plugin_import_title">
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+            <!-- 浏览器 / 其它应用「打开方式」打开插件链接：无 MIME 的链接 Intent（只带 data）也要匹配，导入页再校验链接。 -->
             <intent-filter android:label="@string/plugin_import_title">
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -100,8 +106,15 @@
                 <data android:scheme="http" />
                 <data android:scheme="https" />
                 <data android:host="*" />
-                <data android:pathPattern=".*\\.zip" />
-                <data android:pathPattern=".*\\.ZIP" />
+            </intent-filter>
+            <!-- 部分应用打开链接时会显式携带 MIME（如 text/html），单列一个 */* 过滤器匹配。 -->
+            <intent-filter android:label="@string/plugin_import_title">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="http" />
+                <data android:scheme="https" />
+                <data android:host="*" />
                 <data android:mimeType="*/*" />
             </intent-filter>
         </activity>

@@ -782,9 +782,10 @@
     <string name="plugins_export_hint">Export plugin package</string>
     <string name="plugins_export_action">Export</string>
 
-    <!-- Import a plugin directly via the aiverse://?url= protocol (testing) -->
+    <!-- External plugin import: protocol link, open with, shared zip / link text -->
     <string name="plugin_import_title">Import plugin</string>
     <string name="plugin_import_downloading">Downloading plugin…</string>
+    <string name="plugin_import_resolving">Resolving plugin link…</string>
     <string name="plugin_import_reading_file">Reading plugin package…</string>
     <string name="plugin_import_confirm">Install</string>
     <string name="plugin_import_cancel">Cancel</string>

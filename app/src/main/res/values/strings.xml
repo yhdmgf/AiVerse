@@ -781,9 +781,10 @@
     <string name="plugins_export_hint">导出插件包</string>
     <string name="plugins_export_action">导出</string>
 
-    <!-- 通过 aiverse://?url= 协议直接导入插件（测试） -->
+    <!-- 插件外部导入：协议链接、打开方式、分享 zip / 链接文本 -->
     <string name="plugin_import_title">导入插件</string>
     <string name="plugin_import_downloading">正在下载插件…</string>
+    <string name="plugin_import_resolving">正在解析插件链接…</string>
     <string name="plugin_import_reading_file">正在读取插件包…</string>
     <string name="plugin_import_confirm">安装</string>
     <string name="plugin_import_cancel">取消</string>

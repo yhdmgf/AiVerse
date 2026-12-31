@@ -75,6 +75,52 @@ class PluginImportIntentTest {
     }
 
     @Test
+    fun parsesLinkSharedAsPlainText() {
+        val intent = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_TEXT, "推荐这个插件：https://example.com/plugins/demo.zip，直接安装就行")
+        }
+
+        assertEquals(
+            PluginImportRequest.Url("https://example.com/plugins/demo.zip"),
+            parsePluginImportRequest(intent)
+        )
+    }
+
+    @Test
+    fun parsesLinkFromSharedClipDataWhenExtraTextMissing() {
+        val url = "https://aka.doubaocdn.com/s/fMRCRpOsFV"
+        val intent = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            clipData = ClipData.newPlainText("link", url)
+        }
+
+        assertEquals(PluginImportRequest.Url(url), parsePluginImportRequest(intent))
+    }
+
+    @Test
+    fun parsesSharedPluginDeepLink() {
+        val target = "https://example.com/demo.zip"
+        val deepLink = "aiverse://plugin?url=${Uri.encode(target)}"
+        val intent = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_TEXT, "打开 $deepLink")
+        }
+
+        assertEquals(PluginImportRequest.Url(target), parsePluginImportRequest(intent))
+    }
+
+    @Test
+    fun ignoresSharedTextWithoutLink() {
+        val intent = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_TEXT, "只是一段普通文字")
+        }
+
+        assertNull(parsePluginImportRequest(intent))
+    }
+
+    @Test
     fun ignoresUnrelatedIntents() {
         assertNull(parsePluginImportRequest(Intent(Intent.ACTION_MAIN)))
         assertNull(

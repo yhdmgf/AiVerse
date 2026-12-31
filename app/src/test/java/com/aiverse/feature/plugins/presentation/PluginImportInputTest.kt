@@ -29,6 +29,10 @@ class PluginImportInputTest {
             PluginImportInput.DirectLink("https://example.com/plugins/demo.zip?token=abc"),
             classifyPluginImportInput("https://example.com/plugins/demo.zip?token=abc")
         )
+        assertEquals(
+            PluginImportInput.DirectLink("https://aka.doubaocdn.com/s/fMRCRpOsFV"),
+            classifyPluginImportInput("https://aka.doubaocdn.com/s/fMRCRpOsFV")
+        )
     }
 
     @Test

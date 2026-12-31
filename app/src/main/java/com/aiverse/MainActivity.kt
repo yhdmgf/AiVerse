@@ -1669,6 +1669,7 @@ fun AppNavigation(
                 com.aiverse.feature.plugins.presentation.PluginImportRoute(
                     url = pluginImportUrl,
                     uri = pluginImportUri,
+                    requestVersion = pluginImportRequestVersion,
                     onBack = { navController.popBackStack() },
                     onInstalled = {
                         // 安装成功落到设置 → 插件 → 已安装列表；返回栈固定为 对话页 → 设置。
