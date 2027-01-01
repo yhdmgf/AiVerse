@@ -75,6 +75,7 @@ import compose.icons.feathericons.Code
 import compose.icons.feathericons.Globe
 import compose.icons.feathericons.Package
 import compose.icons.feathericons.Terminal
+import compose.icons.feathericons.Zap
 
 /**
  * 插件设置子页面：从插件页右上角「⚙」进入，内容为索引与镜像设置、开发者侧载。
@@ -221,6 +222,13 @@ private fun PluginIndexSettingsSection(
                 onValueChange = onSetDownloadMirror,
                 label = stringResource(R.string.plugins_store_mirror_label),
                 placeholder = stringResource(R.string.plugins_store_mirror_placeholder),
+                leadingIcon = {
+                    Icon(
+                        imageVector = FeatherIcons.Zap,
+                        contentDescription = null,
+                        modifier = Modifier.size(20.dp)
+                    )
+                },
                 supportingText = {
                     Text(
                         stringResource(
