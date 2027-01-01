@@ -55,6 +55,7 @@ import com.aiverse.core.ui.AppSwitch
 import com.aiverse.core.ui.AppTextField
 import com.aiverse.feature.agent.domain.shizuku.ShizukuState
 import com.aiverse.feature.plugins.data.PluginPackageManager
+import com.aiverse.feature.plugins.data.PluginRulesMirror
 import com.aiverse.feature.plugins.data.PluginStoreSettingsRepository
 import com.aiverse.feature.plugins.data.index.PluginIndexSource
 import com.aiverse.feature.plugins.data.index.PluginSourceError
@@ -243,6 +244,22 @@ private fun PluginIndexSettingsSection(
                     expanded = mirrorMenuExpanded,
                     onDismissRequest = { mirrorMenuExpanded = false }
                 ) {
+                    AppMenuItem(
+                        label = stringResource(R.string.plugins_store_mirror_preset_gitee),
+                        checked = PluginRulesMirror.kindOf(downloadMirror) == PluginRulesMirror.Kind.GITEE,
+                        onClick = {
+                            mirrorMenuExpanded = false
+                            onSelectMirrorPreset(PluginStoreSettingsRepository.GITEE_MIRROR)
+                        }
+                    )
+                    AppMenuItem(
+                        label = stringResource(R.string.plugins_store_mirror_preset_gitcode),
+                        checked = PluginRulesMirror.kindOf(downloadMirror) == PluginRulesMirror.Kind.GITCODE,
+                        onClick = {
+                            mirrorMenuExpanded = false
+                            onSelectMirrorPreset(PluginStoreSettingsRepository.GITCODE_MIRROR)
+                        }
+                    )
                     AppMenuItem(
                         label = stringResource(R.string.plugins_store_mirror_preset_default),
                         checked = downloadMirror.trim() == PluginStoreSettingsRepository.DEFAULT_DOWNLOAD_MIRROR,

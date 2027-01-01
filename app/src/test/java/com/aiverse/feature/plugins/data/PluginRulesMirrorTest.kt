@@ -1,0 +1,81 @@
+package com.aiverse.feature.plugins.data
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+class PluginRulesMirrorTest {
+    @Test
+    fun recognizesGiteeBaseAndIndexUrl() {
+        assertEquals(
+            PluginRulesMirror.Kind.GITEE,
+            PluginRulesMirror.kindOf("https://raw.giteeusercontent.com/yhdmgf/aiverserules/raw/main/")
+        )
+        assertEquals(
+            PluginRulesMirror.Kind.GITEE,
+            PluginRulesMirror.kindOf("https://raw.giteeusercontent.com/yhdmgf/aiverserules/raw/main/index.json")
+        )
+    }
+
+    @Test
+    fun recognizesGitCodeApiAndRawUrl() {
+        assertEquals(
+            PluginRulesMirror.Kind.GITCODE,
+            PluginRulesMirror.kindOf("https://api.gitcode.com/api/v5/repos/aiverse/aiverserules/raw/")
+        )
+        assertEquals(
+            PluginRulesMirror.Kind.GITCODE,
+            PluginRulesMirror.kindOf("https://raw.gitcode.com/aiverse/aiverserules/raw/main/index.json")
+        )
+        assertNull(PluginRulesMirror.kindOf("https://v6.gh-proxy.org/"))
+    }
+
+    @Test
+    fun mapsOfficialIndexStatsPackageAndLogoToMirror() {
+        for (kind in PluginRulesMirror.Kind.entries) {
+            val base = PluginRulesMirror.baseUrl(kind)
+            assertEquals(
+                base + "index.json",
+                PluginRulesMirror.officialContentUrl(
+                    kind,
+                    "https://raw.githubusercontent.com/yhdmgf/aiverserules/main/index.json"
+                )
+            )
+            assertEquals(
+                base + "data/stats.json",
+                PluginRulesMirror.officialContentUrl(
+                    kind,
+                    "https://raw.githubusercontent.com/yhdmgf/aiverserules/data/stats.json"
+                )
+            )
+            assertEquals(
+                base + "plugins/demo.plugin/1.2.3/demo.plugin_1.2.3.zip",
+                PluginRulesMirror.packageUrl(kind, "demo.plugin", "1.2.3")
+            )
+            assertEquals(
+                base + "icons/demo.plugin/icon.png",
+                PluginRulesMirror.logoUrl(
+                    kind,
+                    "demo.plugin",
+                    "https://raw.githubusercontent.com/yhdmgf/aiverse-plugins/main/demo.plugin/assets/icon.png"
+                )
+            )
+        }
+    }
+
+    @Test
+    fun leavesOtherGithubRepositoriesUnmapped() {
+        assertNull(
+            PluginRulesMirror.officialContentUrl(
+                PluginRulesMirror.Kind.GITEE,
+                "https://raw.githubusercontent.com/demo/plugins/main/index.json"
+            )
+        )
+        assertNull(
+            PluginRulesMirror.officialContentUrl(
+                PluginRulesMirror.Kind.GITCODE,
+                "https://raw.githubusercontent.com/yhdmgf/aiverserules/dev/index.json"
+            )
+        )
+    }
+}

@@ -65,6 +65,22 @@ class PluginStoreOrderTest {
     }
 
     @Test
+    fun rulesMirrorFailureDoesNotFallBackToGithub() = runBlocking {
+        val requests = CopyOnWriteArrayList<Request>()
+        val client = client(
+            mirror = PluginStoreSettingsRepository.GITEE_MIRROR,
+            status = { 503 },
+            onRequest = { requests += it }
+        )
+
+        assertNull(client.fetchStoreRanking(official, forceRefresh = true))
+        assertEquals(
+            listOf("https://raw.giteeusercontent.com/yhdmgf/aiverserules/raw/main/data/stats.json"),
+            requests.map { it.url.toString() }
+        )
+    }
+
+    @Test
     fun failedRefreshFallsBackWithoutReplacingValidCache() = runBlocking {
         var status = 503
         var body = ""

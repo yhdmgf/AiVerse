@@ -20,8 +20,9 @@ private val Context.pluginStoreSettingsDataStore by preferencesDataStore(
 
 /**
  * 插件商店的通用设置。
- * 镜像加速地址是 URL 前缀，只作用于 GitHub 托管的索引与插件包；
+ * 镜像地址可以是 Gitee / GitCode 的 Rules 镜像仓库，也可以是代理式的 GitHub 加速前缀；
  * 未设置时使用内置 v6.gh-proxy.org 加速前缀，显式留空表示直连，用户填了自己的镜像则保留用户值。
+ * 配置镜像后索引、图标与插件包只走镜像，失败不回退 GitHub。
  */
 @Singleton
 class PluginStoreSettingsRepository @Inject constructor(
@@ -66,6 +67,12 @@ class PluginStoreSettingsRepository @Inject constructor(
     companion object {
         /** 默认镜像前缀；未设置或仍为已下线旧内置地址时使用。 */
         const val DEFAULT_DOWNLOAD_MIRROR = "https://v6.gh-proxy.org/"
+
+        /** Gitee 的 aiverseRules 镜像前缀。 */
+        const val GITEE_MIRROR = PluginRulesMirror.GITEE_BASE
+
+        /** GitCode 的 aiverseRules 镜像前缀（走 API raw，避免 raw.gitcode.com 返回 418）。 */
+        const val GITCODE_MIRROR = PluginRulesMirror.GITCODE_BASE
 
         /** 旧版内置默认镜像主机；历史设置里若仍残留这些地址则按未设置处理，自动切到新默认。 */
         private val RETIRED_MIRROR_HOSTS = listOf("gh-proxy.xyz", "v6.gh-proxy.org")

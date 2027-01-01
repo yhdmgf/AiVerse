@@ -18,6 +18,18 @@ class PluginStoreSettingsRepositoryTest {
     }
 
     @Test
+    fun resolveMirrorKeepsRulesMirrorPresets() {
+        assertEquals(
+            PluginStoreSettingsRepository.GITEE_MIRROR,
+            PluginStoreSettingsRepository.resolveMirror(PluginStoreSettingsRepository.GITEE_MIRROR)
+        )
+        assertEquals(
+            PluginStoreSettingsRepository.GITCODE_MIRROR,
+            PluginStoreSettingsRepository.resolveMirror(PluginStoreSettingsRepository.GITCODE_MIRROR)
+        )
+    }
+
+    @Test
     fun resolveMirror_keepsCustomValue() {
         val custom = "https://mirror.example.com/https://github.com/"
         assertEquals(custom, PluginStoreSettingsRepository.resolveMirror(" $custom "))

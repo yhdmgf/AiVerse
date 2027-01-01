@@ -547,9 +547,11 @@
     <string name="plugins_store_version_label">版本</string>
     <string name="plugins_store_mirror_label">镜像加速地址</string>
     <string name="plugins_store_mirror_placeholder">https://mirror.example.com/</string>
-    <string name="plugins_store_mirror_hint">默认使用 https://v6.gh-proxy.org/；选择直连或留空则不走镜像，填写其他加速前缀后优先走你的镜像，失败自动回退直连</string>
+    <string name="plugins_store_mirror_hint">选择 Gitee / GitCode 后索引、图标与插件包只走所选镜像，失败不回退 GitHub；默认使用 https://v6.gh-proxy.org/，直连或留空则直接访问 GitHub</string>
     <string name="plugins_store_mirror_invalid">请填写 http:// 或 https:// 开头的地址</string>
     <string name="plugins_store_mirror_presets">选择镜像</string>
+    <string name="plugins_store_mirror_preset_gitee">Gitee 镜像</string>
+    <string name="plugins_store_mirror_preset_gitcode">GitCode 镜像</string>
     <string name="plugins_store_mirror_preset_default">默认镜像</string>
     <string name="plugins_store_mirror_preset_direct">直连</string>
     <string name="plugins_chat_display_section">聊天展示转换</string>
@@ -754,6 +756,7 @@
     <string name="plugins_unofficial_read_done">已读完</string>
     <string name="plugins_unofficial_cancel">取消</string>
     <string name="plugins_store_retry">重试</string>
+    <string name="plugins_store_index_cache_fallback">加载失败，已使用上次缓存</string>
     <string name="plugins_store_refresh_done">索引刷新完成</string>
     <string name="plugins_store_refresh_done_failed">索引刷新完成，失败 %1$d 个</string>
     <string name="plugins_store_error_network">无法连接索引仓库，请检查网络或地址。</string>

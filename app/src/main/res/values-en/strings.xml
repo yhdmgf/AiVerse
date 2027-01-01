@@ -547,9 +547,11 @@
     <string name="plugins_store_version_label">Version</string>
     <string name="plugins_store_mirror_label">Download mirror</string>
     <string name="plugins_store_mirror_placeholder">https://mirror.example.com/</string>
-    <string name="plugins_store_mirror_hint">Uses https://v6.gh-proxy.org/ by default; choose Direct or leave blank to skip mirrors, or enter another mirror prefix to try it first, falling back to direct on failure</string>
+    <string name="plugins_store_mirror_hint">With Gitee / GitCode selected, the index, icons and plugin packages use only that mirror and do not fall back to GitHub. https://v6.gh-proxy.org/ is used by default; Direct or blank accesses GitHub directly</string>
     <string name="plugins_store_mirror_invalid">Enter a URL starting with http:// or https://</string>
     <string name="plugins_store_mirror_presets">Choose mirror</string>
+    <string name="plugins_store_mirror_preset_gitee">Gitee mirror</string>
+    <string name="plugins_store_mirror_preset_gitcode">GitCode mirror</string>
     <string name="plugins_store_mirror_preset_default">Default mirror</string>
     <string name="plugins_store_mirror_preset_direct">Direct</string>
     <string name="plugins_chat_display_section">Chat display transform</string>
@@ -755,6 +757,7 @@
     <string name="plugins_unofficial_read_done">Finished reading</string>
     <string name="plugins_unofficial_cancel">Cancel</string>
     <string name="plugins_store_retry">Retry</string>
+    <string name="plugins_store_index_cache_fallback">Load failed, using the last cached data</string>
     <string name="plugins_store_refresh_done">Index refreshed</string>
     <string name="plugins_store_refresh_done_failed">Index refreshed, %1$d failed</string>
     <string name="plugins_store_error_network">Cannot reach the index repository. Check the network or URL.</string>

@@ -270,6 +270,18 @@ internal fun PluginStoreSection(
                         .padding(bottom = Spacing.xs)
                 )
             }
+            if (state.usingCachedIndex) {
+                item(key = "index-cache-fallback", contentType = "hint") {
+                    Text(
+                        text = stringResource(R.string.plugins_store_index_cache_fallback),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.semanticColors.subtleText,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = Spacing.sm, vertical = Spacing.xs)
+                    )
+                }
+            }
             if (storeState == null) {
                 itemsIndexed(
                     items = filteredItems,
@@ -554,6 +566,7 @@ private fun StorePluginRow(
             contentAlignment = Alignment.Center
         ) {
             PluginStoreIconContent(
+                pluginId = item.plugin.id,
                 logo = item.plugin.logo,
                 iconName = item.plugin.icon,
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -1166,6 +1179,7 @@ private fun StoreHeaderCard(item: PluginStoreItem, languageTag: String) {
                     contentAlignment = Alignment.Center
                 ) {
                     PluginStoreIconContent(
+                        pluginId = item.plugin.id,
                         logo = item.plugin.logo,
                         iconName = item.plugin.icon,
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
