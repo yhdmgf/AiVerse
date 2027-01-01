@@ -118,7 +118,7 @@ private fun ImportFailedDialog(
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun PluginPreviewSheet(
+internal fun PluginPreviewSheet(
     state: PluginImportState.Preview,
     onInstall: () -> Unit,
     onDismiss: () -> Unit
