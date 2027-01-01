@@ -8,13 +8,18 @@ import org.junit.Test
 
 class UpdateFeedSelectionTest {
 
+    private val githubUrl = "https://api.github.com/repos/yhdmgf/AiVerse/releases?per_page=50"
+    private val gitcodeStableUrl =
+        "https://raw.gitcode.com/aiverse/aiverse-update/raw/main/stable.json"
+    private val gitcodeRcUrl =
+        "https://raw.gitcode.com/aiverse/aiverse-update/raw/main/rc.json"
+    private val dlStableUrl = "https://dl.aivapp.cn/stable.json"
+    private val dlRcUrl = "https://dl.aivapp.cn/rc.json"
+
     @Test
     fun stableChannelLoadsGithubFirstByDefault() {
         assertEquals(
-            listOf(
-                "https://api.github.com/repos/yhdmgf/AiVerse/releases?per_page=50",
-                "https://dl.aivapp.cn/stable.json"
-            ),
+            listOf(githubUrl, gitcodeStableUrl, dlStableUrl),
             updateFeedUrls(UpdateChannel.STABLE)
         )
     }
@@ -22,35 +27,27 @@ class UpdateFeedSelectionTest {
     @Test
     fun previewChannelLoadsGithubFirstByDefault() {
         assertEquals(
-            listOf(
-                "https://api.github.com/repos/yhdmgf/AiVerse/releases?per_page=50",
-                "https://dl.aivapp.cn/rc.json"
-            ),
+            listOf(githubUrl, gitcodeRcUrl, dlRcUrl),
             updateFeedUrls(UpdateChannel.LATEST)
         )
     }
 
     @Test
-    fun mirrorOnLoadsMirrorFirstThenGithub() {
+    fun mirrorOnLoadsGitcodeFirstThenDlThenGithub() {
         assertEquals(
-            listOf(
-                "https://dl.aivapp.cn/stable.json",
-                "https://api.github.com/repos/yhdmgf/AiVerse/releases?per_page=50"
-            ),
+            listOf(gitcodeStableUrl, dlStableUrl, githubUrl),
             updateFeedUrls(UpdateChannel.STABLE, useMirror = true)
         )
         assertEquals(
-            listOf(
-                "https://dl.aivapp.cn/rc.json",
-                "https://api.github.com/repos/yhdmgf/AiVerse/releases?per_page=50"
-            ),
+            listOf(gitcodeRcUrl, dlRcUrl, githubUrl),
             updateFeedUrls(UpdateChannel.LATEST, useMirror = true)
         )
     }
 
     @Test
-    fun bothFeedSourcesUseFifteenSecondTimeout() {
-        assertEquals(15L, UPDATE_FEED_TIMEOUT_SECONDS)
+    fun threeFeedSourcesUseSixSecondTimeoutForEighteenSecondTotal() {
+        assertEquals(6L, UPDATE_FEED_TIMEOUT_SECONDS)
+        assertEquals(18L, updateFeedUrls(UpdateChannel.STABLE).size * UPDATE_FEED_TIMEOUT_SECONDS)
     }
 
     @Test

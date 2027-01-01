@@ -40,8 +40,8 @@ class UpdateCheckSettingsRepository @Inject constructor(
         }
 
     /**
-     * 更新检查是否优先使用自有镜像源（dl.aivapp.cn）。
-     * 默认关闭，优先直连 GitHub；开启时优先镜像源，失败仍会切换另一个源。
+     * 更新检查是否优先使用自有镜像源（GitCode raw / dl.aivapp.cn）。
+     * 默认关闭，优先直连 GitHub；开启时优先 GitCode raw 与 dl.aivapp.cn，失败仍会回退 GitHub。
      */
     var useMirror: Boolean
         get() = prefs.getBoolean(KEY_USE_MIRROR, false)

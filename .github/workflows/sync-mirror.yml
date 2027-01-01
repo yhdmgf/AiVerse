@@ -66,6 +66,34 @@ jobs:
         run: |
           python3 scripts/sync-gitcode-releases.py --all
 
+      - name: 生成更新清单
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: node scripts/generate-update-manifests.mjs dist/manifests
+
+      - name: 同步更新清单到 GitCode 更新源
+        env:
+          GITCODE_TOKEN: ${{ secrets.GITCODE_TOKEN }}
+        run: |
+          set -euo pipefail
+          GITHUB_SHA=${GITHUB_SHA:-$(git rev-parse HEAD)}
+          FEED_DIR=$(mktemp -d)
+          trap 'rm -rf "$FEED_DIR"' EXIT
+          git clone --depth 1 --branch main \
+            "https://oauth2:${GITCODE_TOKEN}@gitcode.com/aiverse/aiverse-update.git" "$FEED_DIR"
+          git -C "$FEED_DIR" config user.name "yhdmgf"
+          git -C "$FEED_DIR" config user.email "225713231+yhdmgf@users.noreply.github.com"
+          cp dist/manifests/stable.json "$FEED_DIR/stable.json"
+          cp dist/manifests/rc.json "$FEED_DIR/rc.json"
+          git -C "$FEED_DIR" add stable.json rc.json
+          if git -C "$FEED_DIR" diff --cached --quiet; then
+            echo "更新清单未变化，跳过推送"
+          else
+            git -C "$FEED_DIR" commit -m "chore(feed): 同步更新清单 (${GITHUB_SHA:0:7})"
+            git -C "$FEED_DIR" push origin main
+            echo "已推送 stable.json / rc.json 到 GitCode aiverse-update"
+          fi
+
   # ── Gitee 镜像：仅代码/Tag 强制推送，不同步 Release 资产。 ──
   sync-gitee:
     runs-on: ubuntu-latest

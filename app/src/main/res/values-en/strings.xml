@@ -1375,7 +1375,7 @@
     <string name="about_feedback">Feedback</string>
     <string name="about_description">Universal AI Coding Agent for Android · Linux dev environment · Local &amp; remote SSH</string>
     <string name="about_check_update">Check for updates</string>
-    <string name="about_checking_update">Querying GitHub for the latest version…</string>
+    <string name="about_checking_update">Checking for the latest version…</string>
     <string name="about_up_to_date">Already up to date</string>
     <string name="about_up_to_date_detail">Current version v%1$s, already the latest Release on GitHub.</string>
     <string name="about_new_version_found">New version available</string>
@@ -1389,8 +1389,8 @@
     <string name="about_auto_check_update_desc">Check for new versions when the app opens</string>
     <string name="about_update_channel">Update Channel</string>
     <string name="about_update_mirror">Mirror source</string>
-    <string name="about_update_mirror_on_desc">Prefer dl.aivapp.cn; fall back to GitHub on failure</string>
-    <string name="about_update_mirror_off_desc">Prefer GitHub; fall back to dl.aivapp.cn on failure</string>
+    <string name="about_update_mirror_on_desc">Prefer the GitCode update feed; fall back to dl.aivapp.cn, then GitHub</string>
+    <string name="about_update_mirror_off_desc">Prefer GitHub; fall back to the GitCode update feed, then dl.aivapp.cn</string>
     <string name="about_update_mirror_value_mirror">Mirror first</string>
     <string name="about_update_mirror_value_github">GitHub first</string>
     <string name="about_update_mirror_use_mirror">Prefer mirror source</string>

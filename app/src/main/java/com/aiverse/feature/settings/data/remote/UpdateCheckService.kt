@@ -59,14 +59,16 @@ sealed interface UpdateCheckResult {
 /**
  * 从更新源拉取版本信息并生成更新日志。
  *
- * 正式版通道优先请求自有正式版清单 `stable.json`（仅最新正式版），预览版通道优先请求自有预览清单
- * `rc.json`（仅最新 1 个发布：最新是正式版则返回该正式版，否则返回最新 RC）；
- * 两个源的单次总超时均为 15 秒，按更新设置的镜像源开关决定先查哪个：
- * 开启优先 dl.aivapp.cn、关闭优先 GitHub；任一源超时、网络/HTTP/解析失败都会立即切换另一个源，
- * 两个源都失败才报错。两者返回同一套 GitHub Release 结构，解析逻辑共用。任一源返回合法数组
- * （包括仅 1 条）即视为成功，不再尝试另一个源。资产下载依次尝试：JSON 的
- * `mirror_download_url`（若有）→ 按 GitHub 资产地址推导的内置 GitCode 镜像 →
- * `browser_download_url` 官方直链，前一个失败或超时才尝试下一个。
+ * 正式版通道请求正式版清单 `stable.json`（仅最新正式版），预览版通道请求预览清单
+ * `rc.json`（仅最新 1 个发布：最新是正式版则返回该正式版，否则返回最新 RC）。
+ * 共三个更新源，每个源单次总超时 6 秒（依次查询最多 18 秒），按更新设置的镜像源开关决定顺序：
+ * 关闭（默认）依次为 GitHub Releases API → GitCode raw 更新源 → dl.aivapp.cn；
+ * 开启依次为 GitCode raw 更新源 → dl.aivapp.cn → GitHub Releases API。任一源超时、
+ * 网络/HTTP/解析失败都会立即切换下一个源，三个源都失败才报错。三个源返回同一套
+ * GitHub Release 结构，解析逻辑共用。任一源返回合法数组（包括仅 1 条）即视为成功，
+ * 不再尝试后面的源。资产下载依次尝试：JSON 的 `mirror_download_url`（若有）→
+ * 按 GitHub 资产地址推导的内置 GitCode 镜像 → `browser_download_url` 官方直链，
+ * 前一个失败或超时才尝试下一个。
  *
  * 稳定版通道过滤预发布（RC），最新版通道包含预发布；只统计严格高于当前版本的 release，
  * 更新日志按版本从高到低拼接（版本号 + 正文，轻量清理 markdown 标题/粗体）。
@@ -124,9 +126,10 @@ class UpdateCheckService @Inject constructor(
         }
 
     /**
-     * 按更新通道依次尝试自有源与 GitHub Releases API（每个源单次总超时均为 15 秒）：
-     * 镜像源开启时先查 `stable.json`/`rc.json`，关闭时先查 GitHub API；任一源超时、返回错误
-     * 或解析失败会立即切换另一个源，两个源都失败才返回错误。
+     * 按更新通道依次尝试三个更新源（GitHub Releases API、GitCode raw 更新源、dl.aivapp.cn），
+     * 每个源单次总超时均为 6 秒：镜像源关闭时按 GitHub → GitCode raw → dl.aivapp.cn 查询，
+     * 开启时按 GitCode raw → dl.aivapp.cn → GitHub 查询；任一源超时、返回错误或解析失败会立即
+     * 切换下一个源，三个源都失败才返回错误。
      * 任一源返回合法 JSON 数组即成功——即使数组只有 1 条（例如清单固定只输出最新 1 个版本）
      * 也直接信任，不会再继续尝试下一个源；只有网络异常、超时、非 2xx、解析失败才换下一个源。
      */
@@ -214,7 +217,7 @@ class UpdateCheckService @Inject constructor(
         const val GITHUB_DOWNLOAD_PREFIX = "https://github.com/yhdmgf/AiVerse/releases/download/"
         const val GITCODE_DOWNLOAD_PREFIX = "https://gitcode.com/aiverse/aiverse/releases/download/"
 
-        /** 自有源与 GitHub API 共用同一套单次总超时（15 秒）。 */
+        /** 三个更新源共用同一套单次总超时（6 秒），最多依次尝试三次。 */
         val FEED_CLIENT by lazy {
             SHARED_CLIENT.newBuilder()
                 .callTimeout(UPDATE_FEED_TIMEOUT_SECONDS, TimeUnit.SECONDS)
@@ -235,22 +238,38 @@ class UpdateCheckService @Inject constructor(
 }
 
 /** 正式版通道只读仅含最新正式版的 stable.json；预览版通道读 rc.json（仅最新 1 个发布）。 */
-internal const val STABLE_UPDATE_FEED_URL = "https://dl.aivapp.cn/stable.json"
-internal const val RC_UPDATE_FEED_URL = "https://dl.aivapp.cn/rc.json"
+internal const val GITCODE_STABLE_UPDATE_FEED_URL =
+    "https://raw.gitcode.com/aiverse/aiverse-update/raw/main/stable.json"
+internal const val GITCODE_RC_UPDATE_FEED_URL =
+    "https://raw.gitcode.com/aiverse/aiverse-update/raw/main/rc.json"
+internal const val DL_STABLE_UPDATE_FEED_URL = "https://dl.aivapp.cn/stable.json"
+internal const val DL_RC_UPDATE_FEED_URL = "https://dl.aivapp.cn/rc.json"
 internal const val GITHUB_RELEASES_API_URL = "https://api.github.com/repos/yhdmgf/AiVerse/releases?per_page=50"
-internal const val UPDATE_FEED_TIMEOUT_SECONDS = 15L
+
+/** 每个更新源的单次总超时（6 秒）；三个源依次查询最多 18 秒。 */
+internal const val UPDATE_FEED_TIMEOUT_SECONDS = 6L
 
 /**
- * 按通道与镜像源开关生成查询顺序：开关只决定哪个源先查，另一个源始终保留为失败回退。
- * - 镜像源开启：先 dl.aivapp.cn，失败再 GitHub；
- * - 镜像源关闭：先 GitHub，失败再 dl.aivapp.cn。
+ * 按通道与镜像源开关生成三个源的查询顺序：
+ * - 镜像源关闭（默认）：GitHub → GitCode raw → dl.aivapp.cn；
+ * - 镜像源开启：GitCode raw → dl.aivapp.cn → GitHub。
+ * 无论顺序如何，三个源都会依次保留为失败回退。
  */
 internal fun updateFeedUrls(channel: UpdateChannel, useMirror: Boolean = false): List<String> {
-    val mirrorUrl = if (channel == UpdateChannel.STABLE) STABLE_UPDATE_FEED_URL else RC_UPDATE_FEED_URL
-    return if (useMirror) {
-        listOf(mirrorUrl, GITHUB_RELEASES_API_URL)
+    val gitcodeUrl = if (channel == UpdateChannel.STABLE) {
+        GITCODE_STABLE_UPDATE_FEED_URL
     } else {
-        listOf(GITHUB_RELEASES_API_URL, mirrorUrl)
+        GITCODE_RC_UPDATE_FEED_URL
+    }
+    val dlUrl = if (channel == UpdateChannel.STABLE) {
+        DL_STABLE_UPDATE_FEED_URL
+    } else {
+        DL_RC_UPDATE_FEED_URL
+    }
+    return if (useMirror) {
+        listOf(gitcodeUrl, dlUrl, GITHUB_RELEASES_API_URL)
+    } else {
+        listOf(GITHUB_RELEASES_API_URL, gitcodeUrl, dlUrl)
     }
 }
 
