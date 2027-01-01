@@ -18,14 +18,18 @@ class PluginRulesMirrorTest {
     }
 
     @Test
-    fun recognizesGitCodeApiAndRawUrl() {
+    fun recognizesGitCodeRawUrlAndLegacyApiUrl() {
         assertEquals(
-            PluginRulesMirror.Kind.GITCODE,
-            PluginRulesMirror.kindOf("https://api.gitcode.com/api/v5/repos/aiverse/aiverserules/raw/")
+            "https://raw.gitcode.com/aiverse/aiverserules/raw/main/index.json",
+            PluginRulesMirror.indexUrl(PluginRulesMirror.Kind.GITCODE)
         )
         assertEquals(
             PluginRulesMirror.Kind.GITCODE,
             PluginRulesMirror.kindOf("https://raw.gitcode.com/aiverse/aiverserules/raw/main/index.json")
+        )
+        assertEquals(
+            PluginRulesMirror.Kind.GITCODE,
+            PluginRulesMirror.kindOf(PluginRulesMirror.LEGACY_GITCODE_API_BASE)
         )
         assertNull(PluginRulesMirror.kindOf("https://v6.gh-proxy.org/"))
     }

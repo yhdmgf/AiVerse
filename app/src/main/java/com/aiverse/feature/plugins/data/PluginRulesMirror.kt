@@ -12,7 +12,10 @@ import java.net.URLEncoder
  */
 object PluginRulesMirror {
     const val GITEE_BASE = "https://raw.giteeusercontent.com/yhdmgf/aiverserules/raw/main/"
-    const val GITCODE_BASE = "https://api.gitcode.com/api/v5/repos/aiverse/aiverserules/raw/"
+    const val GITCODE_BASE = "https://raw.gitcode.com/aiverse/aiverserules/raw/main/"
+
+    /** 旧版 GitCode API raw 地址；仅用于兼容已保存的镜像设置，实际请求统一改走 [GITCODE_BASE]。 */
+    const val LEGACY_GITCODE_API_BASE = "https://api.gitcode.com/api/v5/repos/aiverse/aiverserules/raw/"
 
     enum class Kind { GITEE, GITCODE }
 

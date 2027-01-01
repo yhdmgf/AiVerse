@@ -71,7 +71,7 @@ class PluginStoreSettingsRepository @Inject constructor(
         /** Gitee 的 aiverseRules 镜像前缀。 */
         const val GITEE_MIRROR = PluginRulesMirror.GITEE_BASE
 
-        /** GitCode 的 aiverseRules 镜像前缀（走 API raw，避免 raw.gitcode.com 返回 418）。 */
+        /** GitCode 的 aiverseRules 镜像前缀。 */
         const val GITCODE_MIRROR = PluginRulesMirror.GITCODE_BASE
 
         /** 旧版内置默认镜像主机；历史设置里若仍残留这些地址则按未设置处理，自动切到新默认。 */
@@ -82,6 +82,9 @@ class PluginStoreSettingsRepository @Inject constructor(
             if (value == null) return DEFAULT_DOWNLOAD_MIRROR
             val text = value.trim()
             if (text.isEmpty()) return ""
+            if (PluginRulesMirror.kindOf(text) == PluginRulesMirror.Kind.GITCODE) {
+                return GITCODE_MIRROR
+            }
             val host = runCatching { URI(text).host }.getOrNull()?.lowercase().orEmpty()
             if (RETIRED_MIRROR_HOSTS.any { host == it || host.endsWith(".$it") }) {
                 return DEFAULT_DOWNLOAD_MIRROR
