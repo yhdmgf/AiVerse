@@ -362,6 +362,42 @@ jobs:
               --no-progress
           done
 
+      - name: 同步更新清单到 GitCode 与 Gitee
+        env:
+          GITCODE_TOKEN: ${{ secrets.GITCODE_TOKEN }}
+          GITEE_TOKEN: ${{ secrets.GITEE_TOKEN }}
+        run: |
+          set -euo pipefail
+          [ -n "${GITCODE_TOKEN:-}" ] || { echo "缺少 GITCODE_TOKEN"; exit 1; }
+          [ -n "${GITEE_TOKEN:-}" ] || { echo "缺少 GITEE_TOKEN"; exit 1; }
+
+          sync_feed() {
+            local name="$1"
+            local repo_url="$2"
+            local feed_dir
+            feed_dir=$(mktemp -d)
+            if ! git clone --depth 1 --branch main "$repo_url" "$feed_dir"; then
+              rm -rf "$feed_dir"
+              return 1
+            fi
+            git -C "$feed_dir" config user.name "yhdmgf"
+            git -C "$feed_dir" config user.email "225713231+yhdmgf@users.noreply.github.com"
+            cp dist/manifests/stable.json "$feed_dir/stable.json"
+            cp dist/manifests/rc.json "$feed_dir/rc.json"
+            git -C "$feed_dir" add stable.json rc.json
+            if git -C "$feed_dir" diff --cached --quiet; then
+              echo "$name 更新清单未变化，跳过推送"
+            else
+              git -C "$feed_dir" commit -m "chore(feed): 同步更新清单 (${GITHUB_SHA:0:7})"
+              git -C "$feed_dir" push origin main
+              echo "已推送 stable.json / rc.json 到 $name"
+            fi
+            rm -rf "$feed_dir"
+          }
+
+          sync_feed "GitCode aiverse-update" "https://oauth2:${GITCODE_TOKEN}@gitcode.com/aiverse/aiverse-update.git"
+          sync_feed "Gitee aiverse-update" "https://oauth2:${GITEE_TOKEN}@gitee.com/yhdmgf/aiverse-update.git"
+
       # Release 发布成功后直接拉起镜像同步：不再依赖 workflow_run 事件链，
       # 之前那条只在 GitHub 侧匹配 tag 的守卫经常匹配不到而静默跳过。
       - name: 触发镜像同步（Gitee / GitCode）
