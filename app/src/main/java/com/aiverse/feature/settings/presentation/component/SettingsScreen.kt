@@ -310,7 +310,6 @@ import com.aiverse.feature.settings.presentation.setUiFontPath
 import com.aiverse.feature.settings.presentation.setUiFontScale
 import com.aiverse.feature.settings.presentation.setUpdateCheckChannel
 import com.aiverse.feature.settings.presentation.setUpdateCheckEnabled
-import com.aiverse.feature.settings.presentation.setUpdateCheckUseMirror
 import com.aiverse.feature.settings.presentation.setUserBubbleStyle
 import com.aiverse.feature.settings.presentation.setVisionModel
 import com.aiverse.feature.settings.presentation.setWelcomeEntryEnabled
