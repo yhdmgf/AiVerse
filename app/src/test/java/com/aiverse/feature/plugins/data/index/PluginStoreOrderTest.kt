@@ -82,7 +82,7 @@ class PluginStoreOrderTest {
     }
 
     @Test
-    fun gitCodeMirrorUsesRawUrlWithoutGithubFallback() = runBlocking {
+    fun gitCodeMirrorUsesRawThenApiFallbackWithoutGithubFallback() = runBlocking {
         val requests = CopyOnWriteArrayList<Request>()
         val client = client(
             mirror = PluginStoreSettingsRepository.GITCODE_MIRROR,
@@ -92,9 +92,14 @@ class PluginStoreOrderTest {
 
         assertNull(client.fetchStoreRanking(official, forceRefresh = true))
         assertEquals(
-            listOf("https://raw.gitcode.com/aiverse/aiverserules/raw/main/data/stats.json"),
+            listOf(
+                "https://raw.gitcode.com/aiverse/aiverserules/raw/main/data/stats.json",
+                "https://api.gitcode.com/api/v5/repos/aiverse/aiverserules/raw/data/stats.json"
+            ),
             requests.map { it.url.toString() }
         )
+        assertTrue(requests.first().header("User-Agent")!!.startsWith("Mozilla/5.0"))
+        assertFalse(requests.any { it.url.host.endsWith("github.com") || it.url.host == "api.github.com" })
     }
 
     @Test

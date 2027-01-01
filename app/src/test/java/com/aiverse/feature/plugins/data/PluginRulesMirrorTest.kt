@@ -55,6 +55,17 @@ class PluginRulesMirrorTest {
     }
 
     @Test
+    fun mapsGitCodeRawUrlToSameMirrorApiFallback() {
+        assertEquals(
+            "https://api.gitcode.com/api/v5/repos/aiverse/aiverserules/raw/plugins/demo.plugin/1.2.3/demo.plugin_1.2.3.zip",
+            PluginRulesMirror.gitCodeApiFallback(
+                "https://raw.gitcode.com/aiverse/aiverserules/raw/main/plugins/demo.plugin/1.2.3/demo.plugin_1.2.3.zip"
+            )
+        )
+        assertNull(PluginRulesMirror.gitCodeApiFallback("https://raw.giteeusercontent.com/yhdmgf/aiverserules/raw/main/index.json"))
+    }
+
+    @Test
     fun mapsOfficialIndexStatsPackageAndLogoToMirror() {
         for (kind in PluginRulesMirror.Kind.entries) {
             val base = PluginRulesMirror.baseUrl(kind)

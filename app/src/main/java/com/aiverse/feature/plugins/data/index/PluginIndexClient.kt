@@ -350,8 +350,9 @@ class PluginIndexClient @Inject constructor(
         if (kind != null) {
             val mapped = PluginRulesMirror.officialContentUrl(kind, url)
             if (mapped != null) {
-                FileLogger.i(TAG, "通道=${kind.name} 镜像: $mapped")
-                return listOf(mapped)
+                val candidates = mirrorCandidates(kind, mapped)
+                FileLogger.i(TAG, "通道=${kind.name} 镜像: ${candidates.joinToString(" -> ")}")
+                return candidates
             }
             return listOf(url)
         }
@@ -363,6 +364,13 @@ class PluginIndexClient @Inject constructor(
         val mirrored = "$prefix/$url"
         FileLogger.i(TAG, "通道=镜像（失败不回退 GitHub）: $mirrored")
         return listOf(mirrored)
+    }
+
+    private fun mirrorCandidates(kind: PluginRulesMirror.Kind, url: String): List<String> = buildList {
+        add(url)
+        if (kind == PluginRulesMirror.Kind.GITCODE) {
+            PluginRulesMirror.gitCodeApiFallback(url)?.let(::add)
+        }
     }
 
     /** 索引 / RAW / API / Release 资产 / 头像这些 GitHub 域；自定义来源不在其列。 */
@@ -963,7 +971,8 @@ class PluginIndexClient @Inject constructor(
         expectZip: Boolean = false,
         onProgress: (downloaded: Long, total: Long) -> Unit = { _, _ -> }
     ): ByteArray {
-        val builder = Request.Builder().url(url).header("User-Agent", "aiverse-plugin-index")
+        val builder = Request.Builder().url(url)
+        applyDownloadHeaders(builder, url)
         if (noCache) builder.cacheControl(CacheControl.Builder().noCache().build())
         val call = downloadHttp.newCall(builder.build())
         activeDownloadCall = call
@@ -971,6 +980,22 @@ class PluginIndexClient @Inject constructor(
             return readResponse(call, url, maxBytes, expectedSize, expectZip, onProgress)
         } finally {
             activeDownloadCall = null
+        }
+    }
+
+    /**
+     * GitCode raw 域名会拦截非浏览器 UA（返回 403）；拉取镜像内容时使用常规浏览器请求头，
+     * 其余地址保持原有 UA。API 地址和 GitHub 直连不加 Referer，避免影响鉴权/限流判断。
+     */
+    private fun applyDownloadHeaders(builder: Request.Builder, url: String) {
+        val host = url.toHttpUrlOrNull()?.host
+        if (host.equals("raw.gitcode.com", ignoreCase = true)) {
+            builder.header("User-Agent", GITCODE_BROWSER_USER_AGENT)
+                .header("Accept", "*/*")
+                .header("Accept-Language", "zh-CN,zh;q=0.9,en;q=0.8")
+                .header("Referer", "https://gitcode.com/aiverse/aiverserules")
+        } else {
+            builder.header("User-Agent", "aiverse-plugin-index")
         }
     }
 
@@ -1065,7 +1090,7 @@ class PluginIndexClient @Inject constructor(
         val kind = PluginRulesMirror.kindOf(mirror)
         if (kind != null && pluginId != null) {
             val mapped = PluginRulesMirror.logoUrl(kind, pluginId, url)
-            if (mapped != null) return listOf(mapped)
+            if (mapped != null) return mirrorCandidates(kind, mapped)
         }
         return contentCandidates(url)
     }
@@ -1443,6 +1468,9 @@ class PluginIndexClient @Inject constructor(
         const val MAX_INDEX_BYTES = 2L * 1024 * 1024
         /** 与 [com.aiverse.feature.plugins.data.PluginPackageReader.Limits.maxArchiveBytes] 保持一致。 */
         const val MAX_ARCHIVE_BYTES = 64L * 1024 * 1024
+        private const val GITCODE_BROWSER_USER_AGENT =
+            "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) " +
+                "Chrome/131.0.0.0 Mobile Safari/537.36"
     }
 }
 

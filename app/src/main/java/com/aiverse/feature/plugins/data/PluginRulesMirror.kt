@@ -14,8 +14,16 @@ object PluginRulesMirror {
     const val GITEE_BASE = "https://raw.giteeusercontent.com/yhdmgf/aiverserules/raw/main/"
     const val GITCODE_BASE = "https://raw.gitcode.com/aiverse/aiverserules/raw/main/"
 
-    /** 旧版 GitCode API raw 地址；仅用于兼容已保存的镜像设置，实际请求统一改走 [GITCODE_BASE]。 */
-    const val LEGACY_GITCODE_API_BASE = "https://api.gitcode.com/api/v5/repos/aiverse/aiverserules/raw/"
+    /**
+     * GitCode API raw 备用地址。
+     *
+     * `raw.gitcode.com` 仍是首选地址；但当它对插件包的请求返回 403/418（例如 WAF 拦截异常 UA）时，
+     * 同一个 GitCode 镜像的 API raw 地址会返回真正的文件字节，用作镜像内备用而不回退 GitHub。
+     */
+    const val GITCODE_API_FALLBACK_BASE = "https://api.gitcode.com/api/v5/repos/aiverse/aiverserules/raw/"
+
+    /** 旧版 GitCode API raw 地址；用于兼容已保存的镜像设置。 */
+    const val LEGACY_GITCODE_API_BASE = GITCODE_API_FALLBACK_BASE
 
     enum class Kind { GITEE, GITCODE }
 
@@ -57,6 +65,12 @@ object PluginRulesMirror {
             encodeSegment(pluginId) + "/" +
             encodeSegment(version) + "/" +
             encodeSegment("${pluginId}_$version.zip")
+
+    /** 把 GitCode raw 地址换算成同仓库 API raw 备用地址；其他地址返回 null。 */
+    fun gitCodeApiFallback(url: String): String? {
+        if (!url.startsWith(GITCODE_BASE)) return null
+        return GITCODE_API_FALLBACK_BASE + url.removePrefix(GITCODE_BASE)
+    }
 
     fun logoUrl(kind: Kind, pluginId: String, originalLogoUrl: String): String? {
         val uri = runCatching { URI(originalLogoUrl) }.getOrNull() ?: return null
