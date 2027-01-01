@@ -226,7 +226,8 @@ private fun PluginIndexSettingsSection(
                     Icon(
                         imageVector = FeatherIcons.Zap,
                         contentDescription = null,
-                        modifier = Modifier.size(20.dp)
+                        modifier = Modifier.size(20.dp),
+                        tint = Color(0xFFFBBF24)
                     )
                 },
                 supportingText = {
