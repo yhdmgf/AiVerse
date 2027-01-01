@@ -15,15 +15,13 @@ object PluginRulesMirror {
     const val GITCODE_BASE = "https://raw.gitcode.com/aiverse/aiverserules/raw/main/"
 
     /**
-     * GitCode API raw 备用地址。
-     *
-     * `raw.gitcode.com` 仍是首选地址；但当它对插件包的请求返回 403/418（例如 WAF 拦截异常 UA）时，
-     * 同一个 GitCode 镜像的 API raw 地址会返回真正的文件字节，用作镜像内备用而不回退 GitHub。
+     * GitCode API v5 地址：插件包下载固定走这里，返回真正的二进制流；
+     * 索引和热榜仍走 [GITCODE_BASE] raw 地址，raw 失败时也用它作为同镜像备用。
      */
-    const val GITCODE_API_FALLBACK_BASE = "https://api.gitcode.com/api/v5/repos/aiverse/aiverserules/raw/"
+    const val GITCODE_API_BASE = "https://api.gitcode.com/api/v5/repos/aiverse/aiverserules/raw/"
 
     /** 旧版 GitCode API raw 地址；用于兼容已保存的镜像设置。 */
-    const val LEGACY_GITCODE_API_BASE = GITCODE_API_FALLBACK_BASE
+    const val LEGACY_GITCODE_API_BASE = GITCODE_API_BASE
 
     enum class Kind { GITEE, GITCODE }
 
@@ -61,15 +59,20 @@ object PluginRulesMirror {
     fun statsUrl(kind: Kind): String = baseUrl(kind) + "data/stats.json"
 
     fun packageUrl(kind: Kind, pluginId: String, version: String): String =
-        baseUrl(kind) + "plugins/" +
+        packageBaseUrl(kind) + "plugins/" +
             encodeSegment(pluginId) + "/" +
             encodeSegment(version) + "/" +
             encodeSegment("${pluginId}_$version.zip")
 
-    /** 把 GitCode raw 地址换算成同仓库 API raw 备用地址；其他地址返回 null。 */
+    fun packageBaseUrl(kind: Kind): String = when (kind) {
+        Kind.GITEE -> GITEE_BASE
+        Kind.GITCODE -> GITCODE_API_BASE
+    }
+
+    /** 把 GitCode raw 地址换算成同仓库 API raw 地址；其他地址返回 null。 */
     fun gitCodeApiFallback(url: String): String? {
         if (!url.startsWith(GITCODE_BASE)) return null
-        return GITCODE_API_FALLBACK_BASE + url.removePrefix(GITCODE_BASE)
+        return GITCODE_API_BASE + url.removePrefix(GITCODE_BASE)
     }
 
     fun logoUrl(kind: Kind, pluginId: String, originalLogoUrl: String): String? {

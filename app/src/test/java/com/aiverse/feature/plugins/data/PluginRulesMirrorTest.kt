@@ -57,7 +57,7 @@ class PluginRulesMirrorTest {
     @Test
     fun mapsGitCodeRawUrlToSameMirrorApiFallback() {
         assertEquals(
-            "https://api.gitcode.com/api/v5/repos/aiverse/aiverserules/raw/plugins/demo.plugin/1.2.3/demo.plugin_1.2.3.zip",
+            PluginRulesMirror.GITCODE_API_BASE + "plugins/demo.plugin/1.2.3/demo.plugin_1.2.3.zip",
             PluginRulesMirror.gitCodeApiFallback(
                 "https://raw.gitcode.com/aiverse/aiverserules/raw/main/plugins/demo.plugin/1.2.3/demo.plugin_1.2.3.zip"
             )
@@ -83,8 +83,13 @@ class PluginRulesMirrorTest {
                     "https://raw.githubusercontent.com/yhdmgf/aiverserules/data/stats.json"
                 )
             )
+            val packageBase = if (kind == PluginRulesMirror.Kind.GITCODE) {
+                PluginRulesMirror.GITCODE_API_BASE
+            } else {
+                base
+            }
             assertEquals(
-                base + "plugins/demo.plugin/1.2.3/demo.plugin_1.2.3.zip",
+                packageBase + "plugins/demo.plugin/1.2.3/demo.plugin_1.2.3.zip",
                 PluginRulesMirror.packageUrl(kind, "demo.plugin", "1.2.3")
             )
             assertEquals(
