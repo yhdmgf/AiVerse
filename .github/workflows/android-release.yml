@@ -341,6 +341,27 @@ jobs:
           name: "v${{ needs.prepare.outputs.full }}"
           tag_name: "v${{ needs.prepare.outputs.full }}"
 
+      - name: 生成静态更新清单
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: node scripts/generate-update-manifests.mjs dist/manifests
+
+      - name: 上传更新清单到对象存储
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.S3_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.S3_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: ap-southeast-2
+          S3_BUCKET: bucket-hpa132
+        run: |
+          set -euo pipefail
+          for f in update.json stable.json rc.json; do
+            aws s3 cp "dist/manifests/$f" "s3://${S3_BUCKET}/${f}" \
+              --endpoint-url https://s3.ap-southeast-2.amazonaws.com \
+              --content-type application/json \
+              --cache-control "public, max-age=60" \
+              --no-progress
+          done
+
       # Release 发布成功后直接拉起镜像同步：不再依赖 workflow_run 事件链，
       # 之前那条只在 GitHub 侧匹配 tag 的守卫经常匹配不到而静默跳过。
       - name: 触发镜像同步（Gitee / GitCode）
