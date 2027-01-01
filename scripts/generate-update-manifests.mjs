@@ -1,11 +1,10 @@
 #!/usr/bin/env node
 /**
  * 发版流水线生成更新清单：
- *   update.json —— 最近 20 个已发布 Release 的完整清单，供 App 过滤通道与拼完整更新日志
  *   stable.json —— 最新 1 个正式版
  *   rc.json     —— 最新 1 个已发布版本（最新为正式版时即该正式版，否则为最新 RC）
  *
- * 生成的三个文件由 workflow 上传到对象存储，线上服务只读桶内静态文件。
+ * 生成的两个文件由 workflow 上传到对象存储，线上服务只读桶内静态文件。
  */
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -100,11 +99,10 @@ const built = buildManifests(manifest);
 
 await fs.mkdir(OUT_DIR, { recursive: true });
 await Promise.all([
-  fs.writeFile(path.join(OUT_DIR, 'update.json'), JSON.stringify(manifest)),
-  fs.writeFile(path.join(OUT_DIR, 'stable.json'), JSON.stringify(built.stable)),
-  fs.writeFile(path.join(OUT_DIR, 'rc.json'), JSON.stringify(built.preview)),
+  fs.writeFile(path.join(OUT_DIR, 'stable.json'), JSON.stringify(built.stable.slice(0, 1))),
+  fs.writeFile(path.join(OUT_DIR, 'rc.json'), JSON.stringify(built.preview.slice(0, 1))),
 ]);
 
 console.log(
-  `generated update manifests: releases=${manifest.length}, stable=${built.stable.length}, rc=${built.preview.length}, dir=${OUT_DIR}`,
+  `generated update manifests: releases=${manifest.length}, stable=${built.stable.slice(0, 1).length}, rc=${built.preview.slice(0, 1).length}, dir=${OUT_DIR}`,
 );

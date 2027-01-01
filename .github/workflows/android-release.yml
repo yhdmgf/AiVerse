@@ -354,7 +354,7 @@ jobs:
           S3_BUCKET: bucket-hpa132
         run: |
           set -euo pipefail
-          for f in update.json stable.json rc.json; do
+          for f in stable.json rc.json; do
             aws s3 cp "dist/manifests/$f" "s3://${S3_BUCKET}/${f}" \
               --endpoint-url https://s3.ap-southeast-2.amazonaws.com \
               --content-type application/json \
