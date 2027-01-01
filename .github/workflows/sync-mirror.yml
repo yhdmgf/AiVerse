@@ -1,7 +1,7 @@
 name: 同步镜像仓库
 
-# 把 main 代码 + Tag + Release 公告/APK 附件同步到 GitCode 镜像仓库。
-# Gitee 镜像只强制推送 main 代码与 Tag，不同步 Release 公告和附件。
+# 把 main 代码 + Tag + Release 公告/APK 附件同步到 GitCode、Gitee 镜像仓库。
+# 两个镜像都直接强制推送覆盖远端主分支与 Tag；GitCode 同时同步更新清单。
 #
 # 触发方式：① 发版工作流发布 Release 成功后由它直接 `gh workflow run` 拉起（主链路）；
 #           ② 每天北京时间 00:00 / 12:00 定时兜底；③ 手动 workflow_dispatch 补同步。
@@ -94,7 +94,7 @@ jobs:
             echo "已推送 stable.json / rc.json 到 GitCode aiverse-update"
           fi
 
-  # ── Gitee 镜像：仅代码/Tag 强制推送，不同步 Release 资产。 ──
+  # ── Gitee 镜像：代码/Tag 强制推送 + Release 公告与附件（幂等，已存在跳过）。 ──
   sync-gitee:
     runs-on: ubuntu-latest
     steps:
@@ -116,3 +116,13 @@ jobs:
           git push gitee main --force --tags 2>&1
           git remote remove gitee
           echo "推送完成: $GITHUB_SHA → Gitee"
+
+      - name: 同步 Release 公告与附件到 Gitee
+        env:
+          GITEE_TOKEN: ${{ secrets.GITEE_TOKEN }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: yhdmgf/AiVerse
+          GITEE_OWNER: yhdmgf
+          GITEE_REPO: aiverse
+        run: |
+          python3 scripts/sync-gitee-releases.py --all
