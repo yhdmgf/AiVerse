@@ -92,6 +92,9 @@ import com.aiverse.feature.git.presentation.refresh
 internal fun PluginSettingsSection(
     /** 强制初始 tab 索引；null 沿用上次停留位置。 */
     initialTab: Int? = null,
+    /** 切镜像后回到商店 tab 并强制刷新一次的请求。 */
+    forceStoreRefresh: Boolean = false,
+    onForceStoreRefreshConsumed: () -> Unit = {},
     onImport: (() -> Unit) -> Unit = {},
     /** 详情页是否占屏：为 true 时 SettingsScreen 隐藏外层分区顶栏，避免与外层「插件」栏叠成两条。 */
     onDetailVisibilityChanged: (Boolean) -> Unit = {},
@@ -487,6 +490,8 @@ internal fun PluginSettingsSection(
                 storeListState = storeListState,
                 storeAutoRefreshDone = storeAutoRefreshDone,
                 onStoreAutoRefreshDone = { storeAutoRefreshDone = true },
+                forceStoreRefresh = forceStoreRefresh,
+                onForceStoreRefreshConsumed = onForceStoreRefreshConsumed,
                 onShowStorePreview = viewModel::showPreview,
                 onOpenStoreDetail = {
                     onDetailVisibilityChanged(true)

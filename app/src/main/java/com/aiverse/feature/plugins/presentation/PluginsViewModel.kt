@@ -995,6 +995,16 @@ class PluginsViewModel @Inject constructor(
         }
     }
 
+    /** 从预设菜单选择镜像：立即落盘，完成后再回主线程通知界面回商店刷新。 */
+    fun applyDownloadMirrorPreset(text: String, onSaved: () -> Unit) {
+        _downloadMirror.value = text
+        downloadMirrorSaveJob?.cancel()
+        downloadMirrorSaveJob = viewModelScope.launch(Dispatchers.IO) {
+            storeSettingsRepository.setDownloadMirror(text)
+            withContext(Dispatchers.Main.immediate) { onSaved() }
+        }
+    }
+
     /** 关闭插件设置弹层时立即落盘，避免刚改完就切走而丢掉暂停写入。 */
     fun savePluginSettings() {
         downloadMirrorSaveJob?.cancel()

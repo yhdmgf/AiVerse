@@ -21,13 +21,13 @@ private val Context.pluginStoreSettingsDataStore by preferencesDataStore(
 /**
  * 插件商店的通用设置。
  * 镜像加速地址是 URL 前缀，只作用于 GitHub 托管的索引与插件包；
- * 默认使用内置 v6.gh-proxy.org 加速前缀，用户填了自己的镜像则保留用户值。
+ * 未设置时使用内置 v6.gh-proxy.org 加速前缀，显式留空表示直连，用户填了自己的镜像则保留用户值。
  */
 @Singleton
 class PluginStoreSettingsRepository @Inject constructor(
     @param:ApplicationContext private val context: Context
 ) {
-    /** 没有自定义值时使用默认镜像；旧版内置默认地址按未设置处理，自动切换到新默认。 */
+    /** 未设置时使用默认镜像；空白表示直连；旧版内置默认地址按未设置处理，自动切换到新默认。 */
     val downloadMirror: Flow<String> = context.pluginStoreSettingsDataStore.data.map {
         resolveMirror(it[KEY])
     }
@@ -50,7 +50,7 @@ class PluginStoreSettingsRepository @Inject constructor(
         context.pluginStoreSettingsDataStore.edit { it[UPDATE_NOTIFY_KEY] = enabled }
     }
 
-    /** 只接受 http(s) 前缀；空白恢复默认镜像，非法输入直接忽略。 */
+    /** 只接受 http(s) 前缀；空白保存为直连，非法输入直接忽略。 */
     suspend fun setDownloadMirror(url: String) {
         val text = url.trim()
         if (text.isNotEmpty() && !isValidMirror(text)) return
@@ -70,10 +70,11 @@ class PluginStoreSettingsRepository @Inject constructor(
         /** 旧版内置默认镜像主机；历史设置里若仍残留这些地址则按未设置处理，自动切到新默认。 */
         private val RETIRED_MIRROR_HOSTS = listOf("gh-proxy.xyz", "v6.gh-proxy.org")
 
-        /** 已填写的自定义镜像原样保留；未设置、空白或旧版默认域名回落到新默认镜像。 */
+        /** 未设置时使用默认镜像；显式空白保留为直连；旧版默认域名回落到新默认镜像。 */
         internal fun resolveMirror(value: String?): String {
-            val text = value?.trim().orEmpty()
-            if (text.isEmpty()) return DEFAULT_DOWNLOAD_MIRROR
+            if (value == null) return DEFAULT_DOWNLOAD_MIRROR
+            val text = value.trim()
+            if (text.isEmpty()) return ""
             val host = runCatching { URI(text).host }.getOrNull()?.lowercase().orEmpty()
             if (RETIRED_MIRROR_HOSTS.any { host == it || host.endsWith(".$it") }) {
                 return DEFAULT_DOWNLOAD_MIRROR

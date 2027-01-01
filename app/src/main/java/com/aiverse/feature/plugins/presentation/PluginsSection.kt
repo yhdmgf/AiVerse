@@ -169,7 +169,9 @@ internal fun PluginsSection(
     devListState: LazyListState,
     storeListState: LazyListState,
     storeAutoRefreshDone: Boolean,
-    onStoreAutoRefreshDone: () -> Unit
+    onStoreAutoRefreshDone: () -> Unit,
+    forceStoreRefresh: Boolean = false,
+    onForceStoreRefreshConsumed: () -> Unit = {}
 ) {
     if (!loaded) return
 
@@ -233,15 +235,28 @@ internal fun PluginsSection(
         key(pageCount) {
             // initialPage 仅首次组合生效：从详情页返回时本组件重新组合，
             // 用宿主 rememberSaveable 记住的 tab 恢复到离开前的位置（商店详情返回 → 商店 tab）。
+            val startPage = if (forceStoreRefresh) pageCount - 1 else initialTabPage
             val pagerState = rememberPagerState(
-                initialPage = initialTabPage.coerceIn(0, pageCount - 1)
+                initialPage = startPage.coerceIn(0, pageCount - 1)
             ) { pageCount }
             // 当前 tab 回写宿主，作为下次返回的恢复目标。
             LaunchedEffect(pagerState.currentPage) { onTabPageChange(pagerState.currentPage) }
             // 进入插件页后第一次看到商店 tab 才静默补拉过期索引；之后返回详情、切 tab 不再自动联网，
             // 需要更新时下拉刷新或点重试。标记放在宿主里，详情页返回重建本组件时不会重复触发。
-            LaunchedEffect(pagerState.currentPage, storeAutoRefreshDone) {
-                if (pagerState.currentPage == pageCount - 1 && !storeAutoRefreshDone) {
+            LaunchedEffect(pagerState.currentPage, storeAutoRefreshDone, forceStoreRefresh) {
+                if (forceStoreRefresh) {
+                    if (pagerState.currentPage != pageCount - 1) {
+                        pagerState.scrollToPage(pageCount - 1)
+                    } else {
+                        storeViewModel.setBrowseQuery("")
+                        storeViewModel.setBrowseTag(null)
+                        storeViewModel.setBrowseQuickFilter(null)
+                        storeListState.scrollToItem(0)
+                        onStoreAutoRefreshDone()
+                        storeViewModel.refresh()
+                        onForceStoreRefreshConsumed()
+                    }
+                } else if (pagerState.currentPage == pageCount - 1 && !storeAutoRefreshDone) {
                     onStoreAutoRefreshDone()
                     storeViewModel.onStoreOpened()
                 }

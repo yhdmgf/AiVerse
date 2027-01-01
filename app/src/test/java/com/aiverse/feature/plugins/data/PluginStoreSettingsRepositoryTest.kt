@@ -7,10 +7,14 @@ class PluginStoreSettingsRepositoryTest {
     private val defaultMirror = "https://v6.gh-proxy.org/"
 
     @Test
-    fun resolveMirror_usesDefaultWhenUnsetOrBlank() {
+    fun resolveMirror_usesDefaultWhenUnset() {
         assertEquals(defaultMirror, PluginStoreSettingsRepository.resolveMirror(null))
-        assertEquals(defaultMirror, PluginStoreSettingsRepository.resolveMirror(""))
-        assertEquals(defaultMirror, PluginStoreSettingsRepository.resolveMirror("   "))
+    }
+
+    @Test
+    fun resolveMirror_blankMeansDirect() {
+        assertEquals("", PluginStoreSettingsRepository.resolveMirror(""))
+        assertEquals("", PluginStoreSettingsRepository.resolveMirror("   "))
     }
 
     @Test
