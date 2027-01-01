@@ -320,7 +320,6 @@ class ManagePluginTool @Inject constructor(
             return ToolResult.Error(appContext.getString(R.string.tool_plugin_consistency_failed, mismatch))
         }
 
-        val source = target.first
         val origin = PluginInstallOrigin(
             kind = PluginInstallOrigin.KIND_INDEX,
             sourceId = source.id,
