@@ -279,6 +279,7 @@ class ManagePluginTool @Inject constructor(
                 )
             )
         }
+        val source = target.first
         val plugin = target.second
         if (!indexClient.isCompatible(plugin)) {
             return ToolResult.Error(
@@ -290,7 +291,7 @@ class ManagePluginTool @Inject constructor(
             )
         }
 
-        val asset = indexClient.resolveRelease(plugin)
+        val asset = indexClient.resolveRelease(plugin, source)
         val packageFile = indexClient.download(asset)
         val preview = when (val result = packageFile.file.inputStream().use { manager.preview(it) }) {
             is PluginPreviewResult.Ready -> result.preview
@@ -319,7 +320,6 @@ class ManagePluginTool @Inject constructor(
             return ToolResult.Error(appContext.getString(R.string.tool_plugin_consistency_failed, mismatch))
         }
 
-        val source = target.first
         val origin = PluginInstallOrigin(
             kind = PluginInstallOrigin.KIND_INDEX,
             sourceId = source.id,

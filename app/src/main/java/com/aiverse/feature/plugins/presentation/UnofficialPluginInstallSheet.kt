@@ -220,6 +220,7 @@ private fun UnofficialInstallInfoStep(
             contentAlignment = Alignment.Center
         ) {
             PluginStoreIconContent(
+                pluginId = item.plugin.id,
                 logo = item.plugin.logo,
                 iconName = item.plugin.icon,
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,

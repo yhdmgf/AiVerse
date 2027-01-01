@@ -547,8 +547,14 @@
     <string name="plugins_store_version_label">版本</string>
     <string name="plugins_store_mirror_label">镜像加速地址</string>
     <string name="plugins_store_mirror_placeholder">https://mirror.example.com/</string>
-    <string name="plugins_store_mirror_hint">默认使用 https://v6.gh-proxy.org/；留空恢复默认，填写其他加速前缀后优先走你的镜像，失败自动回退直连</string>
+    <string name="plugins_store_mirror_hint">选择 gitee.com / gitcode.com 后索引、热榜、图标与插件包只走所选镜像，失败不回退 GitHub；其余 GitHub API 直连</string>
+    <string name="plugins_store_mirror_hint_third_party">已启用第三方插件源，仅支持默认镜像或直连；关闭全部第三方源后才可使用 gitee.com / gitcode.com</string>
     <string name="plugins_store_mirror_invalid">请填写 http:// 或 https:// 开头的地址</string>
+    <string name="plugins_store_mirror_presets">选择镜像</string>
+    <string name="plugins_store_mirror_preset_gitee">gitee.com</string>
+    <string name="plugins_store_mirror_preset_gitcode">gitcode.com</string>
+    <string name="plugins_store_mirror_preset_default">默认镜像</string>
+    <string name="plugins_store_mirror_preset_direct">直连</string>
     <string name="plugins_chat_display_section">聊天展示转换</string>
     <string name="plugins_chat_display_desc">允许该插件转换聊天消息的展示内容，默认关闭</string>
         <string name="plugins_themes_section">主题包</string>
@@ -751,6 +757,7 @@
     <string name="plugins_unofficial_read_done">已读完</string>
     <string name="plugins_unofficial_cancel">取消</string>
     <string name="plugins_store_retry">重试</string>
+    <string name="plugins_store_index_cache_fallback">加载失败，已使用上次缓存</string>
     <string name="plugins_store_refresh_done">索引刷新完成</string>
     <string name="plugins_store_refresh_done_failed">索引刷新完成，失败 %1$d 个</string>
     <string name="plugins_store_error_network">无法连接索引仓库，请检查网络或地址。</string>

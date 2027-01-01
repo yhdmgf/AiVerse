@@ -226,6 +226,8 @@ data class PluginStoreUiState(
     /** 每个已安装插件可用的最高版本更新条目；供已安装页展示「可更新」。 */
     val updatesByPluginId: Map<String, PluginStoreItem> = emptyMap(),
     val error: PluginStoreError? = null,
+    /** 本次联网拉取索引失败，当前列表来自上次缓存。 */
+    val usingCachedIndex: Boolean = false,
     val installingPluginId: String? = null,
     /** 当前安装/下载的字节进度百分比（0–100），供按钮内进度条与数字展示。 */
     val installProgress: Int = 0,
@@ -447,7 +449,8 @@ class PluginStoreViewModel @Inject constructor(
                 loading = true,
                 refreshing = showRefreshIndicator && it.items.isNotEmpty(),
                 trendingLoading = true,
-                error = null
+                error = null,
+                usingCachedIndex = false
             )
         }
         loadJob = viewModelScope.launch(Dispatchers.IO) {
@@ -483,6 +486,7 @@ class PluginStoreViewModel @Inject constructor(
             val loadedBySource = mutableMapOf<String, List<PluginStoreItem>>()
             var firstError: PluginStoreError? = null
             var failureCount = 0
+            var usedCacheFallback = false
             val arrivals = Channel<Pair<PluginIndexSource, Result<PluginIndexSnapshot>>>(sources.size)
             sources.forEach { source ->
                 launch {
@@ -514,6 +518,7 @@ class PluginStoreViewModel @Inject constructor(
                         )
                     }
                 } else {
+                    if (snapshot.usedCacheFallback) usedCacheFallback = true
                     loadedBySource[source.id] = storeItems(source, snapshot.index.plugins)
                     if (!snapshot.stale) {
                         try {
@@ -534,7 +539,8 @@ class PluginStoreViewModel @Inject constructor(
                         loading = false,
                         refreshing = showRefreshIndicator,
                         trendingEntries = trending,
-                        error = firstError
+                        error = firstError,
+                        usingCachedIndex = usedCacheFallback
                     )
                 }
             }
@@ -555,10 +561,11 @@ class PluginStoreViewModel @Inject constructor(
                     refreshing = false,
                     trendingEntries = firstTrending,
                     trendingLoading = !rankingsReady,
-                    error = firstError
+                    error = firstError,
+                    usingCachedIndex = usedCacheFallback
                 )
             }
-            if (force || failureCount > 0) {
+            if ((force || failureCount > 0) && !(force && usedCacheFallback && failureCount == 0)) {
                 _refreshResult.tryEmit(failureCount)
             }
 
@@ -710,7 +717,7 @@ class PluginStoreViewModel @Inject constructor(
     fun prefetch(item: PluginStoreItem) {
         if (!item.compatible) return
         viewModelScope.launch(Dispatchers.IO) {
-            runCatching { client.prefetchRelease(item.plugin) }
+            runCatching { client.prefetchRelease(item.plugin, item.source) }
                 .onFailure { FileLogger.w(TAG, "预解析插件失败: ${item.plugin.id}", it) }
         }
     }
@@ -752,7 +759,7 @@ class PluginStoreViewModel @Inject constructor(
         var packageFile: DownloadedPluginPackage? = null
         var stagedPreviewToken: String? = null
         try {
-            val asset = client.resolveRelease(item.plugin)
+            val asset = client.resolveRelease(item.plugin, item.source)
             val downloadedPackage = client.download(asset) { downloaded, total ->
                 val p = if (total > 0) ((downloaded * 100) / total).toInt().coerceIn(0, 100) else 0
                 updateInstallState(identity) { current -> current.copy(installProgress = p) }
@@ -927,7 +934,7 @@ class PluginStoreViewModel @Inject constructor(
         _state.update { it.copy(sharingPluginId = pluginId) }
         viewModelScope.launch(Dispatchers.IO) {
             val result = runCatching {
-                val downloaded = client.download(client.resolveRelease(item.plugin))
+                val downloaded = client.download(client.resolveRelease(item.plugin, item.source))
                 // 下载缓存名是哈希（plugin-{sha}.zip），分享要保留商店包原名，所以拷一份到 share 目录。
                 val shareDir = File(context.cacheDir, "share")
                 shareDir.mkdirs()
@@ -1031,7 +1038,7 @@ class PluginStoreViewModel @Inject constructor(
     private suspend fun resolveAndUpdate(item: PluginStoreItem): Boolean {
         if (!item.compatible) return false
         try {
-            val asset = client.resolveRelease(item.plugin)
+            val asset = client.resolveRelease(item.plugin, item.source)
             val packageFile = client.download(asset)
             val result = packageFile.file.inputStream().use { manager.preview(it) }
             val preview = when (result) {

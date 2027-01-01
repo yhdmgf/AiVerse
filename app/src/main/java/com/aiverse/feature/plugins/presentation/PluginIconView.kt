@@ -133,6 +133,7 @@ internal interface PluginStoreEntryPoint {
  */
 @Composable
 internal fun PluginStoreIconContent(
+    pluginId: String,
     logo: String?,
     iconName: String?,
     tint: Color,
@@ -159,12 +160,12 @@ internal fun PluginStoreIconContent(
     }
     val cacheKey = "logo:$logoUrl"
     var bitmap by remember(logoUrl) { mutableStateOf(PluginBitmapCache.get(cacheKey)) }
-    LaunchedEffect(logoUrl) {
+    LaunchedEffect(logoUrl, pluginId) {
         val hadBitmap = bitmap != null
         var entry = withContext(Dispatchers.IO) { client.readPluginLogoCache(logoUrl) }
         var shouldDecode = !hadBitmap
         if (entry == null || !entry.isFresh) {
-            entry = withContext(Dispatchers.IO) { client.refreshPluginLogo(logoUrl) }
+            entry = withContext(Dispatchers.IO) { client.refreshPluginLogo(logoUrl, pluginId) }
             shouldDecode = true
         }
         if (entry != null && shouldDecode) {

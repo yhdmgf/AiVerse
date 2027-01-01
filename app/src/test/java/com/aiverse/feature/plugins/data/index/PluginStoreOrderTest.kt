@@ -2,6 +2,7 @@ package com.aiverse.feature.plugins.data.index
 
 import android.content.Context
 import com.aiverse.feature.plugins.data.PluginStoreSettingsRepository
+import com.aiverse.feature.plugins.domain.LocalizedText
 import io.mockk.every
 import io.mockk.mockk
 import java.io.File
@@ -62,6 +63,116 @@ class PluginStoreOrderTest {
         assertTrue(cacheFile.setLastModified(System.currentTimeMillis() - 3_601_000L))
         assertEquals(expected, client.fetchStoreRanking(official)?.scores?.keys)
         assertEquals(3, requests.size)
+    }
+
+    @Test
+    fun rulesMirrorFailureDoesNotFallBackToGithub() = runBlocking {
+        val requests = CopyOnWriteArrayList<Request>()
+        val client = client(
+            mirror = PluginStoreSettingsRepository.GITEE_MIRROR,
+            status = { 503 },
+            onRequest = { requests += it }
+        )
+
+        assertNull(client.fetchStoreRanking(official, forceRefresh = true))
+        assertEquals(
+            listOf("https://raw.giteeusercontent.com/yhdmgf/aiverserules/raw/main/data/stats.json"),
+            requests.map { it.url.toString() }
+        )
+    }
+
+    @Test
+    fun gitCodeMirrorUsesRawThenApiFallbackWithoutGithubFallback() = runBlocking {
+        val requests = CopyOnWriteArrayList<Request>()
+        val client = client(
+            mirror = PluginStoreSettingsRepository.GITCODE_MIRROR,
+            status = { 503 },
+            onRequest = { requests += it }
+        )
+
+        assertNull(client.fetchStoreRanking(official, forceRefresh = true))
+        assertEquals(
+            listOf(
+                "https://raw.gitcode.com/aiverse/aiverserules/raw/main/data/stats.json",
+                "https://api.gitcode.com/api/v5/repos/aiverse/aiverserules/raw/data/stats.json"
+            ),
+            requests.map { it.url.toString() }
+        )
+        assertTrue(requests.first().header("User-Agent")!!.startsWith("Mozilla/5.0"))
+        assertFalse(requests.any { it.url.host.endsWith("github.com") || it.url.host == "api.github.com" })
+    }
+
+    @Test
+    fun repoStatsAndReleaseHistoryStayOnGithubApiUnderRulesMirror() = runBlocking {
+        val requests = CopyOnWriteArrayList<Request>()
+        val client = client(
+            mirror = PluginStoreSettingsRepository.GITCODE_MIRROR,
+            onRequest = { requests += it },
+            responseBody = { request, _ ->
+                when {
+                    request.url.encodedPath.endsWith("/releases") ->
+                        """[{"tag_name":"v1.0.0","name":"v1.0.0","assets":[{"name":"demo.plugin_1.0.0.zip","browser_download_url":"https://github.com/demo/plugin/releases/download/v1.0.0/demo.plugin_1.0.0.zip","size":10,"download_count":7}]}]"""
+                    else -> """{"stargazers_count":42}"""
+                }
+            }
+        )
+        val plugin = PluginIndexPlugin(
+            id = "demo.plugin",
+            name = LocalizedText.single("Demo"),
+            description = LocalizedText.single("Demo plugin"),
+            author = "demo",
+            repository = "https://github.com/demo/plugin",
+            version = "1.0.0"
+        )
+
+        val stats = client.fetchRepoStats(plugin, official, forceRefresh = true)
+        assertEquals(42, stats?.stars)
+        assertEquals(7L, stats?.downloads)
+        assertTrue(requests.isNotEmpty())
+        assertTrue(requests.all { it.url.host == "api.github.com" })
+        assertFalse(requests.any { it.url.host.endsWith("gitcode.com") })
+
+        val asset = client.resolveRelease(plugin, official)
+        assertEquals(
+            "https://api.gitcode.com/api/v5/repos/aiverse/aiverserules/raw/plugins/demo.plugin/1.0.0/demo.plugin_1.0.0.zip",
+            asset.url
+        )
+    }
+
+    @Test
+    fun gitCodePackageDownloadUsesApiV5Directly() = runBlocking {
+        val requests = CopyOnWriteArrayList<Request>()
+        val context = mockk<Context>()
+        every { context.filesDir } returns temp.root
+        every { context.cacheDir } returns temp.root
+        val settings = mockk<PluginStoreSettingsRepository>()
+        every { settings.downloadMirror } returns flowOf(PluginStoreSettingsRepository.GITCODE_MIRROR)
+        val http = OkHttpClient.Builder().addInterceptor { chain ->
+            val request = chain.request()
+            requests += request
+            Response.Builder()
+                .request(request)
+                .protocol(Protocol.HTTP_1_1)
+                .code(200)
+                .message("test response")
+                .body(byteArrayOf(0x50, 0x4B, 0x03, 0x04, 1, 2, 3, 4).toResponseBody())
+                .build()
+        }.build()
+        val client = PluginIndexClient(context, http, settings)
+        val asset = PluginReleaseAsset(
+            version = "0.4.2",
+            name = "aiverse.qq-bot_0.4.2.zip",
+            url = "https://api.gitcode.com/api/v5/repos/aiverse/aiverserules/raw/plugins/aiverse.qq-bot/0.4.2/aiverse.qq-bot_0.4.2.zip",
+            size = 0
+        )
+
+        val pkg = client.download(asset)
+        try {
+            assertEquals(listOf(asset.url), requests.map { it.url.toString() })
+            assertEquals(8L, pkg.file.length())
+        } finally {
+            pkg.file.delete()
+        }
     }
 
     @Test
@@ -388,7 +499,8 @@ class PluginStoreOrderTest {
         mirror: String = "",
         status: () -> Int = { 200 },
         body: () -> String = { stats() },
-        onRequest: (Request) -> Unit = {}
+        onRequest: (Request) -> Unit = {},
+        responseBody: ((Request, String) -> String)? = null
     ): PluginIndexClient {
         val context = mockk<Context>()
         every { context.filesDir } returns temp.root
@@ -398,12 +510,13 @@ class PluginStoreOrderTest {
         val http = OkHttpClient.Builder().addInterceptor { chain ->
             val request = chain.request()
             onRequest(request)
+            val defaultBody = if (responseBody == null) body() else ""
             Response.Builder()
                 .request(request)
                 .protocol(Protocol.HTTP_1_1)
                 .code(status())
                 .message("test response")
-                .body(body().toResponseBody())
+                .body((responseBody?.invoke(request, defaultBody) ?: defaultBody).toResponseBody())
                 .build()
         }.build()
         return PluginIndexClient(context, http, settings)

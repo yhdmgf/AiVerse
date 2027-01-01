@@ -61,9 +61,9 @@ sealed interface UpdateCheckResult {
  *
  * 正式版通道请求正式版清单 `stable.json`（仅最新正式版），预览版通道请求预览清单
  * `rc.json`（仅最新 1 个发布：最新是正式版则返回该正式版，否则返回最新 RC）。
- * 共三个更新源，固定按 GitHub Releases API → GitCode raw 更新源 → dl.aivapp.cn 的顺序查询，
- * 每个源单次总超时 6 秒（全部失败最多 18 秒）；任一源超时、网络/HTTP/解析失败都会立即切换
- * 下一个源，三个源都失败才报错。三个源返回同一套 GitHub Release 结构，解析逻辑共用。
+ * 共四个更新源，固定按 GitHub Releases API → GitCode API v5 → Gitee raw → dl.aivapp.cn 的顺序查询，
+ * 每个源单次总超时 5 秒（全部失败最多 20 秒）；任一源超时、网络/HTTP/解析失败都会立即切换
+ * 下一个源，四个源都失败才报错。四个源返回同一套 GitHub Release 结构，解析逻辑共用。
  * 任一源返回合法数组（包括仅 1 条）即视为成功，不再尝试后面的源。资产下载依次尝试：
  * JSON 的 `mirror_download_url`（若有）→ 按 GitHub 资产地址推导的内置 GitCode 镜像 →
  * `browser_download_url` 官方直链，前一个失败或超时才尝试下一个。
@@ -123,9 +123,9 @@ class UpdateCheckService @Inject constructor(
         }
 
     /**
-     * 按更新通道固定依次尝试三个更新源（GitHub Releases API → GitCode raw 更新源 →
-     * dl.aivapp.cn），每个源单次总超时均为 6 秒；任一源超时、返回错误或解析失败会立即
-     * 切换下一个源，三个源都失败才返回错误。
+     * 按更新通道固定依次尝试四个更新源（GitHub Releases API → GitCode API v5 →
+     * Gitee raw → dl.aivapp.cn），每个源单次总超时均为 5 秒；任一源超时、返回错误或解析失败
+     * 会立即切换下一个源，四个源都失败才返回错误。
      * 任一源返回合法 JSON 数组即成功——即使数组只有 1 条（例如清单固定只输出最新 1 个版本）
      * 也直接信任，不会再继续尝试下一个源；只有网络异常、超时、非 2xx、解析失败才换下一个源。
      */
@@ -213,7 +213,7 @@ class UpdateCheckService @Inject constructor(
         const val GITHUB_DOWNLOAD_PREFIX = "https://github.com/yhdmgf/AiVerse/releases/download/"
         const val GITCODE_DOWNLOAD_PREFIX = "https://gitcode.com/aiverse/aiverse/releases/download/"
 
-        /** 三个更新源共用同一套单次总超时（6 秒），最多依次尝试三次。 */
+        /** 四个更新源共用同一套单次总超时（5 秒），最多依次尝试四次。 */
         val FEED_CLIENT by lazy {
             SHARED_CLIENT.newBuilder()
                 .callTimeout(UPDATE_FEED_TIMEOUT_SECONDS, TimeUnit.SECONDS)
@@ -235,19 +235,23 @@ class UpdateCheckService @Inject constructor(
 
 /** 正式版通道只读仅含最新正式版的 stable.json；预览版通道读 rc.json（仅最新 1 个发布）。 */
 internal const val GITCODE_STABLE_UPDATE_FEED_URL =
-    "https://raw.gitcode.com/aiverse/aiverse-update/raw/main/stable.json"
+    "https://api.gitcode.com/api/v5/repos/aiverse/aiverse-update/raw/stable.json"
 internal const val GITCODE_RC_UPDATE_FEED_URL =
-    "https://raw.gitcode.com/aiverse/aiverse-update/raw/main/rc.json"
+    "https://api.gitcode.com/api/v5/repos/aiverse/aiverse-update/raw/rc.json"
+internal const val GITEE_STABLE_UPDATE_FEED_URL =
+    "https://raw.giteeusercontent.com/yhdmgf/aiverse-update/raw/main/stable.json"
+internal const val GITEE_RC_UPDATE_FEED_URL =
+    "https://raw.giteeusercontent.com/yhdmgf/aiverse-update/raw/main/rc.json"
 internal const val DL_STABLE_UPDATE_FEED_URL = "https://dl.aivapp.cn/stable.json"
 internal const val DL_RC_UPDATE_FEED_URL = "https://dl.aivapp.cn/rc.json"
 internal const val GITHUB_RELEASES_API_URL = "https://api.github.com/repos/yhdmgf/AiVerse/releases?per_page=50"
 
-/** 每个更新源的单次总超时（6 秒）；三个源依次查询最多 18 秒。 */
-internal const val UPDATE_FEED_TIMEOUT_SECONDS = 6L
+/** 每个更新源的单次总超时（5 秒）；四个源依次查询最多 20 秒。 */
+internal const val UPDATE_FEED_TIMEOUT_SECONDS = 5L
 
 /**
- * 按通道生成固定的三源查询顺序：GitHub Releases API → GitCode raw → dl.aivapp.cn。
- * 三个源按此顺序作为失败回退。
+ * 按通道生成固定的四源查询顺序：GitHub Releases API → GitCode API v5 → Gitee raw → dl.aivapp.cn。
+ * 四个源按此顺序作为失败回退。
  */
 internal fun updateFeedUrls(channel: UpdateChannel): List<String> {
     val gitcodeUrl = if (channel == UpdateChannel.STABLE) {
@@ -255,12 +259,17 @@ internal fun updateFeedUrls(channel: UpdateChannel): List<String> {
     } else {
         GITCODE_RC_UPDATE_FEED_URL
     }
+    val giteeUrl = if (channel == UpdateChannel.STABLE) {
+        GITEE_STABLE_UPDATE_FEED_URL
+    } else {
+        GITEE_RC_UPDATE_FEED_URL
+    }
     val dlUrl = if (channel == UpdateChannel.STABLE) {
         DL_STABLE_UPDATE_FEED_URL
     } else {
         DL_RC_UPDATE_FEED_URL
     }
-    return listOf(GITHUB_RELEASES_API_URL, gitcodeUrl, dlUrl)
+    return listOf(GITHUB_RELEASES_API_URL, gitcodeUrl, giteeUrl, dlUrl)
 }
 
 /**

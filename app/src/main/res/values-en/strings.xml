@@ -547,8 +547,14 @@
     <string name="plugins_store_version_label">Version</string>
     <string name="plugins_store_mirror_label">Download mirror</string>
     <string name="plugins_store_mirror_placeholder">https://mirror.example.com/</string>
-    <string name="plugins_store_mirror_hint">Uses https://v6.gh-proxy.org/ by default; leave blank to restore it, or enter another mirror prefix to try it first, falling back to direct on failure</string>
+    <string name="plugins_store_mirror_hint">With gitee.com / gitcode.com selected, only the index, ranking, icons and plugin packages use that mirror without falling back to GitHub; other GitHub APIs stay direct</string>
+    <string name="plugins_store_mirror_hint_third_party">Third-party plugin sources are enabled. Only the default mirror or Direct is available; disable all third-party sources to use gitee.com / gitcode.com</string>
     <string name="plugins_store_mirror_invalid">Enter a URL starting with http:// or https://</string>
+    <string name="plugins_store_mirror_presets">Choose mirror</string>
+    <string name="plugins_store_mirror_preset_gitee">gitee.com</string>
+    <string name="plugins_store_mirror_preset_gitcode">gitcode.com</string>
+    <string name="plugins_store_mirror_preset_default">Default mirror</string>
+    <string name="plugins_store_mirror_preset_direct">Direct</string>
     <string name="plugins_chat_display_section">Chat display transform</string>
     <string name="plugins_chat_display_desc">Allow this plugin to transform how chat messages are displayed; off by default</string>
         <string name="plugins_themes_section">Theme packs</string>
@@ -752,6 +758,7 @@
     <string name="plugins_unofficial_read_done">Finished reading</string>
     <string name="plugins_unofficial_cancel">Cancel</string>
     <string name="plugins_store_retry">Retry</string>
+    <string name="plugins_store_index_cache_fallback">Load failed, using the last cached data</string>
     <string name="plugins_store_refresh_done">Index refreshed</string>
     <string name="plugins_store_refresh_done_failed">Index refreshed, %1$d failed</string>
     <string name="plugins_store_error_network">Cannot reach the index repository. Check the network or URL.</string>

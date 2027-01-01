@@ -544,6 +544,7 @@ fun SettingsScreen(
     }
     var logReturnSection by remember { mutableStateOf(SettingsSection.Menu) }
     var pluginSettingsReturnSection by remember { mutableStateOf(SettingsSection.Plugins) }
+    var pluginStoreRefreshRequest by remember { mutableStateOf(false) }
     var pluginDetailReturnId by rememberSaveable { mutableStateOf<String?>(null) }
     var phoneControlGrantReturn by remember { mutableStateOf(SettingsSection.PhoneControl) }
     // 插件入口页：设置页里打开的插件 HTML 页面（contributes.uiEntries 的 page 贡献）。
@@ -2281,6 +2282,8 @@ fun SettingsScreen(
                 }
                 SettingsSection.Plugins -> PluginSettingsSection(
                     initialTab = if (initialPluginTab == "installed") 0 else null,
+                    forceStoreRefresh = pluginStoreRefreshRequest,
+                    onForceStoreRefreshConsumed = { pluginStoreRefreshRequest = false },
                     onImport = { pluginImportTrigger = it },
                     onDetailVisibilityChanged = { pluginDetailOpen = it },
                     initialDetailPluginId = pluginDetailReturnId,
@@ -2296,7 +2299,11 @@ fun SettingsScreen(
                     onDetailVisibilityChanged = { pluginDetailOpen = it }
                 )
                 SettingsSection.PluginSettings -> PluginSettingsPage(
-                    viewModel = pluginsViewModel
+                    viewModel = pluginsViewModel,
+                    onMirrorPresetApplied = {
+                        pluginStoreRefreshRequest = true
+                        section = SettingsSection.Plugins
+                    }
                 )
                 SettingsSection.SearchProvider -> {
                     val searchVm: com.aiverse.feature.search.presentation.SearchProviderViewModel =

@@ -21,6 +21,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import com.aiverse.core.ui.AppIcon as Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -54,6 +55,8 @@ import com.aiverse.core.ui.AppSwitch
 import com.aiverse.core.ui.AppTextField
 import com.aiverse.feature.agent.domain.shizuku.ShizukuState
 import com.aiverse.feature.plugins.data.PluginPackageManager
+import com.aiverse.feature.plugins.data.PluginRulesMirror
+import com.aiverse.feature.plugins.data.PluginStoreSettingsRepository
 import com.aiverse.feature.plugins.data.index.PluginIndexSource
 import com.aiverse.feature.plugins.data.index.PluginSourceError
 // P3c / P3d 相关类型（PluginStoreSection/PluginStoreViewModel/PluginStoreItem/PluginStorePreview/
@@ -80,7 +83,10 @@ import compose.icons.feathericons.Terminal
  * 统一提供；离开页面时立即落盘镜像地址输入（防抖期间的改动不丢）。
  */
 @Composable
-internal fun PluginSettingsPage(viewModel: PluginsViewModel) {
+internal fun PluginSettingsPage(
+    viewModel: PluginsViewModel,
+    onMirrorPresetApplied: () -> Unit = {}
+) {
     val devMode by viewModel.devMode.collectAsStateWithLifecycle()
     val indexSources by viewModel.indexSources.collectAsStateWithLifecycle()
     val sourceError by viewModel.sourceError.collectAsStateWithLifecycle()
@@ -114,7 +120,10 @@ internal fun PluginSettingsPage(viewModel: PluginsViewModel) {
             onRemoveSource = viewModel::removeIndexSource,
             onSetSourceEnabled = viewModel::setSourceEnabled,
             onClearSourceError = viewModel::clearSourceError,
-            onSetDownloadMirror = viewModel::setDownloadMirror
+            onSetDownloadMirror = viewModel::setDownloadMirror,
+            onSelectMirrorPreset = { mirror ->
+                viewModel.applyDownloadMirrorPreset(mirror, onMirrorPresetApplied)
+            }
         )
         PluginDeveloperSection(
             devMode = devMode,
@@ -142,10 +151,12 @@ private fun PluginIndexSettingsSection(
     onRemoveSource: (String) -> Unit,
     onSetSourceEnabled: (String, Boolean) -> Unit,
     onClearSourceError: () -> Unit,
-    onSetDownloadMirror: (String) -> Unit
+    onSetDownloadMirror: (String) -> Unit,
+    onSelectMirrorPreset: (String) -> Unit
 ) {
     var showSources by rememberSaveable { mutableStateOf(false) }
     var packageMenuExpanded by remember { mutableStateOf(false) }
+    var mirrorMenuExpanded by remember { mutableStateOf(false) }
     SettingsGroup {
         SettingsRow(
             icon = FeatherIcons.Bell,
@@ -201,7 +212,9 @@ private fun PluginIndexSettingsSection(
                 .padding(Spacing.md),
             verticalArrangement = Arrangement.spacedBy(Spacing.md)
         ) {
+            val hasEnabledThirdPartySource = sources.any { it.enabled && !it.official }
             val mirrorInvalid = downloadMirror.isNotBlank() &&
+                PluginRulesMirror.kindOf(downloadMirror) == null &&
                 !downloadMirror.trim().let { it.startsWith("http://") || it.startsWith("https://") }
             AppTextField(
                 value = downloadMirror,
@@ -211,10 +224,63 @@ private fun PluginIndexSettingsSection(
                 supportingText = {
                     Text(
                         stringResource(
-                            if (mirrorInvalid) R.string.plugins_store_mirror_invalid
-                            else R.string.plugins_store_mirror_hint
+                            when {
+                                mirrorInvalid -> R.string.plugins_store_mirror_invalid
+                                hasEnabledThirdPartySource -> R.string.plugins_store_mirror_hint_third_party
+                                else -> R.string.plugins_store_mirror_hint
+                            }
                         )
                     )
+                },
+                trailingIcon = {
+                    Box {
+                        IconButton(onClick = { mirrorMenuExpanded = true }) {
+                            Icon(
+                                imageVector = FeatherIcons.ChevronDown,
+                                contentDescription = stringResource(R.string.plugins_store_mirror_presets),
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                        AppDropdownMenu(
+                            expanded = mirrorMenuExpanded,
+                            onDismissRequest = { mirrorMenuExpanded = false }
+                        ) {
+                            AppMenuItem(
+                                label = stringResource(R.string.plugins_store_mirror_preset_gitee),
+                                checked = PluginRulesMirror.kindOf(downloadMirror) == PluginRulesMirror.Kind.GITEE,
+                                enabled = !hasEnabledThirdPartySource,
+                                onClick = {
+                                    mirrorMenuExpanded = false
+                                    onSelectMirrorPreset(PluginStoreSettingsRepository.GITEE_MIRROR)
+                                }
+                            )
+                            AppMenuItem(
+                                label = stringResource(R.string.plugins_store_mirror_preset_gitcode),
+                                checked = PluginRulesMirror.kindOf(downloadMirror) == PluginRulesMirror.Kind.GITCODE,
+                                enabled = !hasEnabledThirdPartySource,
+                                onClick = {
+                                    mirrorMenuExpanded = false
+                                    onSelectMirrorPreset(PluginStoreSettingsRepository.GITCODE_MIRROR)
+                                }
+                            )
+                            AppMenuItem(
+                                label = stringResource(R.string.plugins_store_mirror_preset_default),
+                                checked = downloadMirror.trim() == PluginStoreSettingsRepository.DEFAULT_DOWNLOAD_MIRROR,
+                                onClick = {
+                                    mirrorMenuExpanded = false
+                                    onSelectMirrorPreset(PluginStoreSettingsRepository.DEFAULT_DOWNLOAD_MIRROR)
+                                }
+                            )
+                            AppMenuItem(
+                                label = stringResource(R.string.plugins_store_mirror_preset_direct),
+                                checked = downloadMirror.isBlank(),
+                                onClick = {
+                                    mirrorMenuExpanded = false
+                                    onSelectMirrorPreset("")
+                                }
+                            )
+                        }
+                    }
                 },
                 isError = mirrorInvalid,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri)

@@ -578,8 +578,8 @@ class PluginsViewModel @Inject constructor(
             }
         }
         viewModelScope.launch {
-            if (_downloadMirror.value.isEmpty()) {
-                _downloadMirror.value = storeSettingsRepository.downloadMirror.first()
+            storeSettingsRepository.downloadMirror.collect { mirror ->
+                _downloadMirror.value = mirror
             }
         }
         refreshRuntimeStatus()
@@ -986,12 +986,31 @@ class PluginsViewModel @Inject constructor(
         _sourceError.value = null
     }
 
+    private fun isMirrorAllowed(text: String): Boolean {
+        val resolved = PluginStoreSettingsRepository.resolveMirror(text.trim())
+        val thirdPartyEnabled = indexSources.value.any { it.enabled && !it.official }
+        return !thirdPartyEnabled ||
+            PluginStoreSettingsRepository.effectiveMirror(resolved, true) == resolved
+    }
+
     fun setDownloadMirror(text: String) {
+        if (!isMirrorAllowed(text)) return
         _downloadMirror.value = text
         downloadMirrorSaveJob?.cancel()
         downloadMirrorSaveJob = viewModelScope.launch(Dispatchers.IO) {
             delay(SETTINGS_SAVE_DEBOUNCE_MS)
             storeSettingsRepository.setDownloadMirror(text)
+        }
+    }
+
+    /** 从预设菜单选择镜像：立即落盘，完成后再回主线程通知界面回商店刷新。 */
+    fun applyDownloadMirrorPreset(text: String, onSaved: () -> Unit) {
+        if (!isMirrorAllowed(text)) return
+        _downloadMirror.value = text
+        downloadMirrorSaveJob?.cancel()
+        downloadMirrorSaveJob = viewModelScope.launch(Dispatchers.IO) {
+            storeSettingsRepository.setDownloadMirror(text)
+            withContext(Dispatchers.Main.immediate) { onSaved() }
         }
     }
 
