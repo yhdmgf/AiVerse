@@ -140,6 +140,50 @@ class PluginStoreOrderTest {
     }
 
     @Test
+    fun gitCodePackageDownloadFallsBackToApiRawWhenRawReturns403() = runBlocking {
+        val requests = CopyOnWriteArrayList<Request>()
+        val context = mockk<Context>()
+        every { context.filesDir } returns temp.root
+        every { context.cacheDir } returns temp.root
+        val settings = mockk<PluginStoreSettingsRepository>()
+        every { settings.downloadMirror } returns flowOf(PluginStoreSettingsRepository.GITCODE_MIRROR)
+        val http = OkHttpClient.Builder().addInterceptor { chain ->
+            val request = chain.request()
+            requests += request
+            val code = if (request.url.host == "raw.gitcode.com") 403 else 200
+            val body = if (code == 200) byteArrayOf(0x50, 0x4B, 0x03, 0x04, 1, 2, 3, 4) else ByteArray(0)
+            Response.Builder()
+                .request(request)
+                .protocol(Protocol.HTTP_1_1)
+                .code(code)
+                .message("test response")
+                .body(body.toResponseBody())
+                .build()
+        }.build()
+        val client = PluginIndexClient(context, http, settings)
+        val asset = PluginReleaseAsset(
+            version = "0.4.2",
+            name = "aiverse.qq-bot_0.4.2.zip",
+            url = "https://raw.gitcode.com/aiverse/aiverserules/raw/main/plugins/aiverse.qq-bot/0.4.2/aiverse.qq-bot_0.4.2.zip",
+            size = 0
+        )
+
+        val pkg = client.download(asset)
+        try {
+            assertEquals(
+                listOf(
+                    "https://raw.gitcode.com/aiverse/aiverserules/raw/main/plugins/aiverse.qq-bot/0.4.2/aiverse.qq-bot_0.4.2.zip",
+                    "https://api.gitcode.com/api/v5/repos/aiverse/aiverserules/raw/plugins/aiverse.qq-bot/0.4.2/aiverse.qq-bot_0.4.2.zip"
+                ),
+                requests.map { it.url.toString() }
+            )
+            assertEquals(8L, pkg.file.length())
+        } finally {
+            pkg.file.delete()
+        }
+    }
+
+    @Test
     fun failedRefreshFallsBackWithoutReplacingValidCache() = runBlocking {
         var status = 503
         var body = ""

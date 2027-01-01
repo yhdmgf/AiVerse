@@ -354,6 +354,15 @@ class PluginIndexClient @Inject constructor(
                 FileLogger.i(TAG, "通道=${kind.name} 镜像: ${candidates.joinToString(" -> ")}")
                 return candidates
             }
+            // resolveRelease 直接构造出的插件包地址已经是镜像 raw 地址，不会经过
+            // officialContentUrl 的 GitHub 地址换算；这里也要补上同镜像 API raw 备用。
+            if (kind == PluginRulesMirror.Kind.GITCODE) {
+                val fallback = PluginRulesMirror.gitCodeApiFallback(url)
+                if (fallback != null) {
+                    FileLogger.i(TAG, "通道=${kind.name} 镜像: $url -> $fallback")
+                    return listOf(url, fallback)
+                }
+            }
             return listOf(url)
         }
         if (!isGitHubHosted(url)) return listOf(url)
