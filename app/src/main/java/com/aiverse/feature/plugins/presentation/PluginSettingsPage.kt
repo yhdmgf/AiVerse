@@ -47,6 +47,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.aiverse.core.ui.AppDropdownMenu
 import com.aiverse.core.ui.AppMenuItem
 import com.aiverse.R
+import com.aiverse.core.theme.LocalIconColorful
 import com.aiverse.core.theme.LocalUIDensityTokens
 import com.aiverse.core.theme.Radius
 import com.aiverse.core.theme.Spacing
@@ -227,7 +228,11 @@ private fun PluginIndexSettingsSection(
                         imageVector = FeatherIcons.Zap,
                         contentDescription = null,
                         modifier = Modifier.size(20.dp),
-                        tint = Color(0xFFFBBF24)
+                        tint = if (LocalIconColorful.current) {
+                            Color(0xFFFFB020)
+                        } else {
+                            MaterialTheme.colorScheme.onSurface
+                        }
                     )
                 },
                 supportingText = {
