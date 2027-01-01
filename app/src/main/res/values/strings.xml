@@ -1368,7 +1368,7 @@
     <string name="about_star_prompt_dismiss">不再显示</string>
     <string name="about_star_prompt_later">稍后再说</string>
     <string name="about_update_settings">更新设置</string>
-    <string name="about_update_settings_desc">自动检查、更新通道与镜像源</string>
+    <string name="about_update_settings_desc">自动检查与更新通道</string>
     <string name="about_license">开源许可证</string>
     <string name="about_qq_group">QQ 交流群</string>
     <string name="about_feedback">意见反馈</string>
@@ -1387,13 +1387,6 @@
     <string name="about_auto_check_update">自动检查更新</string>
     <string name="about_auto_check_update_desc">打开 App 时自动检测新版本</string>
     <string name="about_update_channel">更新通道</string>
-    <string name="about_update_mirror">镜像源</string>
-    <string name="about_update_mirror_on_desc">优先使用 GitCode 更新源，失败依次切换 dl.aivapp.cn、GitHub</string>
-    <string name="about_update_mirror_off_desc">优先直连 GitHub，失败依次切换 GitCode 更新源、dl.aivapp.cn</string>
-    <string name="about_update_mirror_value_mirror">镜像源优先</string>
-    <string name="about_update_mirror_value_github">GitHub 优先</string>
-    <string name="about_update_mirror_use_mirror">优先使用镜像源</string>
-    <string name="about_update_mirror_use_github">优先直连 GitHub</string>
     <string name="update_channel_stable">稳定版</string>
     <string name="update_channel_stable_desc">仅检测正式版更新</string>
     <string name="update_channel_latest">预览版</string>

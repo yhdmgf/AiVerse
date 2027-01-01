@@ -61,14 +61,12 @@ sealed interface UpdateCheckResult {
  *
  * 正式版通道请求正式版清单 `stable.json`（仅最新正式版），预览版通道请求预览清单
  * `rc.json`（仅最新 1 个发布：最新是正式版则返回该正式版，否则返回最新 RC）。
- * 共三个更新源，每个源单次总超时 6 秒（依次查询最多 18 秒），按更新设置的镜像源开关决定顺序：
- * 关闭（默认）依次为 GitHub Releases API → GitCode raw 更新源 → dl.aivapp.cn；
- * 开启依次为 GitCode raw 更新源 → dl.aivapp.cn → GitHub Releases API。任一源超时、
- * 网络/HTTP/解析失败都会立即切换下一个源，三个源都失败才报错。三个源返回同一套
- * GitHub Release 结构，解析逻辑共用。任一源返回合法数组（包括仅 1 条）即视为成功，
- * 不再尝试后面的源。资产下载依次尝试：JSON 的 `mirror_download_url`（若有）→
- * 按 GitHub 资产地址推导的内置 GitCode 镜像 → `browser_download_url` 官方直链，
- * 前一个失败或超时才尝试下一个。
+ * 共三个更新源，固定按 GitHub Releases API → GitCode raw 更新源 → dl.aivapp.cn 的顺序查询，
+ * 每个源单次总超时 6 秒（全部失败最多 18 秒）；任一源超时、网络/HTTP/解析失败都会立即切换
+ * 下一个源，三个源都失败才报错。三个源返回同一套 GitHub Release 结构，解析逻辑共用。
+ * 任一源返回合法数组（包括仅 1 条）即视为成功，不再尝试后面的源。资产下载依次尝试：
+ * JSON 的 `mirror_download_url`（若有）→ 按 GitHub 资产地址推导的内置 GitCode 镜像 →
+ * `browser_download_url` 官方直链，前一个失败或超时才尝试下一个。
  *
  * 稳定版通道过滤预发布（RC），最新版通道包含预发布；只统计严格高于当前版本的 release，
  * 更新日志按版本从高到低拼接（版本号 + 正文，轻量清理 markdown 标题/粗体）。
@@ -80,12 +78,11 @@ class UpdateCheckService @Inject constructor(
 ) {
     suspend fun checkForUpdate(
         currentVersion: String,
-        channel: UpdateChannel,
-        useMirror: Boolean = false
+        channel: UpdateChannel
     ): UpdateCheckResult =
         withContext(Dispatchers.IO) {
             runCatching {
-                val (array, fetchError) = fetchReleases(channel, useMirror)
+                val (array, fetchError) = fetchReleases(channel)
                 if (array == null) {
                     return@runCatching UpdateCheckResult.Error(
                         fetchError ?: context.getString(R.string.about_parse_version_failed)
@@ -126,16 +123,15 @@ class UpdateCheckService @Inject constructor(
         }
 
     /**
-     * 按更新通道依次尝试三个更新源（GitHub Releases API、GitCode raw 更新源、dl.aivapp.cn），
-     * 每个源单次总超时均为 6 秒：镜像源关闭时按 GitHub → GitCode raw → dl.aivapp.cn 查询，
-     * 开启时按 GitCode raw → dl.aivapp.cn → GitHub 查询；任一源超时、返回错误或解析失败会立即
+     * 按更新通道固定依次尝试三个更新源（GitHub Releases API → GitCode raw 更新源 →
+     * dl.aivapp.cn），每个源单次总超时均为 6 秒；任一源超时、返回错误或解析失败会立即
      * 切换下一个源，三个源都失败才返回错误。
      * 任一源返回合法 JSON 数组即成功——即使数组只有 1 条（例如清单固定只输出最新 1 个版本）
      * 也直接信任，不会再继续尝试下一个源；只有网络异常、超时、非 2xx、解析失败才换下一个源。
      */
-    private fun fetchReleases(channel: UpdateChannel, useMirror: Boolean): Pair<JsonArray?, String?> {
+    private fun fetchReleases(channel: UpdateChannel): Pair<JsonArray?, String?> {
         var lastError: String? = null
-        for (feedUrl in updateFeedUrls(channel, useMirror)) {
+        for (feedUrl in updateFeedUrls(channel)) {
             val req = okhttp3.Request.Builder()
                 .url(feedUrl)
                 .header("Accept", "application/vnd.github+json")
@@ -250,12 +246,10 @@ internal const val GITHUB_RELEASES_API_URL = "https://api.github.com/repos/yhdmg
 internal const val UPDATE_FEED_TIMEOUT_SECONDS = 6L
 
 /**
- * 按通道与镜像源开关生成三个源的查询顺序：
- * - 镜像源关闭（默认）：GitHub → GitCode raw → dl.aivapp.cn；
- * - 镜像源开启：GitCode raw → dl.aivapp.cn → GitHub。
- * 无论顺序如何，三个源都会依次保留为失败回退。
+ * 按通道生成固定的三源查询顺序：GitHub Releases API → GitCode raw → dl.aivapp.cn。
+ * 三个源按此顺序作为失败回退。
  */
-internal fun updateFeedUrls(channel: UpdateChannel, useMirror: Boolean = false): List<String> {
+internal fun updateFeedUrls(channel: UpdateChannel): List<String> {
     val gitcodeUrl = if (channel == UpdateChannel.STABLE) {
         GITCODE_STABLE_UPDATE_FEED_URL
     } else {
@@ -266,11 +260,7 @@ internal fun updateFeedUrls(channel: UpdateChannel, useMirror: Boolean = false):
     } else {
         DL_RC_UPDATE_FEED_URL
     }
-    return if (useMirror) {
-        listOf(gitcodeUrl, dlUrl, GITHUB_RELEASES_API_URL)
-    } else {
-        listOf(GITHUB_RELEASES_API_URL, gitcodeUrl, dlUrl)
-    }
+    return listOf(GITHUB_RELEASES_API_URL, gitcodeUrl, dlUrl)
 }
 
 /**

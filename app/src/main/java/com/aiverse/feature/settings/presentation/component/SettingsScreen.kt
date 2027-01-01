@@ -450,7 +450,6 @@ fun SettingsScreen(
     val tokenStats by viewModel.tokenStats.collectAsStateWithLifecycle()
     val updateCheckEnabled by viewModel.updateCheckEnabled.collectAsStateWithLifecycle()
     val updateCheckChannel by viewModel.updateCheckChannel.collectAsStateWithLifecycle()
-    val updateCheckUseMirror by viewModel.updateCheckUseMirror.collectAsStateWithLifecycle()
     val containerAnnouncementText by viewModel.containerAnnouncementText.collectAsStateWithLifecycle()
     val containerAnnouncementOutdated by viewModel.containerAnnouncementOutdated.collectAsStateWithLifecycle()
     val promptsAnnouncementText by viewModel.promptsAnnouncementText.collectAsStateWithLifecycle()
@@ -2335,10 +2334,8 @@ fun SettingsScreen(
                     AboutSection(
                         updateCheckEnabled = updateCheckEnabled,
                         updateCheckChannel = updateCheckChannel,
-                        updateCheckUseMirror = updateCheckUseMirror,
                         onToggleUpdateCheck = { viewModel.setUpdateCheckEnabled(it) },
                         onSelectChannel = { viewModel.setUpdateCheckChannel(it) },
-                        onSelectMirror = { viewModel.setUpdateCheckUseMirror(it) },
                         onCheckUpdate = { viewModel.checkUpdate(manual = true) },
                         updateCheckSupported = viewModel.updateCheckSupported,
                         contributorWallService = aboutViewModel.contributorWallService

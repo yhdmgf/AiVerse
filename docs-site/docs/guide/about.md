@@ -10,7 +10,7 @@ description: "AiVerse 文档「关于与更新」：「设置 → 关于」显�
 
 顶部卡片显示 App 图标、应用名和一句简介，下面的「版本」行显示当前版本号。正式版与 Debug 包支持检查更新；Beta 测试包不显示更新设置，点版本行也不会检查更新。
 
-**点版本行手动检查更新**：按「更新设置」里的镜像源与更新通道依次查询三个源，每个源最多等 6 秒（三个源全部失败最多 18 秒）——镜像源默认选择「优先直连 GitHub」，依次查询 GitHub 发布列表、GitCode raw 更新源、`https://dl.aivapp.cn`；选择「优先使用镜像源」时依次查询 GitCode raw 更新源、`https://dl.aivapp.cn`、GitHub 发布列表；前一个源超时、请求失败或解析失败会立即切换下一个源，三个都失败才报错。GitCode raw 更新源与 dl 镜像提供同一套清单：正式版通道读取 `stable.json`（仅最新 1 个正式版），预览版通道读取 `rc.json`（仅最新 1 个发布：最新是正式版时返回该正式版，否则返回最新 RC），地址分别为 `https://raw.gitcode.com/aiverse/aiverse-update/raw/main/stable.json`、`https://raw.gitcode.com/aiverse/aiverse-update/raw/main/rc.json` 与 `https://dl.aivapp.cn/stable.json`、`https://dl.aivapp.cn/rc.json`；切换到 GitHub 时按你选的更新通道过滤。任一源只要返回合法数组（即使只有 1 条）就视为成功，不再尝试后面的源。有新版本时弹窗显示「发现新版本」，并列出**从你当前版本到最新版本之间的全部更新日志**；点「下载并安装」会在应用内下载匹配你设备架构的安装包（依次使用 JSON 的 `mirror_download_url` 镜像、应用内置 GitCode 镜像、GitHub 官方直链，前一个失败或超时才切换下一个），校验通过后直接调起系统安装器——首次需要你允许 App「安装未知应用」，授权后回到 App 再点一次「安装」即可，安装包已经下载好，不会重下。
+**点版本行手动检查更新**：按「更新通道」依次查询三个源，每个源最多等 6 秒（三个源全部失败最多 18 秒）——固定顺序为 GitHub 发布列表 → GitCode raw 更新源 → `https://dl.aivapp.cn`；前一个源超时、请求失败或解析失败会立即切换下一个源，三个都失败才报错。GitCode raw 更新源与 dl 镜像提供同一套清单：正式版通道读取 `stable.json`（仅最新 1 个正式版），预览版通道读取 `rc.json`（仅最新 1 个发布：最新是正式版时返回该正式版，否则返回最新 RC），地址分别为 `https://raw.gitcode.com/aiverse/aiverse-update/raw/main/stable.json`、`https://raw.gitcode.com/aiverse/aiverse-update/raw/main/rc.json` 与 `https://dl.aivapp.cn/stable.json`、`https://dl.aivapp.cn/rc.json`；GitHub 发布列表按你选的更新通道过滤。任一源只要返回合法数组（即使只有 1 条）就视为成功，不再尝试后面的源。有新版本时弹窗显示「发现新版本」，并列出**从你当前版本到最新版本之间的全部更新日志**；点「下载并安装」会在应用内下载匹配你设备架构的安装包（依次使用 JSON 的 `mirror_download_url` 镜像、应用内置 GitCode 镜像、GitHub 官方直链，前一个失败或超时才切换下一个），校验通过后直接调起系统安装器——首次需要你允许 App「安装未知应用」，授权后回到 App 再点一次「安装」即可，安装包已经下载好，不会重下。
 
 下载过程中关掉弹窗不会中断，再点一次「版本」行就能回到进度界面。下载失败时弹窗会说明原因，可以点「重试」，也可以改用「浏览器下载」自己去 Release 页面拿包。
 
@@ -20,7 +20,7 @@ description: "AiVerse 文档「关于与更新」：「设置 → 关于」显�
 
 ## 自动检查更新
 
-「自动检查更新」「更新通道」「镜像源」现在收在关于页的「更新设置」行里，默认收起；点一次展开。
+「自动检查更新」「更新通道」现在收在关于页的「更新设置」行里，默认收起；点一次展开。
 
 正式版默认开启，beta 测试版与 debug 版默认关闭（可在「设置 → 关于」手动开启）。开启后，打开 App 进主页时都会在后台异步检测一次，**每次启动都检查**（没有时间间隔限制）。发现新版本会自动弹出更新窗，网络失败时静默处理，不打扰你。
 
@@ -37,9 +37,15 @@ description: "AiVerse 文档「关于与更新」：「设置 → 关于」显�
 
 无论选哪个通道，下载的都是弹窗里那个版本自己的安装包：选预览版通道检测到 RC 预览版时，拿到的就是该 RC 的包，不会落到旧的稳定版上；点「浏览器下载」时也按该版本的 tag 直达对应 Release 页面。
 
-## 镜像源
+## 更新源顺序
 
-默认选择「优先直连 GitHub」，没有手动改过的老用户也默认如此。选它时依次查询 GitHub、GitCode raw 更新源、`https://dl.aivapp.cn`；选「优先使用镜像源」时依次查询 GitCode raw 更新源、`https://dl.aivapp.cn`、GitHub。选直连并不会禁用镜像源，只是把两个镜像源放到 GitHub 后面依次回退。三个源的单次超时均为 **6 秒**，三个源全部失败最多等 18 秒；前一个超时或返回错误会立即切换下一个，不会等满 18 秒再报错。点「镜像源」行会从底部弹出单选项，与「更新通道」同一套交互。
+更新检查固定按以下顺序查询三个源，不提供切换开关：
+
+1. **GitHub 发布列表**：`https://api.github.com/repos/yhdmgf/AiVerse/releases`。
+2. **GitCode raw 更新源**：`https://raw.gitcode.com/aiverse/aiverse-update/raw/main/stable.json` / `rc.json`。
+3. **自有镜像**：`https://dl.aivapp.cn/stable.json` / `rc.json`。
+
+三个源的单次超时均为 **6 秒**，三个源全部失败最多等 18 秒；前一个超时或返回错误会立即切换下一个，不会等满 18 秒再报错。
 
 ## 更新包下载地址
 

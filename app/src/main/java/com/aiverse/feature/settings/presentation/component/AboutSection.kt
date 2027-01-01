@@ -84,17 +84,14 @@ import compose.icons.feathericons.Users
 internal fun AboutSection(
     updateCheckEnabled: Boolean,
     updateCheckChannel: UpdateChannel,
-    updateCheckUseMirror: Boolean,
     onToggleUpdateCheck: (Boolean) -> Unit,
     onSelectChannel: (UpdateChannel) -> Unit,
-    onSelectMirror: (Boolean) -> Unit,
     onCheckUpdate: () -> Unit,
     updateCheckSupported: Boolean,
     contributorWallService: ContributorWallService? = null
 ) {
     val context = LocalContext.current
     var showChannelSheet by remember { mutableStateOf(false) }
-    var showMirrorSheet by remember { mutableStateOf(false) }
     // 更新设置默认收起：关于页首屏只保留版本与入口，自动检查/通道按需展开。
     var showUpdateSettings by remember { mutableStateOf(false) }
 
@@ -170,7 +167,7 @@ internal fun AboutSection(
             )
             SettingsDivider()
             if (updateCheckSupported) {
-                // 更新设置默认收起，避免自动检查、通道、镜像三项把关于页首屏撑满。
+                // 更新设置默认收起，避免自动检查、更新通道两项把关于页首屏撑满。
                 SettingsRow(
                     icon = FeatherIcons.RefreshCw,
                     title = stringResource(R.string.about_update_settings),
@@ -219,25 +216,6 @@ internal fun AboutSection(
                                             R.string.update_channel_stable
                                         } else {
                                             R.string.update_channel_latest
-                                        }
-                                    ),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.semanticColors.subtleText
-                                )
-                            }
-                        )
-                        SettingsDivider()
-                        SettingsRow(
-                            icon = FeatherIcons.Server,
-                            title = stringResource(R.string.about_update_mirror),
-                            onClick = { showMirrorSheet = true },
-                            trailing = {
-                                Text(
-                                    text = stringResource(
-                                        if (updateCheckUseMirror) {
-                                            R.string.about_update_mirror_value_mirror
-                                        } else {
-                                            R.string.about_update_mirror_value_github
                                         }
                                     ),
                                     style = MaterialTheme.typography.bodyMedium,
@@ -345,17 +323,6 @@ internal fun AboutSection(
                 showChannelSheet = false
             },
             onDismiss = { showChannelSheet = false }
-        )
-    }
-
-    if (showMirrorSheet) {
-        UpdateMirrorSheet(
-            current = updateCheckUseMirror,
-            onSelect = {
-                onSelectMirror(it)
-                showMirrorSheet = false
-            },
-            onDismiss = { showMirrorSheet = false }
         )
     }
 
@@ -499,58 +466,6 @@ private fun UpdateChannelSheet(
                 onClick = {
                     onDismiss()
                     onSelect(UpdateChannel.LATEST)
-                }
-            )
-        }
-    }
-}
-
-/** 镜像源底部弹窗：优先镜像源 / 优先直连 GitHub 单选，交互与更新通道一致。 */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun UpdateMirrorSheet(
-    current: Boolean,
-    onSelect: (Boolean) -> Unit,
-    onDismiss: () -> Unit
-) {
-    val sheetState = rememberModalBottomSheetState()
-    AdaptiveModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.surface
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(bottom = Spacing.xl)
-        ) {
-            Text(
-                text = stringResource(R.string.about_update_mirror),
-                style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier
-                    .padding(horizontal = Spacing.lg)
-                    .padding(bottom = Spacing.md)
-            )
-
-            SelectionOptionRow(
-                label = stringResource(R.string.about_update_mirror_use_mirror),
-                description = stringResource(R.string.about_update_mirror_on_desc),
-                selected = current,
-                onClick = {
-                    onDismiss()
-                    onSelect(true)
-                }
-            )
-            SelectionOptionRow(
-                label = stringResource(R.string.about_update_mirror_use_github),
-                description = stringResource(R.string.about_update_mirror_off_desc),
-                selected = !current,
-                onClick = {
-                    onDismiss()
-                    onSelect(false)
                 }
             )
         }

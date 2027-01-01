@@ -17,7 +17,7 @@ class UpdateFeedSelectionTest {
     private val dlRcUrl = "https://dl.aivapp.cn/rc.json"
 
     @Test
-    fun stableChannelLoadsGithubFirstByDefault() {
+    fun stableChannelLoadsFixedThreeSourceOrder() {
         assertEquals(
             listOf(githubUrl, gitcodeStableUrl, dlStableUrl),
             updateFeedUrls(UpdateChannel.STABLE)
@@ -25,22 +25,10 @@ class UpdateFeedSelectionTest {
     }
 
     @Test
-    fun previewChannelLoadsGithubFirstByDefault() {
+    fun previewChannelLoadsFixedThreeSourceOrder() {
         assertEquals(
             listOf(githubUrl, gitcodeRcUrl, dlRcUrl),
             updateFeedUrls(UpdateChannel.LATEST)
-        )
-    }
-
-    @Test
-    fun mirrorOnLoadsGitcodeFirstThenDlThenGithub() {
-        assertEquals(
-            listOf(gitcodeStableUrl, dlStableUrl, githubUrl),
-            updateFeedUrls(UpdateChannel.STABLE, useMirror = true)
-        )
-        assertEquals(
-            listOf(gitcodeRcUrl, dlRcUrl, githubUrl),
-            updateFeedUrls(UpdateChannel.LATEST, useMirror = true)
         )
     }
 

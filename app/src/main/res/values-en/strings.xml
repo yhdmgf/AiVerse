@@ -1369,7 +1369,7 @@
     <string name="about_star_prompt_dismiss">Don\'t show again</string>
     <string name="about_star_prompt_later">Later</string>
     <string name="about_update_settings">Update settings</string>
-    <string name="about_update_settings_desc">Auto-check, update channel and mirror source</string>
+    <string name="about_update_settings_desc">Auto-check and update channel</string>
     <string name="about_license">Open Source License</string>
     <string name="about_qq_group">QQ Group</string>
     <string name="about_feedback">Feedback</string>
@@ -1388,13 +1388,6 @@
     <string name="about_auto_check_update">Auto check for updates</string>
     <string name="about_auto_check_update_desc">Check for new versions when the app opens</string>
     <string name="about_update_channel">Update Channel</string>
-    <string name="about_update_mirror">Mirror source</string>
-    <string name="about_update_mirror_on_desc">Prefer the GitCode update feed; fall back to dl.aivapp.cn, then GitHub</string>
-    <string name="about_update_mirror_off_desc">Prefer GitHub; fall back to the GitCode update feed, then dl.aivapp.cn</string>
-    <string name="about_update_mirror_value_mirror">Mirror first</string>
-    <string name="about_update_mirror_value_github">GitHub first</string>
-    <string name="about_update_mirror_use_mirror">Prefer mirror source</string>
-    <string name="about_update_mirror_use_github">Prefer direct GitHub</string>
     <string name="update_channel_stable">Stable</string>
     <string name="update_channel_stable_desc">Stable releases only</string>
     <string name="update_channel_latest">Preview</string>
