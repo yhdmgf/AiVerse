@@ -212,24 +212,28 @@ private fun PluginIndexSettingsSection(
                 .padding(Spacing.md),
             verticalArrangement = Arrangement.spacedBy(Spacing.md)
         ) {
+            val hasEnabledThirdPartySource = sources.any { it.enabled && !it.official }
             val mirrorInvalid = downloadMirror.isNotBlank() &&
                 PluginRulesMirror.kindOf(downloadMirror) == null &&
                 !downloadMirror.trim().let { it.startsWith("http://") || it.startsWith("https://") }
-            Box(modifier = Modifier.fillMaxWidth()) {
-                AppTextField(
-                    value = downloadMirror,
-                    onValueChange = onSetDownloadMirror,
-                    label = stringResource(R.string.plugins_store_mirror_label),
-                    placeholder = stringResource(R.string.plugins_store_mirror_placeholder),
-                    supportingText = {
-                        Text(
-                            stringResource(
-                                if (mirrorInvalid) R.string.plugins_store_mirror_invalid
-                                else R.string.plugins_store_mirror_hint
-                            )
+            AppTextField(
+                value = downloadMirror,
+                onValueChange = onSetDownloadMirror,
+                label = stringResource(R.string.plugins_store_mirror_label),
+                placeholder = stringResource(R.string.plugins_store_mirror_placeholder),
+                supportingText = {
+                    Text(
+                        stringResource(
+                            when {
+                                mirrorInvalid -> R.string.plugins_store_mirror_invalid
+                                hasEnabledThirdPartySource -> R.string.plugins_store_mirror_hint_third_party
+                                else -> R.string.plugins_store_mirror_hint
+                            }
                         )
-                    },
-                    trailingIcon = {
+                    )
+                },
+                trailingIcon = {
+                    Box {
                         IconButton(onClick = { mirrorMenuExpanded = true }) {
                             Icon(
                                 imageVector = FeatherIcons.ChevronDown,
@@ -237,48 +241,50 @@ private fun PluginIndexSettingsSection(
                                 modifier = Modifier.size(20.dp)
                             )
                         }
-                    },
-                    isError = mirrorInvalid,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri)
-                )
-                AppDropdownMenu(
-                    expanded = mirrorMenuExpanded,
-                    onDismissRequest = { mirrorMenuExpanded = false }
-                ) {
-                    AppMenuItem(
-                        label = stringResource(R.string.plugins_store_mirror_preset_gitee),
-                        checked = PluginRulesMirror.kindOf(downloadMirror) == PluginRulesMirror.Kind.GITEE,
-                        onClick = {
-                            mirrorMenuExpanded = false
-                            onSelectMirrorPreset(PluginStoreSettingsRepository.GITEE_MIRROR)
+                        AppDropdownMenu(
+                            expanded = mirrorMenuExpanded,
+                            onDismissRequest = { mirrorMenuExpanded = false }
+                        ) {
+                            AppMenuItem(
+                                label = stringResource(R.string.plugins_store_mirror_preset_gitee),
+                                checked = PluginRulesMirror.kindOf(downloadMirror) == PluginRulesMirror.Kind.GITEE,
+                                enabled = !hasEnabledThirdPartySource,
+                                onClick = {
+                                    mirrorMenuExpanded = false
+                                    onSelectMirrorPreset(PluginStoreSettingsRepository.GITEE_MIRROR)
+                                }
+                            )
+                            AppMenuItem(
+                                label = stringResource(R.string.plugins_store_mirror_preset_gitcode),
+                                checked = PluginRulesMirror.kindOf(downloadMirror) == PluginRulesMirror.Kind.GITCODE,
+                                enabled = !hasEnabledThirdPartySource,
+                                onClick = {
+                                    mirrorMenuExpanded = false
+                                    onSelectMirrorPreset(PluginStoreSettingsRepository.GITCODE_MIRROR)
+                                }
+                            )
+                            AppMenuItem(
+                                label = stringResource(R.string.plugins_store_mirror_preset_default),
+                                checked = downloadMirror.trim() == PluginStoreSettingsRepository.DEFAULT_DOWNLOAD_MIRROR,
+                                onClick = {
+                                    mirrorMenuExpanded = false
+                                    onSelectMirrorPreset(PluginStoreSettingsRepository.DEFAULT_DOWNLOAD_MIRROR)
+                                }
+                            )
+                            AppMenuItem(
+                                label = stringResource(R.string.plugins_store_mirror_preset_direct),
+                                checked = downloadMirror.isBlank(),
+                                onClick = {
+                                    mirrorMenuExpanded = false
+                                    onSelectMirrorPreset("")
+                                }
+                            )
                         }
-                    )
-                    AppMenuItem(
-                        label = stringResource(R.string.plugins_store_mirror_preset_gitcode),
-                        checked = PluginRulesMirror.kindOf(downloadMirror) == PluginRulesMirror.Kind.GITCODE,
-                        onClick = {
-                            mirrorMenuExpanded = false
-                            onSelectMirrorPreset(PluginStoreSettingsRepository.GITCODE_MIRROR)
-                        }
-                    )
-                    AppMenuItem(
-                        label = stringResource(R.string.plugins_store_mirror_preset_default),
-                        checked = downloadMirror.trim() == PluginStoreSettingsRepository.DEFAULT_DOWNLOAD_MIRROR,
-                        onClick = {
-                            mirrorMenuExpanded = false
-                            onSelectMirrorPreset(PluginStoreSettingsRepository.DEFAULT_DOWNLOAD_MIRROR)
-                        }
-                    )
-                    AppMenuItem(
-                        label = stringResource(R.string.plugins_store_mirror_preset_direct),
-                        checked = downloadMirror.isBlank(),
-                        onClick = {
-                            mirrorMenuExpanded = false
-                            onSelectMirrorPreset("")
-                        }
-                    )
-                }
-            }
+                    }
+                },
+                isError = mirrorInvalid,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri)
+            )
         }
     }
 

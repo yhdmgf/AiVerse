@@ -548,6 +548,7 @@
     <string name="plugins_store_mirror_label">镜像加速地址</string>
     <string name="plugins_store_mirror_placeholder">https://mirror.example.com/</string>
     <string name="plugins_store_mirror_hint">选择 gitee.com / gitcode.com 后索引、热榜、图标与插件包只走所选镜像，失败不回退 GitHub；其余 GitHub API 直连</string>
+    <string name="plugins_store_mirror_hint_third_party">已启用第三方插件源，仅支持默认镜像或直连；关闭全部第三方源后才可使用 gitee.com / gitcode.com</string>
     <string name="plugins_store_mirror_invalid">请填写 http:// 或 https:// 开头的地址</string>
     <string name="plugins_store_mirror_presets">选择镜像</string>
     <string name="plugins_store_mirror_preset_gitee">gitee.com</string>

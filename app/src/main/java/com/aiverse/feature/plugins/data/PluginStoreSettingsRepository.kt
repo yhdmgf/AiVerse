@@ -6,11 +6,15 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.aiverse.core.datastore.preferencesCorruptionHandler
+import com.aiverse.feature.plugins.data.index.PluginIndexSourceRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.net.URI
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
 private val Context.pluginStoreSettingsDataStore by preferencesDataStore(
@@ -26,12 +30,25 @@ private val Context.pluginStoreSettingsDataStore by preferencesDataStore(
  */
 @Singleton
 class PluginStoreSettingsRepository @Inject constructor(
-    @param:ApplicationContext private val context: Context
+    @param:ApplicationContext private val context: Context,
+    private val indexSourceRepository: PluginIndexSourceRepository
 ) {
-    /** 未设置时使用默认镜像；空白表示直连；旧版内置默认地址按未设置处理，自动切换到新默认。 */
-    val downloadMirror: Flow<String> = context.pluginStoreSettingsDataStore.data.map {
+    private val storedMirror: Flow<String> = context.pluginStoreSettingsDataStore.data.map {
         resolveMirror(it[KEY])
     }
+
+    /**
+     * 未设置时使用默认镜像；空白表示直连；旧版内置默认地址按未设置处理，自动切换到新默认。
+     *
+     * 只要启用了任意第三方插件源，就只允许默认镜像或直连，Gitee / GitCode 预设和自定义代理
+     * 都会按默认镜像生效，避免第三方源内容与 Rules 镜像混用。
+     */
+    val downloadMirror: Flow<String> = combine(
+        storedMirror,
+        indexSourceRepository.sources
+    ) { mirror, sources ->
+        effectiveMirror(mirror, sources.any { it.enabled && !it.official })
+    }.distinctUntilChanged()
 
     /** 是否在启动时检查插件更新并在会话页展示提示条；默认开启。 */
     val updateNotifyEnabled: Flow<Boolean> = context.pluginStoreSettingsDataStore.data.map {
@@ -51,11 +68,14 @@ class PluginStoreSettingsRepository @Inject constructor(
         context.pluginStoreSettingsDataStore.edit { it[UPDATE_NOTIFY_KEY] = enabled }
     }
 
-    /** 只接受 http(s) 前缀；空白保存为直连，非法输入直接忽略。 */
+    /** 只接受 http(s) 地址和根域名预设；空白保存为直连，非法输入或在第三方源启用时选择禁用镜像都直接忽略。 */
     suspend fun setDownloadMirror(url: String) {
         val text = url.trim()
         if (text.isNotEmpty() && !isValidMirror(text)) return
-        context.pluginStoreSettingsDataStore.edit { it[KEY] = resolveMirror(text) }
+        val resolved = resolveMirror(text)
+        val thirdPartyEnabled = indexSourceRepository.sources.first().any { it.enabled && !it.official }
+        if (effectiveMirror(resolved, thirdPartyEnabled) != resolved) return
+        context.pluginStoreSettingsDataStore.edit { it[KEY] = resolved }
     }
 
     /** 接受 http(s) 地址，也接受 gitee.com / gitcode.com 根域名预设；供 UI 侧校验输入。 */
@@ -77,6 +97,12 @@ class PluginStoreSettingsRepository @Inject constructor(
 
         /** 旧版内置默认镜像主机；历史设置里若仍残留这些地址则按未设置处理，自动切到新默认。 */
         private val RETIRED_MIRROR_HOSTS = listOf("gh-proxy.xyz", "v6.gh-proxy.org")
+
+        /** 启用第三方插件源时只保留默认镜像或直连，其余镜像设置一律切回默认镜像。 */
+        internal fun effectiveMirror(mirror: String, hasEnabledThirdPartySource: Boolean): String {
+            if (!hasEnabledThirdPartySource) return mirror
+            return if (mirror.isEmpty() || mirror == DEFAULT_DOWNLOAD_MIRROR) mirror else DEFAULT_DOWNLOAD_MIRROR
+        }
 
         /** 未设置时使用默认镜像；显式空白保留为直连；旧版默认域名回落到新默认镜像。 */
         internal fun resolveMirror(value: String?): String {

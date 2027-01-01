@@ -54,6 +54,30 @@ class PluginStoreSettingsRepositoryTest {
     }
 
     @Test
+    fun effectiveMirror_forcesDefaultOnlyWhenThirdPartySourceEnabled() {
+        assertEquals(
+            PluginStoreSettingsRepository.DEFAULT_DOWNLOAD_MIRROR,
+            PluginStoreSettingsRepository.effectiveMirror("gitee.com", hasEnabledThirdPartySource = true)
+        )
+        assertEquals(
+            PluginStoreSettingsRepository.DEFAULT_DOWNLOAD_MIRROR,
+            PluginStoreSettingsRepository.effectiveMirror("gitcode.com", hasEnabledThirdPartySource = true)
+        )
+        assertEquals(
+            "",
+            PluginStoreSettingsRepository.effectiveMirror("", hasEnabledThirdPartySource = true)
+        )
+        assertEquals(
+            PluginStoreSettingsRepository.DEFAULT_DOWNLOAD_MIRROR,
+            PluginStoreSettingsRepository.effectiveMirror(PluginStoreSettingsRepository.DEFAULT_DOWNLOAD_MIRROR, hasEnabledThirdPartySource = true)
+        )
+        assertEquals(
+            "gitee.com",
+            PluginStoreSettingsRepository.effectiveMirror("gitee.com", hasEnabledThirdPartySource = false)
+        )
+    }
+
+    @Test
     fun resolveMirror_fallsBackToDefaultForRetiredHost() {
         assertEquals(defaultMirror, PluginStoreSettingsRepository.resolveMirror("https://gh-proxy.xyz/"))
         assertEquals(defaultMirror, PluginStoreSettingsRepository.resolveMirror("https://cdn.gh-proxy.xyz/http://github.com"))
