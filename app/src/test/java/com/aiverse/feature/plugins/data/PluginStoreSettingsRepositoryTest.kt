@@ -19,6 +19,8 @@ class PluginStoreSettingsRepositoryTest {
 
     @Test
     fun resolveMirrorKeepsRulesMirrorPresets() {
+        assertEquals("gitee.com", PluginStoreSettingsRepository.GITEE_MIRROR)
+        assertEquals("gitcode.com", PluginStoreSettingsRepository.GITCODE_MIRROR)
         assertEquals(
             PluginStoreSettingsRepository.GITEE_MIRROR,
             PluginStoreSettingsRepository.resolveMirror(PluginStoreSettingsRepository.GITEE_MIRROR)
@@ -26,6 +28,14 @@ class PluginStoreSettingsRepositoryTest {
         assertEquals(
             PluginStoreSettingsRepository.GITCODE_MIRROR,
             PluginStoreSettingsRepository.resolveMirror(PluginStoreSettingsRepository.GITCODE_MIRROR)
+        )
+        assertEquals(
+            PluginStoreSettingsRepository.GITEE_MIRROR,
+            PluginStoreSettingsRepository.resolveMirror("https://raw.giteeusercontent.com/yhdmgf/aiverserules/raw/main/")
+        )
+        assertEquals(
+            PluginStoreSettingsRepository.GITCODE_MIRROR,
+            PluginStoreSettingsRepository.resolveMirror(PluginRulesMirror.GITCODE_BASE)
         )
     }
 

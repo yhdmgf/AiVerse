@@ -213,6 +213,7 @@ private fun PluginIndexSettingsSection(
             verticalArrangement = Arrangement.spacedBy(Spacing.md)
         ) {
             val mirrorInvalid = downloadMirror.isNotBlank() &&
+                PluginRulesMirror.kindOf(downloadMirror) == null &&
                 !downloadMirror.trim().let { it.startsWith("http://") || it.startsWith("https://") }
             Box(modifier = Modifier.fillMaxWidth()) {
                 AppTextField(

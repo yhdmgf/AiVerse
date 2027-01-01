@@ -9,6 +9,18 @@ class PluginRulesMirrorTest {
     fun recognizesGiteeBaseAndIndexUrl() {
         assertEquals(
             PluginRulesMirror.Kind.GITEE,
+            PluginRulesMirror.kindOf("gitee.com")
+        )
+        assertEquals(
+            PluginRulesMirror.Kind.GITEE,
+            PluginRulesMirror.kindOf("https://gitee.com")
+        )
+        assertEquals(
+            PluginRulesMirror.Kind.GITEE,
+            PluginRulesMirror.kindOf("https://gitee.com/")
+        )
+        assertEquals(
+            PluginRulesMirror.Kind.GITEE,
             PluginRulesMirror.kindOf("https://raw.giteeusercontent.com/yhdmgf/aiverserules/raw/main/")
         )
         assertEquals(
@@ -22,6 +34,14 @@ class PluginRulesMirrorTest {
         assertEquals(
             "https://raw.gitcode.com/aiverse/aiverserules/raw/main/index.json",
             PluginRulesMirror.indexUrl(PluginRulesMirror.Kind.GITCODE)
+        )
+        assertEquals(
+            PluginRulesMirror.Kind.GITCODE,
+            PluginRulesMirror.kindOf("gitcode.com")
+        )
+        assertEquals(
+            PluginRulesMirror.Kind.GITCODE,
+            PluginRulesMirror.kindOf("https://gitcode.com")
         )
         assertEquals(
             PluginRulesMirror.Kind.GITCODE,

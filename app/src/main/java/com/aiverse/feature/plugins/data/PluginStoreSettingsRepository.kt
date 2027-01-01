@@ -58,8 +58,9 @@ class PluginStoreSettingsRepository @Inject constructor(
         context.pluginStoreSettingsDataStore.edit { it[KEY] = resolveMirror(text) }
     }
 
-    /** 只接受 http(s) 前缀；供 UI 侧校验输入。 */
+    /** 接受 http(s) 地址，也接受 gitee.com / gitcode.com 根域名预设；供 UI 侧校验输入。 */
     fun isValidMirror(url: String): Boolean {
+        if (PluginRulesMirror.kindOf(url) != null) return true
         val uri = runCatching { URI(url) }.getOrNull() ?: return false
         return (uri.scheme == "https" || uri.scheme == "http") && uri.host != null && uri.userInfo == null
     }
@@ -68,11 +69,11 @@ class PluginStoreSettingsRepository @Inject constructor(
         /** 默认镜像前缀；未设置或仍为已下线旧内置地址时使用。 */
         const val DEFAULT_DOWNLOAD_MIRROR = "https://v6.gh-proxy.org/"
 
-        /** Gitee 的 aiverseRules 镜像前缀。 */
-        const val GITEE_MIRROR = PluginRulesMirror.GITEE_BASE
+        /** Gitee 镜像预设：界面只展示根域名，实际请求由 PluginRulesMirror 展开为 Rules 镜像地址。 */
+        const val GITEE_MIRROR = "gitee.com"
 
-        /** GitCode 的 aiverseRules 镜像前缀。 */
-        const val GITCODE_MIRROR = PluginRulesMirror.GITCODE_BASE
+        /** GitCode 镜像预设：界面只展示根域名，实际请求由 PluginRulesMirror 展开为 Rules 镜像地址。 */
+        const val GITCODE_MIRROR = "gitcode.com"
 
         /** 旧版内置默认镜像主机；历史设置里若仍残留这些地址则按未设置处理，自动切到新默认。 */
         private val RETIRED_MIRROR_HOSTS = listOf("gh-proxy.xyz", "v6.gh-proxy.org")
@@ -82,8 +83,10 @@ class PluginStoreSettingsRepository @Inject constructor(
             if (value == null) return DEFAULT_DOWNLOAD_MIRROR
             val text = value.trim()
             if (text.isEmpty()) return ""
-            if (PluginRulesMirror.kindOf(text) == PluginRulesMirror.Kind.GITCODE) {
-                return GITCODE_MIRROR
+            when (PluginRulesMirror.kindOf(text)) {
+                PluginRulesMirror.Kind.GITEE -> return GITEE_MIRROR
+                PluginRulesMirror.Kind.GITCODE -> return GITCODE_MIRROR
+                null -> Unit
             }
             val host = runCatching { URI(text).host }.getOrNull()?.lowercase().orEmpty()
             if (RETIRED_MIRROR_HOSTS.any { host == it || host.endsWith(".$it") }) {

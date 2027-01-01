@@ -20,12 +20,21 @@ object PluginRulesMirror {
     enum class Kind { GITEE, GITCODE }
 
     fun kindOf(mirror: String): Kind? {
-        val uri = runCatching { URI(mirror.trim()) }.getOrNull() ?: return null
+        val text = mirror.trim()
+        if (text.isEmpty()) return null
+        val normalized = if (text.startsWith("http://") || text.startsWith("https://")) {
+            text
+        } else {
+            "https://$text"
+        }
+        val uri = runCatching { URI(normalized) }.getOrNull() ?: return null
         val host = uri.host?.lowercase() ?: return null
         val path = (uri.rawPath ?: "").lowercase()
         return when {
+            host == "gitee.com" && (path.isBlank() || path == "/") -> Kind.GITEE
             host == "raw.giteeusercontent.com" &&
                 path.contains("/yhdmgf/aiverserules/raw/main/") -> Kind.GITEE
+            host == "gitcode.com" && (path.isBlank() || path == "/") -> Kind.GITCODE
             host == "api.gitcode.com" &&
                 path.contains("/api/v5/repos/aiverse/aiverserules/raw/") -> Kind.GITCODE
             host == "raw.gitcode.com" &&
