@@ -792,6 +792,11 @@
     <string name="plugin_import_success">Plugin imported</string>
     <string name="plugin_import_failed">Failed to import plugin</string>
     <string name="plugin_import_download_failed">Failed to download plugin. Check the link and try again.</string>
+    <string name="plugin_import_status_downloading">Downloading…</string>
+    <string name="plugin_import_status_importing">Importing…</string>
+    <string name="plugin_import_cancelled">Installation cancelled</string>
+    <string name="plugin_import_cancelled_hint">Nothing was installed. You can try again.</string>
+    <string name="plugin_import_retry">Install again</string>
     <string name="plugin_import_link_invalid">Invalid import link</string>
     <string name="plugins_error_import_input_invalid">Enter a GitHub repository or an http(s) direct plugin link.</string>
     <string name="plugins_error_repository_unreachable">This GitHub repository couldn\'t be reached. Check the address and network, then try again.</string>
