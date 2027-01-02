@@ -2085,6 +2085,8 @@
     <string name="credential_device_install_required">已登录为 %1$s。还需完成 AiVerse 的安装与仓库授权，之后才能推送/拉取代码。</string>
     <string name="credential_device_install_now">去安装</string>
     <string name="credential_device_install_later">稍后</string>
+    <string name="credential_device_install_completed">已安装，可以使用了。</string>
+    <string name="credential_device_done">完成</string>
     <string name="credential_device_failed_title">授权未能完成</string>
     <string name="credential_device_failed">登录失败：%1$s</string>
     <string name="credential_device_expired">设备码已过期，请重试</string>

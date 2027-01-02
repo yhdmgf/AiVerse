@@ -33,7 +33,11 @@ sealed interface QuickLoginUiState {
     data object Idle : QuickLoginUiState
     data object RequestingCode : QuickLoginUiState
     data class Awaiting(val userCode: String, val verificationUri: String) : QuickLoginUiState
-    data class Success(val username: String, val needsInstall: Boolean) : QuickLoginUiState
+    data class Success(
+        val username: String,
+        val needsInstall: Boolean,
+        val installCompleted: Boolean = false
+    ) : QuickLoginUiState
     data class Failed(val message: String) : QuickLoginUiState
 }
 
@@ -101,6 +105,9 @@ class CredentialViewModel @Inject constructor(
 
     /** 正在进行的设备码轮询；取消/重试/离开页面时终止。 */
     private var pollJob: Job? = null
+
+    /** 本次登录拿到的 access token，供从浏览器安装返回后复查 GitHub App 安装状态。 */
+    private var pendingInstallToken: String? = null
 
     // 非反应式来源的状态：git config 读出的署名、仓库地址、注入开关、toast。credentials 走文件仓储 Flow。
     private val _extra = MutableStateFlow(Extra())
@@ -255,6 +262,7 @@ class CredentialViewModel @Inject constructor(
     /** 发起 GitHub 快速登录：申请设备码后进入等待授权态并开始轮询。 */
     fun startGitHubLogin() {
         pollJob?.cancel()
+        pendingInstallToken = null
         _quickLogin.value = QuickLoginUiState.RequestingCode
         pollJob = viewModelScope.launch {
             val device = try {
@@ -321,6 +329,7 @@ class CredentialViewModel @Inject constructor(
         }
         // 登录成功后始终展示一次 GitHub App 安装/授权引导：即使账号已安装过 App，
         // 也可能只授权了部分仓库，仅按账号级安装状态判断会静默跳过授权步骤。
+        pendingInstallToken = accessToken
         runCatching { syncInjectionIfEnabled() }
         _quickLogin.value = QuickLoginUiState.Success(login, needsInstall = true)
     }
@@ -334,16 +343,32 @@ class CredentialViewModel @Inject constructor(
         return null
     }
 
+    /** 从浏览器安装页返回后复查 GitHub App 是否已安装，已安装则把黄色引导更新为绿色完成态。 */
+    fun refreshGitHubInstallStatus() {
+        val current = _quickLogin.value as? QuickLoginUiState.Success ?: return
+        if (!current.needsInstall || current.installCompleted) return
+        val token = pendingInstallToken ?: return
+        viewModelScope.launch {
+            val installed = runCatching { gitHubDeviceFlow.isAppInstalled(token) }.getOrDefault(false)
+            if (!installed) return@launch
+            val latest = _quickLogin.value as? QuickLoginUiState.Success ?: return@launch
+            if (latest.username != current.username || !latest.needsInstall) return@launch
+            _quickLogin.value = latest.copy(needsInstall = false, installCompleted = true)
+        }
+    }
+
     /** 取消快速登录：停止轮询并复位状态。 */
     fun cancelQuickLogin() {
         pollJob?.cancel()
         pollJob = null
+        pendingInstallToken = null
         _quickLogin.value = QuickLoginUiState.Idle
     }
 
     /** 消费成功态：收起设备码弹层并复位（凭据列表由仓储 Flow 自动刷新）。 */
     fun consumeQuickLoginResult() {
         if (_quickLogin.value is QuickLoginUiState.Success) _quickLogin.value = QuickLoginUiState.Idle
+        pendingInstallToken = null
     }
 
     /** 把设备码申请阶段返回的错误码映射为用户可读文案。 */
