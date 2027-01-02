@@ -29,8 +29,8 @@ copyFileSync(styleSrc, join(distDir, 'assets', `style.${styleHash}.css`))
 
 
 const staticPages = [
-  'index.html', 'about.html', 'guide.html', 'download.html', 'release.html',
-  'en/index.html', 'en/about.html', 'en/guide.html', 'en/download.html', 'en/release.html'
+  'index.html', 'about.html', 'guide.html', 'download.html', 'release.html', 'share.html',
+  'en/index.html', 'en/about.html', 'en/guide.html', 'en/download.html', 'en/release.html', 'en/share.html'
 ]
 for (const rel of staticPages) {
   const p = join(distDir, rel)
@@ -41,7 +41,7 @@ for (const rel of staticPages) {
 }
 
 // 3) 无尾斜杠目录入口（/about、/guide、/download、/en/about 等）
-const cleanRoutes = ['about', 'guide', 'download', 'release', 'en/about', 'en/guide', 'en/download', 'en/release']
+const cleanRoutes = ['about', 'guide', 'download', 'release', 'share', 'en/about', 'en/guide', 'en/download', 'en/release', 'en/share']
 for (const route of cleanRoutes) {
   const src = join(distDir, `${route}.html`)
   const out = join(distDir, route, 'index.html')

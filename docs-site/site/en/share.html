@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#F6FAF6">
+<meta name="description" content="Share an AiVerse plugin: open the link to import and install it directly in the AiVerse app.">
+<meta name="robots" content="noindex,nofollow">
+<title>Plugin Share · AiVerse</title>
+<link rel="icon" href="/assets/logo-light.png">
+<link rel="stylesheet" href="/assets/style.css">
+<script>(function(){try{var s=localStorage.getItem('aiv-kz-theme')||'auto';var d=s==='dark'||(s!=='light'&&window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.dataset.theme=d?'dark':'light';document.documentElement.style.colorScheme=d?'dark':'light';}catch(e){}})();</script>
+<style>
+  .share-wrap{display:flex;justify-content:center;padding:8px 0 6px}
+  .share-card{position:relative;width:100%;max-width:680px;overflow:hidden;background:var(--c-low);border:1px solid color-mix(in srgb,var(--out-v) 42%,transparent);border-radius:28px;padding:30px 20px 26px;box-shadow:var(--sh1);text-align:center}
+  .share-card::before{content:"";position:absolute;inset:0;background:radial-gradient(560px 240px at 50% -12%,color-mix(in srgb,var(--pri) 15%,transparent),transparent 72%);pointer-events:none}
+  .share-card>*{position:relative}
+  .share-card .chip{margin:0 auto}
+  .share-icon{width:64px;height:64px;margin:20px auto 14px;border-radius:20px;display:grid;place-items:center;background:var(--pri-c);color:var(--on-pri-c);box-shadow:var(--sh1)}
+  .share-icon .ic{width:31px;height:31px}
+  .share-title{font-size:clamp(24px,7vw,34px);line-height:1.24;font-weight:820;letter-spacing:-.03em;margin:0;text-wrap:balance}
+  .share-desc{margin:10px auto 0;max-width:520px;color:var(--on-sur-v);font-size:14px;line-height:1.8}
+  .share-plugin{margin:20px auto 0;max-width:560px;text-align:left;background:color-mix(in srgb,var(--pri-c) 45%,var(--sur));border:1px solid color-mix(in srgb,var(--pri) 16%,var(--out-v));border-radius:18px;padding:12px 14px}
+  .share-plugin-k{display:flex;align-items:center;gap:7px;font-size:11.5px;font-weight:700;letter-spacing:.06em;color:var(--on-sur-v);margin-bottom:5px}
+  .share-plugin-k .ic{width:14px;height:14px;color:var(--pri)}
+  .share-url{font-family:var(--mono);font-size:12px;line-height:1.55;color:var(--on-sur);word-break:break-all;white-space:normal;overflow:visible}
+  .share-host{margin-top:7px;font-size:11.5px;color:var(--on-sur-v)}
+  .share-actions{display:flex;justify-content:center;margin-top:22px}
+  .share-actions .btn{width:100%;max-width:360px;font-size:15.5px}
+  .share-actions .btn[hidden]{display:none}
+  .share-safety{margin:14px auto 0;max-width:500px;padding:10px 12px;border-radius:12px;background:var(--err-c);color:var(--on-err-c);font-size:12px;line-height:1.65;text-align:center}
+  .share-hint{margin:14px auto 0;max-width:460px;color:var(--on-sur-v);font-size:12px;line-height:1.7}
+  .share-chips{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:18px}
+  .share-chips .chip{min-width:0;min-height:30px;padding:4px 4px;gap:4px;justify-content:center;font-size:10.5px;white-space:nowrap;text-align:center}
+  .share-chips .chip .ic{width:12px;height:12px}
+  .share-error{margin-top:12px;padding:12px 14px;border-radius:14px;background:var(--err-c);color:var(--on-err-c);font-size:13px;font-weight:600}
+  .share-error[hidden],.share-ok[hidden]{display:none}
+  .share-ok[hidden]{display:none}
+
+  .share-card [hidden]{display:none!important}
+  @media (max-width:899px){.main{padding-bottom:24px}}
+  @media (min-width:900px){.main{margin-left:0}.topbar{margin-left:0}}
+  .share-form{display:grid;gap:14px;max-width:560px;margin:22px auto 0;text-align:left}
+  .share-field{display:grid;gap:6px}
+  .share-field-k{font-size:12px;font-weight:700;letter-spacing:.03em;color:var(--on-sur-v);padding-left:2px}
+  .share-input{width:100%;height:48px;padding:0 14px;border-radius:14px;border:1px solid var(--out);background:var(--sur);color:var(--on-sur);font:14px/1.4 var(--font);outline:none;transition:border-color .15s,box-shadow .15s}
+  .share-input::placeholder{color:var(--on-sur-v);opacity:.75}
+  .share-input:focus{border-color:var(--pri);box-shadow:0 0 0 3px color-mix(in srgb,var(--pri) 18%,transparent)}
+  .share-submit{width:100%;margin-top:2px}
+  .share-result{display:grid;gap:10px;max-width:560px;margin:20px auto 0;padding:14px;text-align:left;background:color-mix(in srgb,var(--pri-c) 45%,var(--sur));border:1px solid color-mix(in srgb,var(--pri) 16%,var(--out-v));border-radius:18px}
+  .share-result-k{font-size:12px;font-weight:700;letter-spacing:.03em;color:var(--on-sur-v);padding-left:2px}
+  .share-result-input{font-family:var(--mono);font-size:12px;height:46px}
+  .share-result-actions{display:flex;flex-wrap:wrap;gap:8px}
+  .share-result-actions .btn{height:42px;padding:0 16px;font-size:13px;flex:1 1 130px}
+  .share-copy-tip{font-size:12px;color:var(--on-sur-v);min-height:18px}
+  @media (min-width:900px){.share-card{padding:38px 34px 32px;border-radius:32px}.share-icon{width:70px;height:70px;border-radius:22px}.share-plugin{padding:14px 16px}}
+
+  .inapp-gate{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;padding:20px;background:color-mix(in srgb,var(--sur) 88%,transparent);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+  .inapp-gate[hidden]{display:none!important}
+  .inapp-card{width:100%;max-width:420px;padding:28px 22px 22px;border-radius:24px;background:var(--c-low);border:1px solid color-mix(in srgb,var(--out-v) 42%,transparent);box-shadow:var(--sh1);text-align:center}
+  .inapp-icon{width:56px;height:56px;margin:0 auto 14px;border-radius:18px;display:grid;place-items:center;background:var(--pri-c);color:var(--on-pri-c)}
+  .inapp-icon .ic{width:27px;height:27px}
+  .inapp-title{font-size:20px;line-height:1.3;font-weight:800;letter-spacing:-.02em;margin:0}
+  .inapp-desc{margin:10px 0 0;color:var(--on-sur-v);font-size:13.5px;line-height:1.75}
+  .inapp-url{margin:16px 0 0;padding:10px 12px;border-radius:12px;background:color-mix(in srgb,var(--pri-c) 45%,var(--sur));border:1px solid color-mix(in srgb,var(--pri) 16%,var(--out-v));font-family:var(--mono);font-size:11.5px;line-height:1.5;color:var(--on-sur);word-break:break-all;text-align:left;user-select:text;-webkit-user-select:text}
+  .inapp-copy{width:100%;margin-top:16px}
+  .inapp-tip{min-height:18px;margin-top:8px;font-size:12px;color:var(--on-sur-v)}
+</style>
+</head>
+<body data-page="home">
+
+<div class="inapp-gate" id="inappGate" hidden>
+  <div class="inapp-card" role="dialog" aria-modal="true" aria-labelledby="inappTitle">
+    <div class="inapp-icon"><span class="ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5"/><path d="M12 7.6v.4"/></svg></span></div>
+    <h2 class="inapp-title" id="inappTitle">Open in Browser</h2>
+    <p class="inapp-desc">This share page is meant to be opened in your system browser. QQ / WeChat in-app browsers may block links or prevent AiVerse from launching. Copy the link and paste it into your browser.</p>
+    <div class="inapp-url" id="inappUrl"></div>
+    <button class="btn btn-filled btn-lg inapp-copy" type="button" id="inappCopyBtn">Copy Link</button>
+    <div class="inapp-tip" id="inappCopyTip"></div>
+  </div>
+</div>
+
+
+<header class="topbar" id="topbar">
+  <div class="topbar-in">
+    <div class="tb-lead">
+      <span class="tb-title">Plugin Share</span>
+    </div>
+    <div class="tb-actions">
+      <a class="icon-btn lang-btn" id="langSwitch" href="/share" hreflang="zh-CN" lang="zh-CN" aria-label="切换到中文" title="切换到中文">中文</a>
+      <a class="icon-btn" href="https://github.com/yhdmgf/AiVerse" target="_blank" rel="noopener" aria-label="GitHub" title="GitHub"><span class="ic"><svg class="gh" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M12 .5C5.65.5.5 5.65.5 12a11.5 11.5 0 0 0 7.86 10.92c.58.1.79-.25.79-.56v-2.17c-3.2.7-3.88-1.36-3.88-1.36-.52-1.34-1.28-1.7-1.28-1.7-1.05-.71.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.7 0-1.26.45-2.29 1.19-3.1-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.78 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.84 1.19 3.1 0 4.43-2.7 5.4-5.26 5.69.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5z"/></svg></span></a>
+      <button type="button" class="icon-btn" id="btnTheme" aria-label="Toggle dark / light theme" title="Toggle dark / light theme"><span class="ic i-moon"><svg viewBox="0 0 24 24"><path d="M20 14.5A8.2 8.2 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg></span><span class="ic i-sun"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.2M12 19.3v2.2M4.6 4.6l1.6 1.6M17.8 17.8l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.6 19.4l1.6-1.6M17.8 6.2l1.6-1.6"/></svg></span></button>
+    </div>
+  </div>
+</header>
+
+<main class="main">
+  <div class="wrap">
+    <div class="share-wrap">
+      <section class="share-card" aria-labelledby="shareTitle">
+        <span class="chip chip-tonal"><span class="dot"></span>AiVerse Plugin Share</span>
+        <div class="share-icon"><span class="ic"><svg viewBox="0 0 24 24"><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9z"/><path d="m4 7.5 8 4.5 8-4.5"/><path d="M12 12v9"/></svg></span></div>
+        <h1 class="share-title" id="shareTitle">Someone shared a plugin with you</h1>
+        <p class="share-desc" id="shareDesc">Tap the button below to open AiVerse. The app will download and verify the plugin, then ask you to confirm before installing.</p>
+
+        <div class="share-plugin share-ok" id="pluginBox" hidden>
+          <div class="share-plugin-k"><span class="ic"><svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.5.5l2-2a5 5 0 0 0-7-7l-1.1 1.1"/><path d="M14 11a5 5 0 0 0-7.5-.5l-2 2a5 5 0 0 0 7 7l1.1-1.1"/></svg></span>Plugin URL</div>
+          <div class="share-url" id="shareUrl"></div>
+          <div class="share-host" id="shareHost"></div>
+        </div>
+
+        <form class="share-form" id="shareForm" hidden novalidate>
+          <label class="share-field">
+            <span class="share-field-k">Plugin URL</span>
+            <input class="share-input" id="urlInput" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="Paste your URL" required>
+          </label>
+          <label class="share-field">
+            <span class="share-field-k">Sharer (optional, English letters / numbers only)</span>
+            <input class="share-input" id="sharerInput" type="text" autocomplete="off" spellcheck="false" maxlength="32" placeholder="e.g. Alice, leave blank for Someone">
+          </label>
+          <div class="share-error" id="formError" hidden></div>
+          <button class="btn btn-filled btn-lg share-submit" type="submit">Generate Share Link</button>
+        </form>
+
+        <div class="share-result" id="resultBox" hidden>
+          <div class="share-result-k">Generated Share Link</div>
+          <input class="share-input share-result-input" id="resultInput" type="text" readonly>
+          <div class="share-result-actions">
+            <button class="btn btn-tonal" type="button" id="copyBtn">Copy Link</button>
+            <a class="btn btn-outline" id="previewLink" target="_blank" rel="noopener">Open Share Page</a>
+          </div>
+          <div class="share-copy-tip" id="copyTip"></div>
+        </div>
+
+        <div class="share-actions">
+          <a class="btn btn-filled btn-lg" id="openBtn" href="#" rel="noopener">
+            <span class="ic"><svg viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m7.5 10.5 4.5 4.5 4.5-4.5"/><path d="M5 20h14"/></svg></span>
+            Open Plugin in AiVerse
+          </a>
+        </div>
+
+        <p class="share-hint share-ok" id="shareHint" hidden>If AiVerse doesn't open automatically, make sure it is installed on your device. The app will show the plugin details again before importing.</p>
+
+        <p class="share-safety">Safety notice: Please verify the plugin's safety first. The software is not responsible for any consequences of importing a dangerous plugin.</p>
+
+        <div class="share-chips">
+          <span class="chip chip-out"><span class="ic"><svg viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span>In-app Import</span>
+          <span class="chip chip-out"><span class="ic"><svg viewBox="0 0 24 24"><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9z"/><path d="m4 7.5 8 4.5 8-4.5"/><path d="M12 12v9"/></svg></span>Pre-install Check</span>
+          <span class="chip chip-out"><span class="ic"><svg viewBox="0 0 24 24"><rect x="6.5" y="2.5" width="11" height="19" rx="2.6"/><path d="M10.5 18.5h3"/></svg></span>Android</span>
+        </div>
+
+        <div class="share-error" id="shareError" hidden>Invalid share link: missing a valid plugin URL. Ask the sharer to generate a new link.</div>
+      </section>
+    </div>
+    <footer class="foot">
+      <span>Open source under GPL-3.0 · Copyright © 2026-present AiVerse</span>
+      <span>Import and install plugins on your phone</span>
+    </footer>
+  </div>
+</main>
+
+
+<script src="/assets/app.js" defer></script>
+<script>
+(function () {
+  var params = new URLSearchParams(window.location.search);
+
+  // QQ / WeChat in-app browser notice: copy the share link to open in a system browser
+  var inappGate = document.getElementById('inappGate');
+  var inappUrl = document.getElementById('inappUrl');
+  var inappCopyBtn = document.getElementById('inappCopyBtn');
+  var inappCopyTip = document.getElementById('inappCopyTip');
+  var ua = navigator.userAgent || '';
+  if (/MicroMessenger/i.test(ua) || /QQ\//i.test(ua)) {
+    if (inappGate) {
+      if (inappUrl) inappUrl.textContent = window.location.href;
+      inappGate.hidden = false;
+      document.documentElement.style.overflow = 'hidden';
+    }
+  }
+  var langSwitch = document.getElementById('langSwitch');
+  function syncLangLink() {
+    if (langSwitch) langSwitch.href = '/share' + window.location.search;
+  }
+  syncLangLink();
+  if (langSwitch) langSwitch.addEventListener('click', syncLangLink);
+  document.addEventListener('DOMContentLoaded', syncLangLink);
+  window.addEventListener('pageshow', syncLangLink);
+  var rawUrl = (params.get('url') || '').trim();
+  var titleEl = document.getElementById('shareTitle');
+  var descEl = document.getElementById('shareDesc');
+  var pluginBox = document.getElementById('pluginBox');
+  var urlEl = document.getElementById('shareUrl');
+  var hostEl = document.getElementById('shareHost');
+  var openBtn = document.getElementById('openBtn');
+  var hintEl = document.getElementById('shareHint');
+  var errorEl = document.getElementById('shareError');
+  var formEl = document.getElementById('shareForm');
+  var resultBox = document.getElementById('resultBox');
+  var urlInput = document.getElementById('urlInput');
+  var sharerInput = document.getElementById('sharerInput');
+  var formError = document.getElementById('formError');
+  var resultInput = document.getElementById('resultInput');
+  var previewLink = document.getElementById('previewLink');
+  var copyBtn = document.getElementById('copyBtn');
+  var copyTip = document.getElementById('copyTip');
+
+  function encodeRfc3986(value) {
+    return encodeURIComponent(value).replace(/[!'()*]/g, function (c) {
+      return '%' + c.charCodeAt(0).toString(16).toUpperCase();
+    });
+  }
+
+  function cleanSharer(value) {
+    var s = String(value || '').replace(/[\x00-\x1F\x7F]+/g, '').trim();
+    if (!s) return '';
+    if (/[^\x20-\x7E]/.test(s)) return '';
+    if (!/^[A-Za-z0-9._ -]+$/.test(s)) return '';
+    if (s.length > 32) s = s.slice(0, 32);
+    return s;
+  }
+
+  function parsePluginUrl(value) {
+    var raw = String(value || '').trim();
+    if (!raw) return null;
+    try {
+      var u = new URL(raw);
+      if (u.protocol !== 'http:' && u.protocol !== 'https:') return null;
+      return u;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function showGenerator() {
+    document.title = 'Generate a Plugin Share Link · AiVerse';
+    titleEl.textContent = 'Generate a Plugin Share Link';
+    descEl.textContent = 'Paste the plugin URL, optionally add a sharer name, then send the link so others can open it in AiVerse.';
+    pluginBox.hidden = true;
+    openBtn.style.display = 'none';
+    hintEl.hidden = true;
+    errorEl.hidden = true;
+    formEl.hidden = false;
+  }
+
+  function showInvalid() {
+    titleEl.textContent = 'Invalid Share Link';
+    descEl.textContent = 'Missing a valid plugin URL parameter. Ask the sharer to generate a new link.';
+    openBtn.style.display = 'none';
+    pluginBox.hidden = true;
+    hintEl.hidden = true;
+    formEl.hidden = true;
+    resultBox.hidden = true;
+    errorEl.hidden = false;
+    document.title = 'Invalid Share Link · AiVerse';
+  }
+
+  // Direct visit to /en/share without url -> show generator form
+  if (!params.has('url') || !rawUrl) {
+    showGenerator();
+  } else {
+    var u = parsePluginUrl(rawUrl);
+    if (!u) {
+      showInvalid();
+    } else {
+      var pluginUrl = u.href;
+      var sharer = cleanSharer(
+        params.get('from') || params.get('name') || params.get('user') ||
+        params.get('by') || params.get('who') || ''
+      ) || 'Someone';
+      var host = u.host;
+      var deepLink = 'aiverse://plugin?url=' + encodeRfc3986(pluginUrl);
+
+      titleEl.textContent = sharer + ' shared a plugin with you';
+      descEl.textContent = 'Tap the button below to open AiVerse. The app will download and verify the plugin, then ask you to confirm before installing.';
+      pluginBox.hidden = false;
+      urlEl.textContent = pluginUrl;
+      hostEl.textContent = 'Host: ' + host;
+      openBtn.href = deepLink;
+      window.setTimeout(function () { try { window.location.href = deepLink; } catch (e) {} }, 300);
+      hintEl.hidden = false;
+      errorEl.hidden = true;
+      formEl.hidden = true;
+      resultBox.hidden = true;
+      document.title = sharer + ' shared a plugin with you · AiVerse';
+    }
+  }
+
+  if (formEl) {
+    formEl.addEventListener('submit', function (ev) {
+      ev.preventDefault();
+      var parsed = parsePluginUrl(urlInput.value);
+      if (!parsed) {
+        formError.textContent = 'Please paste a valid http / https plugin URL.';
+        formError.hidden = false;
+        resultBox.hidden = true;
+        return;
+      }
+      var rawSharer = sharerInput.value.trim();
+      var sharer = rawSharer ? cleanSharer(rawSharer) : 'Someone';
+      if (!sharer) {
+        formError.textContent = 'Sharer name must use English letters, numbers, spaces, or . _ - (Chinese characters are not allowed).';
+        formError.hidden = false;
+        resultBox.hidden = true;
+        return;
+      }
+      formError.hidden = true;
+      var shareLink = window.location.origin + '/en/share?url=' + encodeRfc3986(parsed.href);
+      if (rawSharer) shareLink += '&from=' + encodeRfc3986(sharer);
+      resultInput.value = shareLink;
+      previewLink.href = shareLink;
+      resultBox.hidden = false;
+      copyTip.textContent = '';
+    });
+  }
+
+  if (copyBtn) {
+    copyBtn.addEventListener('click', function () {
+      var text = resultInput.value;
+      function done(ok) {
+        copyTip.textContent = ok ? 'Copied to clipboard' : 'Copy failed. Long press the field to copy manually.';
+      }
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(function () { done(true); }, function () { done(false); });
+      } else {
+        resultInput.focus();
+        resultInput.select();
+        var ok = false;
+        try { ok = document.execCommand('copy'); } catch (e) {}
+        done(ok);
+      }
+    });
+  }
+
+  if (inappCopyBtn) {
+    inappCopyBtn.addEventListener('click', function () {
+      var text = window.location.href;
+      function done(ok) {
+        if (inappCopyTip) inappCopyTip.textContent = ok ? 'Copied. Paste it into your system browser.' : 'Copy failed. Long press the link above to copy it manually.';
+      }
+      function fallback() {
+        var ta = document.createElement('textarea');
+        ta.value = text;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        ta.setSelectionRange(0, text.length);
+        var ok = false;
+        try { ok = document.execCommand('copy'); } catch (e) {}
+        document.body.removeChild(ta);
+        done(ok);
+      }
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(function () { done(true); }, fallback);
+      } else {
+        fallback();
+      }
+    });
+  }
+})();
+</script>
+</body>
+</html>
