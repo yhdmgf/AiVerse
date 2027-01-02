@@ -159,4 +159,52 @@ class GitHubDeviceFlowClient @Inject constructor() {
             installations.any { it.asJsonObject.get("app_slug")?.asString == GITHUB_APP_SLUG }
         }
     }
+
+    /**
+     * 抓取本 GitHub App 当前安装/仓库授权状态指纹，用于对比打开安装页前后的变化，
+     * 避免账号之前装过但仓库未授权时，返回 App 就直接误判为完成。
+     * 返回 null 表示请求失败；返回空串表示尚未安装。
+     */
+    suspend fun fetchAppInstallState(accessToken: String): String? = withContext(Dispatchers.IO) {
+        runCatching {
+            val req = Request.Builder()
+                .url(USER_INSTALLATIONS_URL)
+                .header("Accept", "application/vnd.github+json")
+                .header("Authorization", "Bearer $accessToken")
+                .build()
+            SHARED_CLIENT.newCall(req).execute().use { resp ->
+                if (!resp.isSuccessful) return@runCatching null
+                val body = resp.body?.string().orEmpty()
+                val installations = JsonParser.parseString(body).asJsonObject
+                    .getAsJsonArray("installations") ?: return@runCatching ""
+                installations.mapNotNull { el ->
+                    val inst = el.asJsonObject
+                    if (inst.get("app_slug")?.asString != GITHUB_APP_SLUG) return@mapNotNull null
+                    val id = inst.get("id")?.asString ?: ""
+                    val selection = inst.get("repository_selection")?.asString ?: ""
+                    val updated = inst.get("updated_at")?.asString ?: ""
+                    val repos = fetchInstallationRepos(accessToken, id)?.joinToString(",") ?: ""
+                    "$id|$selection|$updated|$repos"
+                }.sorted().joinToString(";")
+            }
+        }.getOrNull()
+    }
+
+    /** 获取某个 App 安装实例当前可访问的仓库 ID 列表，用于指纹对比。 */
+    private fun fetchInstallationRepos(accessToken: String, installationId: String): List<String>? {
+        if (installationId.isBlank()) return null
+        return runCatching {
+            val req = Request.Builder()
+                .url("$USER_INSTALLATIONS_URL/$installationId/repositories?per_page=100")
+                .header("Accept", "application/vnd.github+json")
+                .header("Authorization", "Bearer $accessToken")
+                .build()
+            SHARED_CLIENT.newCall(req).execute().use { resp ->
+                if (!resp.isSuccessful) return@runCatching null
+                val arr = JsonParser.parseString(resp.body?.string().orEmpty())
+                    .asJsonObject.getAsJsonArray("repositories") ?: return@runCatching emptyList()
+                arr.mapNotNull { it.asJsonObject.get("id")?.asString }.sorted()
+            }
+        }.getOrNull()
+    }
 }

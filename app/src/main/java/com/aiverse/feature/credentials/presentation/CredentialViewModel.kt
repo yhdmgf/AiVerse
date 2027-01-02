@@ -109,6 +109,9 @@ class CredentialViewModel @Inject constructor(
     /** 本次登录拿到的 access token，供从浏览器安装返回后复查 GitHub App 安装状态。 */
     private var pendingInstallToken: String? = null
 
+    /** 打开安装页前记录的 App 安装/仓库授权状态指纹，用于判断返回后是否真的发生了授权变化。 */
+    private var installBaseline: String? = null
+
     // 非反应式来源的状态：git config 读出的署名、仓库地址、注入开关、toast。credentials 走文件仓储 Flow。
     private val _extra = MutableStateFlow(Extra())
     private data class Extra(
@@ -263,6 +266,7 @@ class CredentialViewModel @Inject constructor(
     fun startGitHubLogin() {
         pollJob?.cancel()
         pendingInstallToken = null
+        installBaseline = null
         _quickLogin.value = QuickLoginUiState.RequestingCode
         pollJob = viewModelScope.launch {
             val device = try {
@@ -330,6 +334,7 @@ class CredentialViewModel @Inject constructor(
         // 登录成功后始终展示一次 GitHub App 安装/授权引导：即使账号已安装过 App，
         // 也可能只授权了部分仓库，仅按账号级安装状态判断会静默跳过授权步骤。
         pendingInstallToken = accessToken
+        installBaseline = runCatching { gitHubDeviceFlow.fetchAppInstallState(accessToken) }.getOrNull()
         runCatching { syncInjectionIfEnabled() }
         _quickLogin.value = QuickLoginUiState.Success(login, needsInstall = true)
     }
@@ -343,14 +348,15 @@ class CredentialViewModel @Inject constructor(
         return null
     }
 
-    /** 从浏览器安装页返回后复查 GitHub App 是否已安装，已安装则把黄色引导更新为绿色完成态。 */
+    /** 从浏览器安装页返回后复查安装/仓库授权相比离开前是否有变化，有变化则把黄色引导更新为绿色完成态。 */
     fun refreshGitHubInstallStatus() {
         val current = _quickLogin.value as? QuickLoginUiState.Success ?: return
         if (!current.needsInstall || current.installCompleted) return
         val token = pendingInstallToken ?: return
+        val baseline = installBaseline ?: return
         viewModelScope.launch {
-            val installed = runCatching { gitHubDeviceFlow.isAppInstalled(token) }.getOrDefault(false)
-            if (!installed) return@launch
+            val latestState = runCatching { gitHubDeviceFlow.fetchAppInstallState(token) }.getOrNull() ?: return@launch
+            if (latestState.isEmpty() || latestState == baseline) return@launch
             val latest = _quickLogin.value as? QuickLoginUiState.Success ?: return@launch
             if (latest.username != current.username || !latest.needsInstall) return@launch
             _quickLogin.value = latest.copy(needsInstall = false, installCompleted = true)
@@ -362,6 +368,7 @@ class CredentialViewModel @Inject constructor(
         pollJob?.cancel()
         pollJob = null
         pendingInstallToken = null
+        installBaseline = null
         _quickLogin.value = QuickLoginUiState.Idle
     }
 
@@ -369,6 +376,7 @@ class CredentialViewModel @Inject constructor(
     fun consumeQuickLoginResult() {
         if (_quickLogin.value is QuickLoginUiState.Success) _quickLogin.value = QuickLoginUiState.Idle
         pendingInstallToken = null
+        installBaseline = null
     }
 
     /** 把设备码申请阶段返回的错误码映射为用户可读文案。 */
