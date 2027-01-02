@@ -47,6 +47,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.aiverse.core.ui.AppDropdownMenu
 import com.aiverse.core.ui.AppMenuItem
 import com.aiverse.R
+import com.aiverse.core.theme.LocalIconColorful
 import com.aiverse.core.theme.LocalUIDensityTokens
 import com.aiverse.core.theme.Radius
 import com.aiverse.core.theme.Spacing
@@ -75,6 +76,7 @@ import compose.icons.feathericons.Code
 import compose.icons.feathericons.Globe
 import compose.icons.feathericons.Package
 import compose.icons.feathericons.Terminal
+import compose.icons.feathericons.Zap
 
 /**
  * 插件设置子页面：从插件页右上角「⚙」进入，内容为索引与镜像设置、开发者侧载。
@@ -221,6 +223,18 @@ private fun PluginIndexSettingsSection(
                 onValueChange = onSetDownloadMirror,
                 label = stringResource(R.string.plugins_store_mirror_label),
                 placeholder = stringResource(R.string.plugins_store_mirror_placeholder),
+                leadingIcon = {
+                    Icon(
+                        imageVector = FeatherIcons.Zap,
+                        contentDescription = null,
+                        modifier = Modifier.size(20.dp),
+                        tint = if (LocalIconColorful.current) {
+                            Color(0xFFFFB020)
+                        } else {
+                            MaterialTheme.colorScheme.onSurface
+                        }
+                    )
+                },
                 supportingText = {
                     Text(
                         stringResource(
