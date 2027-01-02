@@ -54,6 +54,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.currentStateAsState
 import com.aiverse.R
 import com.aiverse.core.theme.Radius
 import com.aiverse.core.theme.Spacing
@@ -81,7 +84,9 @@ internal fun GitHubDeviceFlowSheet(
     state: QuickLoginUiState,
     onCancel: () -> Unit,
     onRetry: () -> Unit,
-    onSuccessDismiss: () -> Unit
+    onSuccessDismiss: () -> Unit,
+    onCheckInstall: () -> Unit,
+    onInstallPageOpened: () -> Unit
 ) {
     val t = LocalUIDensityTokens.current
     val context = LocalContext.current
@@ -90,7 +95,7 @@ internal fun GitHubDeviceFlowSheet(
 
     // 成功后短暂展示反馈再自动收起；未安装 App 时保留弹层供用户继续操作
     LaunchedEffect(state) {
-        if (state is QuickLoginUiState.Success && !state.needsInstall) {
+        if (state is QuickLoginUiState.Success && !state.needsInstall && !state.installCompleted) {
             delay(1400)
             onSuccessDismiss()
         }
@@ -159,8 +164,11 @@ internal fun GitHubDeviceFlowSheet(
                     SuccessContent(
                         username = state.username,
                         needsInstall = state.needsInstall,
+                        installCompleted = state.installCompleted,
                         context = context,
-                        onSuccessDismiss = onSuccessDismiss
+                        onSuccessDismiss = onSuccessDismiss,
+                        onCheckInstall = onCheckInstall,
+                        onInstallPageOpened = onInstallPageOpened
                     )
                 }
 
@@ -466,10 +474,17 @@ private fun AwaitingContent(
 private fun SuccessContent(
     username: String,
     needsInstall: Boolean,
+    installCompleted: Boolean,
     context: Context,
-    onSuccessDismiss: () -> Unit
+    onSuccessDismiss: () -> Unit,
+    onCheckInstall: () -> Unit,
+    onInstallPageOpened: () -> Unit
 ) {
     val t = LocalUIDensityTokens.current
+    val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
+    LaunchedEffect(lifecycleState) {
+        if (lifecycleState == Lifecycle.State.RESUMED) onCheckInstall()
+    }
     Column(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(t.md)
@@ -547,6 +562,7 @@ private fun SuccessContent(
                     ) {
                         Button(
                             onClick = {
+                                onInstallPageOpened()
                                 runCatching {
                                     context.startActivity(
                                         Intent(Intent.ACTION_VIEW, Uri.parse(GITHUB_APP_INSTALL_URL))
@@ -565,6 +581,50 @@ private fun SuccessContent(
                         ) {
                             Text(stringResource(R.string.credential_device_install_later))
                         }
+                    }
+                }
+            }
+        } else if (installCompleted) {
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(t.rLg),
+                color = MaterialTheme.semanticColors.successContainer.copy(alpha = 0.55f),
+                border = androidx.compose.foundation.BorderStroke(
+                    1.dp,
+                    MaterialTheme.semanticColors.success.copy(alpha = 0.35f)
+                )
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(t.lg),
+                    verticalArrangement = Arrangement.spacedBy(t.md)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(t.sm),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = FeatherIcons.Check,
+                            contentDescription = null,
+                            tint = MaterialTheme.semanticColors.onSuccessContainer,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Text(
+                            text = stringResource(R.string.credential_device_install_completed),
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+
+                    Button(
+                        onClick = onSuccessDismiss,
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(t.rMdLarge)
+                    ) {
+                        Text(stringResource(R.string.credential_device_done))
                     }
                 }
             }
