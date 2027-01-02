@@ -1,0 +1,41 @@
+{
+  "generated": "2027-01-02",
+  "contributors": [
+    {
+      "name": "yhdmgf",
+      "login": "yhdmgf",
+      "avatarUrl": "https://avatars.githubusercontent.com/u/225713231?v=4",
+      "commits": 1550,
+      "areas": [
+        "APP",
+        "DOCS",
+        "PLUGIN"
+      ],
+      "note": null
+    },
+    {
+      "name": "aiverse-app",
+      "login": "aiverse-app",
+      "avatarUrl": "https://avatars.githubusercontent.com/u/262981771?v=4",
+      "commits": 98,
+      "areas": [
+        "APP",
+        "PLUGIN",
+        "UI"
+      ],
+      "note": null
+    },
+    {
+      "name": "Cherish_Meng",
+      "login": "liulei92",
+      "avatarUrl": "https://avatars.githubusercontent.com/u/18693333?v=4",
+      "commits": 1,
+      "areas": [
+        "APP",
+        "CORE",
+        "UI"
+      ],
+      "note": null
+    }
+  ]
+}
