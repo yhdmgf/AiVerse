@@ -319,10 +319,10 @@ class CredentialViewModel @Inject constructor(
             _quickLogin.value = QuickLoginUiState.Failed(e.message ?: context.getString(R.string.credential_device_unknown_error))
             return
         }
-        // 仅授权未安装时令牌无仓库访问权：检测失败时按已安装处理，避免误报打扰。
-        val installed = runCatching { gitHubDeviceFlow.isAppInstalled(accessToken) }.getOrDefault(true)
+        // 登录成功后始终展示一次 GitHub App 安装/授权引导：即使账号已安装过 App，
+        // 也可能只授权了部分仓库，仅按账号级安装状态判断会静默跳过授权步骤。
         runCatching { syncInjectionIfEnabled() }
-        _quickLogin.value = QuickLoginUiState.Success(login, needsInstall = !installed)
+        _quickLogin.value = QuickLoginUiState.Success(login, needsInstall = true)
     }
 
     /** 拉取用户名：网络抖动时重试若干次，避免刚拿到令牌就因瞬时断网判失败。 */
