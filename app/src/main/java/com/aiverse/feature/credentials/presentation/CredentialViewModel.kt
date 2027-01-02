@@ -79,6 +79,10 @@ class CredentialViewModel @Inject constructor(
         /** 拿到令牌后拉取用户名的重试次数与间隔，避开瞬时断网。 */
         const val USER_FETCH_ATTEMPTS = 5
         const val USER_FETCH_RETRY_DELAY_MS = 3000L
+
+        /** 从安装页返回后复查安装授权的重试次数与间隔，避开 GitHub API 瞬时延迟。 */
+        const val INSTALL_CHECK_ATTEMPTS = 6
+        const val INSTALL_CHECK_DELAY_MS = 1500L
     }
 
     data class UiState(
@@ -111,6 +115,9 @@ class CredentialViewModel @Inject constructor(
 
     /** 打开安装页前记录的 App 安装/仓库授权状态指纹，用于判断返回后是否真的发生了授权变化。 */
     private var installBaseline: String? = null
+
+    /** 用户已点击“去安装”并离开 App，等待回到前台时复查安装授权结果。 */
+    private var awaitingInstallCheck: Boolean = false
 
     // 非反应式来源的状态：git config 读出的署名、仓库地址、注入开关、toast。credentials 走文件仓储 Flow。
     private val _extra = MutableStateFlow(Extra())
@@ -267,6 +274,7 @@ class CredentialViewModel @Inject constructor(
         pollJob?.cancel()
         pendingInstallToken = null
         installBaseline = null
+        awaitingInstallCheck = false
         _quickLogin.value = QuickLoginUiState.RequestingCode
         pollJob = viewModelScope.launch {
             val device = try {
@@ -334,9 +342,16 @@ class CredentialViewModel @Inject constructor(
         // 登录成功后始终展示一次 GitHub App 安装/授权引导：即使账号已安装过 App，
         // 也可能只授权了部分仓库，仅按账号级安装状态判断会静默跳过授权步骤。
         pendingInstallToken = accessToken
-        installBaseline = runCatching { gitHubDeviceFlow.fetchAppInstallState(accessToken) }.getOrNull()
+        val initialState = runCatching { gitHubDeviceFlow.fetchAppInstallState(accessToken) }.getOrNull()
+        installBaseline = initialState
+        // 已安装过 GitHub App 的账号直接视为可用，不再重复提示安装授权；首次使用才展示引导。
+        val installed = if (initialState != null) {
+            initialState.isNotEmpty()
+        } else {
+            runCatching { gitHubDeviceFlow.isAppInstalled(accessToken) }.getOrDefault(true)
+        }
         runCatching { syncInjectionIfEnabled() }
-        _quickLogin.value = QuickLoginUiState.Success(login, needsInstall = true)
+        _quickLogin.value = QuickLoginUiState.Success(login, needsInstall = !installed)
     }
 
     /** 拉取用户名：网络抖动时重试若干次，避免刚拿到令牌就因瞬时断网判失败。 */
@@ -348,18 +363,32 @@ class CredentialViewModel @Inject constructor(
         return null
     }
 
-    /** 从浏览器安装页返回后复查安装/仓库授权相比离开前是否有变化，有变化则把黄色引导更新为绿色完成态。 */
+    /** 记录用户已打开安装页，回到 App 后由 [refreshGitHubInstallStatus] 复查。 */
+    fun onGitHubInstallPageOpened() {
+        val current = _quickLogin.value as? QuickLoginUiState.Success ?: return
+        if (current.needsInstall && !current.installCompleted) awaitingInstallCheck = true
+    }
+
+    /** 回到前台后复查安装/仓库授权是否发生变化；API 有延迟时自动重试，确认后切绿色完成态。 */
     fun refreshGitHubInstallStatus() {
         val current = _quickLogin.value as? QuickLoginUiState.Success ?: return
         if (!current.needsInstall || current.installCompleted) return
+        if (!awaitingInstallCheck) return
+        awaitingInstallCheck = false
         val token = pendingInstallToken ?: return
-        val baseline = installBaseline ?: return
+        val baseline = installBaseline
         viewModelScope.launch {
-            val latestState = runCatching { gitHubDeviceFlow.fetchAppInstallState(token) }.getOrNull() ?: return@launch
-            if (latestState.isEmpty() || latestState == baseline) return@launch
-            val latest = _quickLogin.value as? QuickLoginUiState.Success ?: return@launch
-            if (latest.username != current.username || !latest.needsInstall) return@launch
-            _quickLogin.value = latest.copy(needsInstall = false, installCompleted = true)
+            repeat(INSTALL_CHECK_ATTEMPTS) { attempt ->
+                val latestState = runCatching { gitHubDeviceFlow.fetchAppInstallState(token) }.getOrNull()
+                if (!latestState.isNullOrEmpty() && latestState != baseline) {
+                    val latest = _quickLogin.value as? QuickLoginUiState.Success ?: return@launch
+                    if (latest.username == current.username && latest.needsInstall) {
+                        _quickLogin.value = latest.copy(needsInstall = false, installCompleted = true)
+                    }
+                    return@launch
+                }
+                if (attempt < INSTALL_CHECK_ATTEMPTS - 1) delay(INSTALL_CHECK_DELAY_MS)
+            }
         }
     }
 
@@ -369,6 +398,7 @@ class CredentialViewModel @Inject constructor(
         pollJob = null
         pendingInstallToken = null
         installBaseline = null
+        awaitingInstallCheck = false
         _quickLogin.value = QuickLoginUiState.Idle
     }
 
@@ -377,6 +407,7 @@ class CredentialViewModel @Inject constructor(
         if (_quickLogin.value is QuickLoginUiState.Success) _quickLogin.value = QuickLoginUiState.Idle
         pendingInstallToken = null
         installBaseline = null
+        awaitingInstallCheck = false
     }
 
     /** 把设备码申请阶段返回的错误码映射为用户可读文案。 */

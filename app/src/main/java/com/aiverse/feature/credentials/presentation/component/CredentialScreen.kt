@@ -266,7 +266,8 @@ fun CredentialScreen(
             onCancel = { viewModel.cancelQuickLogin() },
             onRetry = { viewModel.startGitHubLogin() },
             onSuccessDismiss = { viewModel.consumeQuickLoginResult() },
-            onCheckInstall = { viewModel.refreshGitHubInstallStatus() }
+            onCheckInstall = { viewModel.refreshGitHubInstallStatus() },
+            onInstallPageOpened = { viewModel.onGitHubInstallPageOpened() }
         )
     }
 

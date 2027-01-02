@@ -85,7 +85,8 @@ internal fun GitHubDeviceFlowSheet(
     onCancel: () -> Unit,
     onRetry: () -> Unit,
     onSuccessDismiss: () -> Unit,
-    onCheckInstall: () -> Unit
+    onCheckInstall: () -> Unit,
+    onInstallPageOpened: () -> Unit
 ) {
     val t = LocalUIDensityTokens.current
     val context = LocalContext.current
@@ -166,7 +167,8 @@ internal fun GitHubDeviceFlowSheet(
                         installCompleted = state.installCompleted,
                         context = context,
                         onSuccessDismiss = onSuccessDismiss,
-                        onCheckInstall = onCheckInstall
+                        onCheckInstall = onCheckInstall,
+                        onInstallPageOpened = onInstallPageOpened
                     )
                 }
 
@@ -475,16 +477,13 @@ private fun SuccessContent(
     installCompleted: Boolean,
     context: Context,
     onSuccessDismiss: () -> Unit,
-    onCheckInstall: () -> Unit
+    onCheckInstall: () -> Unit,
+    onInstallPageOpened: () -> Unit
 ) {
     val t = LocalUIDensityTokens.current
     val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
-    var awaitingInstallReturn by remember { mutableStateOf(false) }
     LaunchedEffect(lifecycleState) {
-        if (lifecycleState == Lifecycle.State.RESUMED && awaitingInstallReturn) {
-            awaitingInstallReturn = false
-            onCheckInstall()
-        }
+        if (lifecycleState == Lifecycle.State.RESUMED) onCheckInstall()
     }
     Column(
         modifier = Modifier.fillMaxWidth(),
@@ -563,7 +562,7 @@ private fun SuccessContent(
                     ) {
                         Button(
                             onClick = {
-                                awaitingInstallReturn = true
+                                onInstallPageOpened()
                                 runCatching {
                                     context.startActivity(
                                         Intent(Intent.ACTION_VIEW, Uri.parse(GITHUB_APP_INSTALL_URL))
